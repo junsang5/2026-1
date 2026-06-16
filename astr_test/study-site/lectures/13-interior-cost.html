@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. 인테리어 · 공사비 · 공정관리 | 건축시공학</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script>(function(){try{var t=localStorage.getItem("arch-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="13-interior-cost">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BC</span><span>건축시공학 <small>· Lec 13</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../13_인테리어와공사비.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 13 · 마감 · 적산 · 공정</div>
+        <h1>인테리어 · 공사비 · 공정관리</h1>
+        <div class="ko">바탕면을 만들어 마감하고, 비용을 산출하고, 순서를 관리한다</div>
+        <div class="meta">
+          <span class="chip">목공 · 타일 · 도장 · 도배</span>
+          <span class="chip">바닥재</span>
+          <span class="chip">내역서 · 일위대가 · 표준품셈</span>
+          <span class="chip">공사원가</span>
+          <span class="chip">바차트 · 네트워크 · CP</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        인테리어는 <strong>바탕면(석고보드·각재)을 만들고 마감</strong>(타일·도장·도배·필름·바닥재)하는 일이다.
+        비용은 <span class="term">내역서</span>로 집계하는데, 단위작업 단가가 <span class="term">일위대가</span>, 단위 노동력 표준이 <span class="term">표준품셈</span>이다.
+        <span class="term">공사원가계산서</span>는 순공사원가 + 일반관리비 + 이윤 + 부가세 = 도급금액. 공정은 <span class="term">바차트</span>(직관적)와
+        <span class="term">네트워크공정표</span>(선후관계·<span class="term">주공정선</span> 분석)로 관리한다.
+      </div>
+
+      <ul class="objectives">
+        <li>바탕면(석고보드·각재)과 목공 자재(MDF·PB·합판)의 용도를 구분한다.</li>
+        <li>도기질·자기질 타일, 수성·유성 도장, 바닥재의 차이를 설명할 수 있다.</li>
+        <li>재료비·노무비·경비와 <strong>일위대가·표준품셈</strong>의 차이를 안다.</li>
+        <li><strong>공사원가계산서</strong>로 도급금액을 산출할 수 있다(일반관리비·이윤·부가세).</li>
+        <li>네트워크 공정표에서 <strong>주공정선(CP)·EST·LST</strong>를 계산할 수 있다.</li>
+      </ul>
+
+      <h2>1. 마감의 원리: 바탕면 만들기 <span class="en">Make a Flat Base</span></h2>
+      <p>실제 세상은 울퉁불퉁한 <strong>비정형</strong>이다. 마감은 여기에 <strong>정형의 질서</strong>를 부여하는 일 — 먼저 <strong>평활한 바탕면</strong>을 만든 뒤 그 위를 마감한다.
+         내벽 마감은 <strong>공간감·촉각·차음</strong>을, 외벽 마감은 <strong>건물 이미지·방수·단열 보호·화재 보호</strong>를 담당한다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">석고보드 <small>바탕면</small></div>평활한 면을 만드는 보드(내수·방화·차음용 다양). 보통 1~2겹. 무거운 것(에어컨·선반)을 달 곳엔 <strong>합판</strong>을 덧댄다.</div>
+        <div class="concept"><div class="t">각재(다루끼) <small>하지</small></div>한치각 27×27mm 목재. 바탕면이 고르지 않거나 단열이 필요할 때 <strong>틀을 짜고</strong> 그 위에 석고보드를 붙인다.</div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>자재</th><th>주 용도</th></tr></thead>
+          <tbody>
+            <tr><td>석고보드</td><td>바탕면(면 만들기). 내수·방화·차음</td></tr>
+            <tr><td>MDF</td><td><strong>면</strong>을 만들 때</td></tr>
+            <tr><td>PB(파티클보드)</td><td>가구 <strong>몸통(안통)</strong></td></tr>
+            <tr><td>합판</td><td><strong>힘을 받는 면</strong></td></tr>
+            <tr><td>곡면합판</td><td>곡선면(오징어·요꼬합판)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip"><span class="h">몰딩이 필요한 이유</span> 천장몰딩·걸레받이는 서로 다른 마감재가 만나는 부위의 <strong>시공오차와 균열을 가려주고</strong> 마감을 분리한다(재료분리). 무(無)몰딩으로 가려면 바탕 평활도를 훨씬 높여야 해 비용↑.</div>
+
+      <h2>2. 타일 · 도장 · 도배 · 바닥재 <span class="en">Finishes</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th>도기질타일(Ceramic)</th><th>자기질타일(Porcelain)</th></tr></thead>
+          <tbody>
+            <tr><td>소성온도</td><td>700도 내외(저온)</td><td>1,200도 이상(고온)</td></tr>
+            <tr><td>흡수율</td><td>높음</td><td>거의 없음</td></tr>
+            <tr><td>강도/크기</td><td>낮음</td><td>높음 · 대형·슬림</td></tr>
+            <tr><td>주 사용/시공</td><td><strong>벽용</strong> · 시멘트모르타르</td><td><strong>바닥·벽</strong> · 본드 접착</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">도장 <small>painting</small></div><strong>수성</strong>(물·실내·석고보드·친환경) vs <strong>유성</strong>(신너·외부·금속). 퍼티로 바탕을 메운 뒤(줄퍼티·올퍼티) 롤러·스프레이로 도장.</div>
+        <div class="concept"><div class="t">도배 <small>papering</small></div><strong>합지 vs 실크</strong>(코팅·오염에 강함). <strong>띄움시공</strong>은 상하부만 퍼티로 띄워 바탕 평활도 부담을 줄여 비용 절감.</div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>바닥재</th><th>특징</th></tr></thead>
+          <tbody>
+            <tr><td>장판</td><td>PVC 계열. 두꺼우면 소음 흡수 유리, 부분 보수 어려움</td></tr>
+            <tr><td>PVC타일(데코타일)</td><td>한 장씩 본드로 부착. 물에 강하고 유지보수 유리</td></tr>
+            <tr><td>합판마루</td><td>심재=합판, 마감=원목/시트. 물·찍힘에 약함</td></tr>
+            <tr><td>카펫타일</td><td>사무실용. 흡음, 한 장씩 교체 가능, 청소 어려움</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>3. 공사비: 내역서·일위대가·표준품셈 <span class="en">Quantity &amp; Cost</span></h2>
+      <p>공사비의 기본 3요소는 <span class="term">재료비</span>(자재 구입) + <span class="term">노무비</span>(인건비) + <span class="term">경비</span>(운송·기계장비 등)다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">일위대가 <small>unit cost</small></div><strong>단위 작업당 재료비+노무비+경비의 합계</strong>(단가). “이 작업 1㎡에 얼마?”에 답한다.</div>
+        <div class="concept"><div class="t">표준품셈 <small>standard estimate</small></div>단위 작업에 필요한 <strong>노동력(품·수량)만</strong>의 표준. 국토교통부·한국건설기술연구원이 매년 발표.</div>
+      </div>
+
+      <h2>4. 공사원가계산서 <span class="en">Cost Statement → 도급금액</span></h2>
+      <p>순공사원가에 <strong>일반관리비·이윤·부가세</strong>를 더해 최종 <span class="term">도급금액</span>이 된다. 아래 계산기로 흐름을 익혀라.</p>
+      <div class="sim" id="cost-sim">
+        <div class="sim-title">공사원가 계산기 (단순화 모델)</div>
+        <div class="sim-sub">재료비·노무비·경비를 넣으면 일반관리비(5%)·이윤(9.5%)·부가세(10%)를 거쳐 도급금액을 산출합니다. (보험료 등 간접비는 단순화)</div>
+        <div class="controls">
+          <label class="range-row">재료비:&nbsp;<input type="number" id="c-mat" value="492474440" step="1000000" style="width:140px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)"></label>
+          <label class="range-row">노무비:&nbsp;<input type="number" id="c-lab" value="332525615" step="1000000" style="width:140px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)"></label>
+          <label class="range-row">경비:&nbsp;<input type="number" id="c-exp" value="45889971" step="1000000" style="width:140px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)"></label>
+        </div>
+        <div class="tbl-wrap"><table class="tbl"><tbody id="cost-rows"></tbody></table></div>
+        <div class="log" id="cost-log">순공사원가 = 재료비+노무비+경비. 일반관리비=순공사원가×5%, 이윤=(노무+경비+일반관리비)×9.5%, 부가세=총원가×10%.</div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> 순서를 외워라: <strong>순공사원가(재+노+경) → +일반관리비(×5%) → +이윤(×9.5%) → =총원가 → +부가세(×10%) → =도급금액</strong>. 이윤은 ‘재료비’를 빼고 (노+경+일반관리비)에만 곱한다는 점에 주의.</div>
+
+      <h2>5. 공정관리: 바차트 vs 네트워크 <span class="en">Bar Chart vs Network</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">바차트(Bar Chart)</div>막대로 표현. <strong>제작이 쉽고 직관적</strong>. 단점: 선행작업이 드러나지 않고 <strong>정량 분석 불가</strong>(A 지연 시 B·C·D 영향 모름).</div>
+        <div class="concept"><div class="t">네트워크 공정표</div>작업의 <strong>선후관계</strong>를 결합점·화살표로 표현(CPM). 지연 영향 분석과 <strong>주공정선(CP)</strong> 산출이 가능.</div>
+      </div>
+
+      <h2>6. 네트워크 공정표 계산기 <span class="en">CP · EST · LST</span></h2>
+      <p>아래는 강의의 예제 네트워크다. 각 작업의 <strong>소요일수를 바꾸면</strong> EST/LST/여유와 <strong>주공정선(빨강)</strong>이 즉시 다시 계산된다.</p>
+      <div class="sim" id="cpm-sim">
+        <div class="sim-title">네트워크 공정 계산기 (CPM)</div>
+        <div class="sim-sub">EST=가장 빠른 개시, LST=가장 늦은 개시, 여유(Float)=LST−EST. 여유 0 = 주공정선(Critical Path).</div>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>작업</th><th>선행</th><th>소요일</th><th>EST</th><th>EF</th><th>LST</th><th>LF</th><th>여유</th></tr></thead>
+          <tbody id="cpm-rows"></tbody>
+        </table></div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="cpm-total" style="color:var(--ku)">17</div><div class="l">총 공기(일)</div></div>
+          <div class="stat"><div class="v" id="cpm-cp" style="color:var(--warn);font-size:15px">철거→목공→…</div><div class="l">주공정선(CP)</div></div>
+        </div>
+        <div class="log" id="cpm-log">기본값에서 CP=17일. ‘목공 5→3, 도장 4→5’로 바꾸면 CP=16일이 됩니다(강의 예제).</div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> 예제 CP = <strong>17일</strong>(철거2→목공5→필름2→도장4→전기마감3→준공청소1). 타일공사 EST = <strong>8일차</strong>, LST = 17−9 = <strong>8일차</strong>(여유 0이면 CP). “A작업이 지연되면?”은 그 작업이 CP 위인지로 판단한다.</div>
+
+      <h3>6.1 ADM 작도 규칙 <span class="en">Arrow Diagramming Method</span></h3>
+      <p><span class="term">ADM</span>은 화살표로 작업을, 결합점으로 사건을 표현한다. 핵심은 <strong>더미(dummy)</strong> — 소요시간 없이 <strong>선후관계만</strong> 나타내는 가상 작업(점선).</p>
+      <div class="callout note"><span class="h">6가지 규칙</span> ① 결합점과 결합점 사이에는 하나의 작업만 ② 최초·최종 결합점은 하나씩 ③ 거꾸로 가기 금지 ④ 화살표 교차 금지 ⑤ 불필요한 더미 삭제 ⑥ 두 결합점 사이에 둘 이상 작업이면 더미로 분리.</div>
+
+      <h2>7. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
+      <div class="callout">
+        <ul>
+          <li>단위 작업당 재료비+노무비+경비의 합계를 <span class="blank" data-a="일위대가"></span>, 단위 노동력 표준을 <span class="blank" data-a="표준품셈"></span> 이라 한다.</li>
+          <li>도급금액 = 총원가 + <span class="blank" data-a="부가가치세(10%)"></span> 이고, 총원가 = 순공사원가 + 일반관리비 + <span class="blank" data-a="이윤"></span> 이다.</li>
+          <li>선후관계를 알 수 없고 정량분석이 불가능한 공정표는 <span class="blank" data-a="바차트"></span> 다.</li>
+          <li>여유(Float)가 0인 작업들을 이은 가장 긴 경로를 <span class="blank" data-a="주공정선(Critical Path)"></span> 이라 한다.</li>
+          <li>소요시간 없이 선후관계만 나타내는 가상 작업을 <span class="blank" data-a="더미(dummy)"></span> 라 한다.</li>
+        </ul>
+      </div>
+
+      <h2>8. 확인 퀴즈 <span class="en">Quiz</span></h2>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>‘단위 작업당 재료비+노무비+경비의 합계’를 뜻하는 것은?</div>
+        <button class="opt">표준품셈</button>
+        <button class="opt" data-correct="1">일위대가</button>
+        <button class="opt">내역서</button>
+        <button class="opt">바차트</button>
+        <div class="explain"><span class="h">해설</span> 일위대가는 단위작업의 단가(재+노+경). 표준품셈은 단위작업에 드는 노동력(품)만의 표준이다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>공사원가계산에서 도급금액을 구하는 순서로 옳은 것은?</div>
+        <button class="opt">순공사원가 → 부가세 → 이윤 → 일반관리비</button>
+        <button class="opt" data-correct="1">순공사원가 → 일반관리비 → 이윤 → 총원가 → 부가세 → 도급금액</button>
+        <button class="opt">재료비 → 도급금액 → 노무비 → 경비</button>
+        <button class="opt">총원가 → 순공사원가 → 부가세</button>
+        <div class="explain"><span class="h">해설</span> 순공사원가(재+노+경)에 일반관리비(5%)·이윤(9.5%)을 더해 총원가, 거기에 부가세(10%)를 더하면 도급금액.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>네트워크 공정표에서 ‘주공정선(Critical Path)’의 특징은?</div>
+        <button class="opt">가장 짧은 경로다</button>
+        <button class="opt">여유(float)가 가장 큰 경로다</button>
+        <button class="opt" data-correct="1">여유가 0이며 총 공기를 결정하는 가장 긴 경로다</button>
+        <button class="opt">더미만으로 이루어진다</button>
+        <div class="explain"><span class="h">해설</span> CP는 여유가 0인 작업들의 가장 긴 경로로, 이 경로가 지연되면 전체 공기가 지연된다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>바차트(Bar Chart) 공정표의 단점으로 옳은 것은?</div>
+        <button class="opt">제작이 어렵다</button>
+        <button class="opt">직관적이지 않다</button>
+        <button class="opt" data-correct="1">선행작업 관계가 드러나지 않고 정량 분석이 불가능하다</button>
+        <button class="opt">주공정선을 자동으로 계산해 준다</button>
+        <div class="explain"><span class="h">해설</span> 바차트는 쉽고 직관적이지만 선후관계·지연 영향을 분석할 수 없다. 그래서 네트워크 공정표(CPM)를 함께 쓴다.</div>
+      </div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>마감 원리</td><td>바탕면(석고보드·각재) → 마감(타일·도장·도배·필름·바닥재)</td></tr>
+            <tr><td>타일</td><td>도기질(저온·흡수↑·벽) vs 자기질(고온·흡수≈0·바닥/벽)</td></tr>
+            <tr><td>공사비 3요소</td><td>재료비 + 노무비 + 경비</td></tr>
+            <tr><td>일위대가/표준품셈</td><td>단위작업 단가(재+노+경) vs 단위 노동력 표준</td></tr>
+            <tr><td>도급금액</td><td>순공사원가 +일반관리비(5%) +이윤(9.5%) =총원가 +부가세(10%)</td></tr>
+            <tr><td>공정표</td><td>바차트(직관·분석불가) vs 네트워크(선후관계·CP)</td></tr>
+            <tr><td>CP/EST/LST</td><td>여유 0 = CP. 예제 CP=17일</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="reveal">
+        <summary>워크드 예제: 예제 네트워크에서 ‘목공 5→3일, 도장 4→5일’로 바뀌면 주공정선과 총공기는?</summary>
+        <div class="ans">변경 후 도장 경로(철거2→목공3→필름2→도장5→전기마감3→준공청소1) = <strong>16일</strong>. 타일 경로(철거2→목공3→타일5→전기마감3→준공청소1)=14일, 전기 경로=8일. 따라서 <strong>CP=16일</strong>로 1일 단축된다. 위 계산기에서 목공·도장 값을 직접 바꿔 확인해 보라.
+          <div class="pts"><b>채점 포인트:</b> ① 각 경로 합산 ② 최댓값=CP ③ 16일 ④ CP가 도장 경로임</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=1"></script>
+<script>
+/* ---- 공사원가 계산기 ---- */
+(function(){
+  var m=document.getElementById("c-mat"), l=document.getElementById("c-lab"), e=document.getElementById("c-exp");
+  if(!m) return;
+  var rows=document.getElementById("cost-rows");
+  function won(n){ return Math.round(n).toLocaleString()+" 원"; }
+  function upd(){
+    var mat=+m.value, lab=+l.value, exp=+e.value;
+    var net=mat+lab+exp;                 // 순공사원가
+    var gm=net*0.05;                     // 일반관리비
+    var profit=(lab+exp+gm)*0.095;       // 이윤
+    var total=net+gm+profit;             // 총원가
+    var vat=total*0.10;                  // 부가세
+    var contract=total+vat;              // 도급금액
+    rows.innerHTML=
+      tr("순공사원가","재료비+노무비+경비",net,false)+
+      tr("일반관리비","순공사원가 × 5%",gm,false)+
+      tr("이윤","(노무비+경비+일반관리비) × 9.5%",profit,false)+
+      tr("총원가","순공사원가+일반관리비+이윤",total,true)+
+      tr("부가가치세","총원가 × 10%",vat,false)+
+      tr("도급금액","총원가+부가세",contract,true);
+  }
+  function tr(a,b,v,bold){
+    var s=bold?' style="font-weight:800;color:var(--ku)"':'';
+    return '<tr'+s+'><td>'+a+'</td><td style="color:var(--text-faint);font-size:12px">'+b+'</td><td style="text-align:right;font-family:var(--mono)">'+won(v)+'</td></tr>';
+  }
+  [m,l,e].forEach(function(x){x.addEventListener("input",upd);}); upd();
+})();
+/* ---- 네트워크 공정(CPM) 계산기 ---- */
+(function(){
+  var rows=document.getElementById("cpm-rows"); if(!rows) return;
+  var elTotal=document.getElementById("cpm-total"), elCP=document.getElementById("cpm-cp"), log=document.getElementById("cpm-log");
+  // topological order; preds reference earlier ids
+  var ACT=[
+    {id:"철거",dur:2,pred:[]},
+    {id:"목공",dur:5,pred:["철거"]},
+    {id:"필름",dur:2,pred:["목공"]},
+    {id:"전기",dur:3,pred:["철거"]},
+    {id:"설비",dur:2,pred:["철거"]},
+    {id:"도장",dur:4,pred:["필름"]},
+    {id:"방수",dur:2,pred:["설비"]},
+    {id:"타일",dur:5,pred:["목공","방수"]},
+    {id:"전기마감",dur:3,pred:["전기","도장","타일"]},
+    {id:"준공청소",dur:1,pred:["전기마감"]}
+  ];
+  var byId={}; ACT.forEach(function(a){byId[a.id]=a;});
+  function compute(){
+    // forward
+    ACT.forEach(function(a){
+      a.ES = a.pred.length ? Math.max.apply(null,a.pred.map(function(p){return byId[p].EF;})) : 0;
+      a.EF = a.ES + a.dur;
+    });
+    var total = Math.max.apply(null, ACT.map(function(a){return a.EF;}));
+    // successors
+    ACT.forEach(function(a){a.succ=[];});
+    ACT.forEach(function(a){a.pred.forEach(function(p){byId[p].succ.push(a.id);});});
+    // backward
+    for(var i=ACT.length-1;i>=0;i--){
+      var a=ACT[i];
+      a.LF = a.succ.length ? Math.min.apply(null,a.succ.map(function(s){return byId[s].LS;})) : total;
+      a.LS = a.LF - a.dur;
+      a.float = a.LS - a.ES;
+    }
+    return total;
+  }
+  function render(){
+    var total=compute();
+    rows.innerHTML = ACT.map(function(a){
+      var crit=a.float===0;
+      var c = crit ? ' style="background:color-mix(in srgb, var(--warn) 12%, transparent)"' : '';
+      return '<tr'+c+'><td><b>'+a.id+'</b>'+(crit?' 🔴':'')+'</td>'+
+        '<td style="color:var(--text-faint);font-size:12px">'+(a.pred.join(", ")||"—")+'</td>'+
+        '<td><input type="number" min="0" max="40" value="'+a.dur+'" data-id="'+a.id+'" style="width:54px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)"></td>'+
+        '<td>'+a.ES+'</td><td>'+a.EF+'</td><td>'+a.LS+'</td><td>'+a.LF+'</td>'+
+        '<td'+(crit?' style="color:var(--warn);font-weight:800"':'')+'>'+a.float+'</td></tr>';
+    }).join("");
+    elTotal.textContent=total;
+    var cp=ACT.filter(function(a){return a.float===0;}).map(function(a){return a.id;}).join("→");
+    elCP.textContent=cp;
+    rows.querySelectorAll("input").forEach(function(inp){
+      inp.addEventListener("input",function(){
+        var v=parseInt(inp.value,10); if(isNaN(v)||v<0)v=0; byId[inp.getAttribute("data-id")].dur=v; render();
+      });
+    });
+    log.textContent="총 공기 "+total+"일 · 주공정선: "+cp+" (🔴 = 여유 0).";
+  }
+  render();
+})();
+</script>
+</body>
+</html>

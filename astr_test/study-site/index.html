@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>건축시공학 시험공부 · Lec 9–15 | Building Construction</title>
+<link rel="stylesheet" href="assets/style.css?v=1">
+<script>(function(){try{var t=localStorage.getItem("arch-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="index">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">BC</span><span>건축시공학 <small>· Lec 9–15</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="home-hero">
+        <h1>건축시공학 시험공부 허브</h1>
+        <p>고려대학교 건축학과 <strong>건축시공학(Building Construction)</strong>의 <strong>9강~15강</strong>을 인터랙티브하게 정리했습니다.
+           철근콘크리트 라멘조(구조·콘크리트) → 철골조 → 마감·적산·공정 → 리모델링으로 이어지는 흐름을
+           다이어그램·계산 시뮬레이터·퀴즈로 확실하게 잡으세요.</p>
+        <div class="home-stats">
+          <div class="hs"><div class="n">6</div><div class="t">강의</div></div>
+          <div class="hs"><div class="n">4</div><div class="t">대주제</div></div>
+          <div class="hs"><div class="n" id="hs-done">0</div><div class="t">완료</div></div>
+        </div>
+      </section>
+
+      <div class="progress-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>학습 진행률</strong><span class="muted" id="progress-text">0 / 6 강 완료</span>
+        </div>
+        <div class="bar"><i id="progress-fill"></i></div>
+        <p class="muted" style="font-size:13px;margin:10px 0 0">각 강의 하단의 “이 강의 다 봤어요”를 체크하면 진행률이 저장됩니다. (브라우저 localStorage)</p>
+      </div>
+
+      <div class="grid cols-2" style="margin-bottom:24px">
+        <a class="lec-card" href="map.html">
+          <div class="top"><span class="badge">🏗️</span><div><div class="grp">한 장 요약</div><h3>건물 한눈에</h3><div class="ko">기초→기둥→보→슬래브→벽→마감 단면 지도</div></div></div>
+          <div class="desc">하중이 슬래브→보→기둥→기초→지반으로 흐르는 길과, RC·철골·커튼월·마감이 어떻게 맞물리는지 클릭하며 따라가세요.</div>
+        </a>
+        <a class="lec-card" href="glossary.html">
+          <div class="top"><span class="badge">📖</span><div><div class="grp">136개 용어</div><h3>용어 사전</h3><div class="ko">건축 용어 + 한국어 정의 · 검색</div></div></div>
+          <div class="desc">강의 본문의 밑줄 용어를 클릭하면 정의 팝오버가 뜹니다. 라멘조·스터럽·커튼월·일위대가·Critical Path까지 강의별로 정리했습니다.</div>
+        </a>
+      </div>
+
+      <div class="callout note">
+        <span class="h">학습 흐름 한눈에 보기</span>
+        구조에서 마감, 그리고 관리로 내려갑니다. <strong>① 철근콘크리트 구조</strong> — 라멘조 슬래브·보(9강), 기둥·벽·기초·커튼월(10강), 콘크리트 물성·타설·양생(11강) →
+        <strong>② 철골 구조</strong>(12강: 강재·접합·데크플레이트·가새·내화) →
+        <strong>③ 마감·적산·공정</strong>(13강: 인테리어 마감 + 공사비 + 공정관리) →
+        <strong>④ 리모델링</strong>(15강: 증축·대수선·해체·CM). 시험은 보통 <em>하중 분담·단면 계산·공사원가·네트워크 공정(CP)</em>에서 계산/추론 문제가 많이 나옵니다.
+      </div>
+
+      <div class="section-label">강의 목록</div>
+      <div class="lec-grid" id="lec-grid"></div>
+
+      <div class="section-label">시험 전략 빠른 메모</div>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">계산 문제 대비</div>2방향 슬래브 하중분담(Wx=λ⁴/(1+λ⁴)·w), 단면2차모멘트 비교(I=bh³/12), 고장력볼트 인장강도, <strong>공사원가 계산</strong>(순공사원가+일반관리비+이윤+부가세), <strong>네트워크 공정 CP·EST·LST</strong> — 손으로 푸는 연습이 핵심.</div>
+        <div class="concept"><div class="t">비교·구분 문제</div>라멘 vs 벽식, 독립기초 vs 온통기초, 모멘트접합 vs 핀접합, RC vs 철골, 도기질 vs 자기질 타일, 일위대가 vs 표준품셈 — “언제·무엇을·왜”를 표로 정리.</div>
+        <div class="concept"><div class="t">배근(配筋) 추론</div>주근/온도철근의 방향, 주열대·중간대, 보의 단부 vs 중앙 배근, 캔틸레버 주근 위치 — <strong>“힘의 흐름(인장·압축)”</strong>으로 설명할 수 있어야 합니다.</div>
+        <div class="concept"><div class="t">정의·법규</div>리모델링/대수선/증축/개축(건축법), 워커빌리티·재료분리·블리딩·레이턴스, 커튼월 구성요소 — 정의와 근거를 짝지어 암기.</div>
+      </div>
+
+      <p class="muted center" style="margin-top:40px;font-size:13px">
+        키보드 <kbd>←</kbd> <kbd>→</kbd> 로 강의 이동 · <kbd>/</kbd> 로 검색 · 🌙 로 다크모드 ·
+        원본 슬라이드 PDF는 각 강의 페이지 상단에서 열 수 있습니다.
+      </p>
+
+    </main>
+  </div>
+</div>
+
+<script src="assets/app.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전체 구조 한눈에 | 건축환경계획 Lec 6–10</title>
+<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<script>(function(){try{var t=localStorage.getItem("aenv-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="map">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">AE</span><span>건축환경계획 <small>· 한 장 요약</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main mapwide">
+
+      <section class="lec-hero">
+        <div class="kicker">BIG PICTURE · 6–10강</div>
+        <h1>공기 · 빛 · 소리 — 한 장 요약</h1>
+        <div class="ko">건축환경계획의 세 기둥과 각 주제의 핵심 공식을 한눈에</div>
+        <div class="meta">
+          <span class="chip">🌬️ 공기 · 환기 (6–7강)</span>
+          <span class="chip">💡 빛 · 조명 (8강)</span>
+          <span class="chip">🔊 소리 · 음향 (9–10강)</span>
+        </div>
+      </section>
+
+      <p>건축환경계획은 재실자의 건강과 쾌적을 위해 건물 내부의 물리 환경을 설계합니다.
+         이 다섯 강의는 그중 <strong>실내 공기(IAQ·환기)</strong>, <strong>빛(조명)</strong>, <strong>소리(음향)</strong> 세 영역을 다룹니다.
+         아래 단면도에서 각 영역이 건물 어디에 작용하는지 보고, 카드에서 핵심 공식과 강의로 이동하세요.</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 760 380" role="img" aria-label="건물 단면에 표현된 공기·빛·소리 환경 요소">
+          <!-- ground -->
+          <rect x="40" y="300" width="680" height="14" class="dg-box"/>
+          <text x="380" y="333" text-anchor="middle" class="dg-text" font-size="11">대지 (Ground)</text>
+          <!-- building outline -->
+          <rect x="120" y="70" width="520" height="230" class="dg-box" fill="var(--bg-elev)"/>
+          <!-- roof -->
+          <polygon points="120,70 380,28 640,70" class="dg-box" fill="var(--ku-soft)"/>
+          <!-- floor divider -->
+          <line x1="120" y1="190" x2="640" y2="190" class="dg-line" stroke-width="1.4"/>
+          <text x="378" y="20" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">건물 단면 (Section)</text>
+
+          <!-- AIR zone (left) : ventilation arrows + stack -->
+          <text x="200" y="92" text-anchor="middle" class="dg-text" font-size="12" font-weight="800" fill="#2563c9">🌬️ 공기 · 환기</text>
+          <!-- inlet low -->
+          <line x1="92" y1="250" x2="150" y2="250" class="dg-line" stroke-width="2.4" marker-end="url(#mar)"/>
+          <text x="88" y="245" text-anchor="end" class="dg-text" font-size="9">외기 유입</text>
+          <!-- stack rising -->
+          <line x1="200" y1="250" x2="200" y2="120" class="dg-line" stroke-width="2.4" marker-end="url(#mar)"/>
+          <text x="208" y="170" class="dg-text" font-size="9">연돌효과</text>
+          <!-- outlet high -->
+          <line x1="200" y1="110" x2="250" y2="92" class="dg-line" stroke-width="2.4" marker-end="url(#mar)"/>
+          <!-- HRV box -->
+          <rect x="150" y="206" width="58" height="26" class="dg-box" fill="var(--ku-soft)"/>
+          <text x="179" y="223" text-anchor="middle" class="dg-text" font-size="9">HRV</text>
+
+          <!-- LIGHT zone (middle/top) : window + sun rays -->
+          <text x="400" y="92" text-anchor="middle" class="dg-text" font-size="12" font-weight="800" fill="#c2410c">💡 빛 · 조명</text>
+          <circle cx="690" cy="60" r="16" class="dg-accent"/>
+          <text x="690" y="64" text-anchor="middle" fill="#fff" font-size="9" font-weight="700">☀</text>
+          <line x1="678" y1="72" x2="470" y2="150" class="dg-line" stroke-width="1.8" marker-end="url(#mar)"/>
+          <line x1="672" y1="78" x2="450" y2="170" class="dg-line" stroke-width="1.8" marker-end="url(#mar)"/>
+          <rect x="430" y="110" width="60" height="70" class="dg-box" fill="var(--ku-soft)"/>
+          <text x="460" y="150" text-anchor="middle" class="dg-text" font-size="9">창 · 채광</text>
+          <!-- luminaire -->
+          <rect x="360" y="196" width="44" height="9" class="dg-accent"/>
+          <text x="382" y="220" text-anchor="middle" class="dg-text" font-size="9">조명기구</text>
+          <line x1="382" y1="206" x2="382" y2="250" class="dg-line" stroke-dasharray="3 3"/>
+          <text x="396" y="245" class="dg-text" font-size="8">조도 E</text>
+
+          <!-- SOUND zone (right/lower) : source + reflections -->
+          <text x="560" y="240" text-anchor="middle" class="dg-text" font-size="12" font-weight="800" fill="#1f8a5b">🔊 소리 · 음향</text>
+          <circle cx="520" cy="265" r="7" class="dg-accent"/>
+          <text x="520" y="288" text-anchor="middle" class="dg-text" font-size="8">음원</text>
+          <!-- direct -->
+          <line x1="527" y1="262" x2="610" y2="250" class="dg-line" stroke-width="1.8" marker-end="url(#mar)"/>
+          <!-- reflection off ceiling -->
+          <line x1="523" y1="259" x2="580" y2="196" class="dg-line" stroke-width="1.6"/>
+          <line x1="580" y1="196" x2="615" y2="258" class="dg-line" stroke-width="1.6" marker-end="url(#mar)"/>
+          <text x="600" y="210" class="dg-text" font-size="8">반사·잔향</text>
+          <!-- absorber on wall -->
+          <rect x="628" y="200" width="10" height="70" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <text x="612" y="288" class="dg-text" font-size="8">흡음재</text>
+
+          <defs><marker id="mar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림. 한 건물 안에서 공기(환기·연돌효과·열회수), 빛(채광·조명·조도), 소리(음원·반사·잔향·흡음)가 동시에 작용한다. 셋 모두 “쾌적한 실내 환경”이라는 같은 목표를 향한다.</figcaption>
+      </figure>
+
+      <div class="section-label">세 기둥 · 핵심 공식과 강의</div>
+      <div class="grid cols-3">
+        <div class="concept" style="border-left-color:#2563c9">
+          <div class="t" style="color:#2563c9">🌬️ 공기 · 환기 <small>Air & Ventilation</small></div>
+          <p style="margin:6px 0">오염물질을 외기로 희석·배출해 실내 공기질을 지킨다.</p>
+          <ul style="margin:6px 0">
+            <li>환기회수 \( \text{ACH} = Q/V \) (회/h)</li>
+            <li>정상상태 농도 \( C = P\,C_{out} + \tfrac{E}{\lambda V} \)</li>
+            <li>자연환기: 풍압 + 연돌효과 / 기계환기: HRV·ERV</li>
+          </ul>
+          <div class="mp-lecs" style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px">
+            <a style="font-size:12px;font-weight:700;text-decoration:none;background:var(--ku-soft);color:var(--ku);padding:4px 11px;border-radius:999px" href="lectures/06-ventilation-1.html">6강 IAQ·환기 I</a>
+            <a style="font-size:12px;font-weight:700;text-decoration:none;background:var(--ku-soft);color:var(--ku);padding:4px 11px;border-radius:999px" href="lectures/07-ventilation-2.html">7강 환기 II</a>
+          </div>
+        </div>
+        <div class="concept" style="border-left-color:#c2410c">
+          <div class="t" style="color:#c2410c">💡 빛 · 조명 <small>Lighting</small></div>
+          <p style="margin:6px 0">빛의 양을 정의·측정하고 적절한 밝기로 공간을 설계한다.</p>
+          <ul style="margin:6px 0">
+            <li>광속(lm)→광도(cd)→조도(lx)→휘도(cd/m²)</li>
+            <li>역제곱 법칙 \( E = I/d^2 \)</li>
+            <li>색온도(K) · 연색성(CRI) · 눈부심(glare)</li>
+          </ul>
+          <div class="mp-lecs" style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px">
+            <a style="font-size:12px;font-weight:700;text-decoration:none;background:var(--ku-soft);color:var(--ku);padding:4px 11px;border-radius:999px" href="lectures/08-lighting.html">8강 건축 조명</a>
+          </div>
+        </div>
+        <div class="concept" style="border-left-color:#1f8a5b">
+          <div class="t" style="color:#1f8a5b">🔊 소리 · 음향 <small>Acoustics</small></div>
+          <p style="margin:6px 0">소리를 정량화하고 실의 잔향·차음을 설계한다.</p>
+          <ul style="margin:6px 0">
+            <li>음압레벨 \( L_p = 20\log_{10}(P/P_0) \), 합산 +3 dB</li>
+            <li>잔향시간 \( RT = \tfrac{0.16\,V}{A} \) (Sabine)</li>
+            <li>흡음(α·NRC) vs 차음(TL·STC·질량법칙)</li>
+          </ul>
+          <div class="mp-lecs" style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px">
+            <a style="font-size:12px;font-weight:700;text-decoration:none;background:var(--ku-soft);color:var(--ku);padding:4px 11px;border-radius:999px" href="lectures/09-acoustics.html">9강 음향 기초</a>
+            <a style="font-size:12px;font-weight:700;text-decoration:none;background:var(--ku-soft);color:var(--ku);padding:4px 11px;border-radius:999px" href="lectures/10-acoustic-design.html">10강 음향 설계</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="takeaway"><div class="ico">🎯</div><div>세 영역은 모두 <strong>“물리량을 정의 → 단위로 측정 → 기준과 비교 → 공간을 설계”</strong>라는 같은 틀을 따른다.
+        시험에서는 각 영역의 대표 계산(ACH·조도·데시벨·잔향시간)과 용어 비교가 핵심이다.</div></div>
+
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>영역</th><th>핵심 물리량</th><th>대표 단위</th><th>대표 공식</th><th class="c">강의</th></tr></thead>
+          <tbody>
+            <tr><td>공기·환기</td><td>환기량·환기회수·농도</td><td>m³/h · 회/h · ppm</td><td>\( \text{ACH} = Q/V \)</td><td class="c">6–7</td></tr>
+            <tr><td>빛·조명</td><td>광속·광도·조도·휘도</td><td>lm · cd · lx · cd/m²</td><td>\( E = I/d^2 \)</td><td class="c">8</td></tr>
+            <tr><td>소리·음향</td><td>음압레벨·잔향시간·흡음</td><td>dB · s · sabin(m²)</td><td>\( RT = \tfrac{0.16\,V}{A} \)</td><td class="c">9–10</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js?v=4"></script>
+</body>
+</html>

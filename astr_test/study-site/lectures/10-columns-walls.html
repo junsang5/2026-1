@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. 기둥·벽·기초·커튼월 | 건축시공학</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script>(function(){try{var t=localStorage.getItem("arch-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="10-columns-walls">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BC</span><span>건축시공학 <small>· Lec 10</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../10-11_철근콘크리트라멘조.pdf" target="_blank" title="원본 슬라이드 PDF (10·11강 합본)">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 10 · 철근콘크리트 구조</div>
+        <h1>기둥 · 벽 · 기초 · 커튼월</h1>
+        <div class="ko">수직 부재로 하중을 받아 지반까지 — 그리고 하중을 받지 않는 외피</div>
+        <div class="meta">
+          <span class="chip">기둥 · 주근 · 띠철근</span>
+          <span class="chip">전단벽 · 내력/비내력벽</span>
+          <span class="chip">독립기초 · 온통기초 · 지중보</span>
+          <span class="chip">커튼월 · 멀리온 · 트랜섬</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        <span class="term">기둥</span>은 <strong>축력·휨·전단</strong>에 복합 저항하며 <strong>주근</strong>(축력·휨)과 <strong>띠철근</strong>(좌굴 방지·전단·구속)으로 배근한다.
+        수평하중(지진)에는 <span class="term">전단벽</span>이 함께 저항한다. 기둥 하중은 <span class="term">독립기초</span>가 받아 지반에 전달하고,
+        <span class="term">지중보</span>가 기초들을 연결해 부동침하를 막는다. <span class="term">커튼월</span>은 하중을 받지 않는 외피로, 풍하중만 슬래브로 넘긴다.
+      </div>
+
+      <ul class="objectives">
+        <li>기둥의 위치(모서리·변·중앙)에 따른 <strong>부담면적과 하중 차이</strong>를 설명할 수 있다.</li>
+        <li>주근·띠철근의 역할과 기둥 최소 단면 기준(200mm, 60,000mm²)을 안다.</li>
+        <li>수평하중에 <strong>전단벽</strong>이 필요한 이유와 벽의 수직·수평철근 역할을 구분한다.</li>
+        <li><strong>독립기초·지중보·온통기초</strong>의 장단점과 내민거리·동결심도를 설명할 수 있다.</li>
+        <li><strong>커튼월</strong>의 구성요소(멀리온·트랜섬·스팬드럴·파스너)와 종류를 안다.</li>
+      </ul>
+
+      <h2>1. 기둥: 어느 기둥이 더 큰 하중을 받을까 <span class="en">Tributary Area</span></h2>
+      <p>기둥은 <strong>수직하중을 축력</strong>으로 기초에 전달한다. 한 기둥이 받는 하중은 그 기둥이 책임지는 바닥 면적,
+         즉 <strong>부담면적(tributary area)</strong>에 비례한다. 인접 경간의 절반씩을 나눠 받으므로
+         <strong>중앙 기둥 &gt; 변 기둥 &gt; 모서리 기둥</strong> 순서로 커진다.</p>
+      <div class="sim" id="ta-sim">
+        <div class="sim-title">기둥 부담면적 시뮬레이터 (Tributary Area)</div>
+        <div class="sim-sub">평면의 기둥(●)을 클릭하면 그 기둥이 받는 바닥 면적이 칠해집니다. 모서리=¼ · 변=½ · 중앙=1 (한 베이 기준).</div>
+        <div id="ta-stage" style="display:flex;justify-content:center;margin:8px 0"></div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="ta-pos">—</div><div class="l">선택한 기둥</div></div>
+          <div class="stat"><div class="v" id="ta-area" style="color:var(--ku)">—</div><div class="l">부담면적(베이 수)</div></div>
+          <div class="stat"><div class="v" id="ta-rel" style="color:var(--note)">—</div><div class="l">모서리 대비 하중</div></div>
+        </div>
+        <div class="log" id="ta-log">기둥을 클릭해 보세요. 같은 건물에서도 위치에 따라 받는 하중이 최대 4배까지 차이 납니다.</div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> “가장 큰 하중을 받는 기둥은?” → <strong>중앙 기둥</strong>(부담면적 최대). 큰 하중이 걸리는 기둥일수록 단면을 크게 계획하는 것이 휨모멘트 저항에도 유리하다.</div>
+
+      <h3>1.1 기둥의 배근 <span class="en">Main bar &amp; Tie</span></h3>
+      <figure class="diagram">
+        <svg viewBox="0 0 420 230" role="img" aria-label="기둥 단면: 주근, 띠철근, 타이바">
+          <rect x="120" y="30" width="180" height="180" class="dg-box"/>
+          <rect x="134" y="44" width="152" height="152" fill="none" stroke="var(--ku)" stroke-width="2.5"/>
+          <!-- main bars at corners + sides -->
+          <g fill="var(--note)"><circle cx="138" cy="48" r="7"/><circle cx="210" cy="48" r="7"/><circle cx="282" cy="48" r="7"/>
+            <circle cx="138" cy="120" r="7"/><circle cx="282" cy="120" r="7"/>
+            <circle cx="138" cy="192" r="7"/><circle cx="210" cy="192" r="7"/><circle cx="282" cy="192" r="7"/></g>
+          <text x="20" y="40" class="dg-text" font-size="12" fill="var(--note)" font-weight="700">주근</text>
+          <text x="20" y="56" class="dg-text" font-size="10">축력 담당 · 휨모멘트 저항</text>
+          <text x="320" y="44" class="dg-text" font-size="12" fill="var(--ku)" font-weight="700">띠철근(후프)</text>
+          <text x="320" y="60" class="dg-text" font-size="10">좌굴 방지</text>
+          <text x="320" y="74" class="dg-text" font-size="10">횡변위 저항 · 전단</text>
+          <text x="320" y="88" class="dg-text" font-size="10">콘크리트 구속</text>
+          <line x1="210" y1="48" x2="210" y2="120" stroke="var(--ku)" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <text x="330" y="150" class="dg-text" font-size="10" fill="var(--text-faint)">타이바: 중간 주근 좌굴 방지</text>
+          <text x="210" y="225" text-anchor="middle" class="dg-text" font-size="11">한 변 ≥ 200mm · 단면 ≥ 60,000mm²</text>
+        </svg>
+        <figcaption>그림 1. 기둥 배근. 주근은 축력·휨, 띠철근은 좌굴 방지·전단·구속. 띠철근 간격은 단부 150mm·중앙 300mm.</figcaption>
+      </figure>
+      <div class="callout note"><span class="h">기둥의 모멘트와 내진</span> 수평하중(지진)을 받으면 기둥은 <strong>캔틸레버 보처럼 거동</strong>해 휨모멘트·전단력이 생긴다. 그래서 띠철근을 단부에 촘촘히 둔다. 내진설계의 원칙은 <strong>강기둥-약보</strong>(기둥보다 보가 먼저 파괴되게) — 기둥이 먼저 무너지면 건물 전체가 붕괴하기 때문.</div>
+
+      <h2>2. 전단벽과 벽 배근 <span class="en">Shear Wall &amp; Wall Rebar</span></h2>
+      <p>기둥-보(라멘)만으로는 수평하중에 약하다. <span class="term">전단벽</span>은 축력뿐 아니라 <strong>수평하중(지진)</strong>에도 잘 버틴다.
+         그래서 <strong>라멘 + 전단벽 시스템</strong>으로 횡강성을 확보한다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">수직철근 <small>vertical</small></div>압축에 저항하고 <strong>수직균열을 방지</strong>하며 전단에 저항.</div>
+        <div class="concept"><div class="t">수평철근 <small>horizontal</small></div>벽 <strong>외곽에 설치</strong>. 압축에 의한 <strong>수평균열을 방지</strong>하고 전단에 저항(기둥의 띠철근과 같은 개념).</div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th>내력벽</th><th>비내력 콘크리트벽</th></tr></thead>
+          <tbody>
+            <tr><td>두께</td><td>200mm</td><td>200mm</td></tr>
+            <tr><td>수평철근</td><td>HD10 @200</td><td>HD10 @300</td></tr>
+            <tr><td>수직철근</td><td>HD13 @150</td><td>HD13 @300</td></tr>
+            <tr><td>역할</td><td>하중을 받음</td><td>하중을 안 받음(간격 넓음)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip"><span class="h">다우얼철근(dowel bar)</span> 이어치기 부위에서 위·아래 콘크리트가 <strong>하나의 철근처럼 응력을 전달</strong>하도록 미리 노출시켜 이음길이를 확보한 철근. 벽·기둥 이어치기에서 핵심.</div>
+
+      <h2>3. 지하외벽 <span class="en">Basement Wall</span></h2>
+      <p>지하외벽에는 <strong>토압 + 수압</strong>이 옆에서 작용한다. 한쪽에서 미는 힘에 휨으로 저항한다는 점에서 <strong>슬래브와 유사</strong>하게 배근한다(미는 쪽 반대면이 인장).</p>
+
+      <h2>4. 기초 <span class="en">Foundations</span></h2>
+      <figure class="diagram">
+        <svg viewBox="0 0 700 200" role="img" aria-label="독립기초와 지중보, 온통기초">
+          <text x="170" y="20" text-anchor="middle" class="dg-text" font-size="12" font-weight="800">독립기초 + 지중보</text>
+          <rect x="60" y="40" width="22" height="60" fill="var(--ku)" opacity="0.7"/><rect x="258" y="40" width="22" height="60" fill="var(--ku)" opacity="0.7"/>
+          <polygon points="40,100 102,100 91,128 51,128" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <polygon points="238,100 300,100 289,128 249,128" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <rect x="91" y="108" width="158" height="12" fill="var(--ku)" opacity="0.35"/>
+          <text x="170" y="150" text-anchor="middle" class="dg-text" font-size="10">기둥 하중을 지반에 전달 · 지중보가 연결</text>
+          <text x="170" y="165" text-anchor="middle" class="dg-text" font-size="10" fill="var(--text-faint)">부동침하·전도 방지</text>
+
+          <text x="530" y="20" text-anchor="middle" class="dg-text" font-size="12" font-weight="800">온통기초(매트)</text>
+          <rect x="420" y="40" width="22" height="60" fill="var(--ku)" opacity="0.7"/><rect x="618" y="40" width="22" height="60" fill="var(--ku)" opacity="0.7"/>
+          <rect x="400" y="100" width="260" height="26" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <text x="530" y="150" text-anchor="middle" class="dg-text" font-size="10">바닥 전체가 기초 · 단열/방수 유리</text>
+          <text x="530" y="165" text-anchor="middle" class="dg-text" font-size="10" fill="var(--text-faint)">물량↑ · 공정 단순</text>
+        </svg>
+        <figcaption>그림 2. 독립기초는 기둥별로 점하중을 받아 지반에 전달하고 지중보로 연결한다. 온통기초는 바닥 전체로 하중을 분산한다.</figcaption>
+      </figure>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th>독립기초</th><th>온통기초</th></tr></thead>
+          <tbody>
+            <tr><td>힘의 흐름</td><td><strong>자연스러움</strong>(기둥→점)</td><td>상대적으로 불리</td></tr>
+            <tr><td>자재 물량</td><td>적음</td><td>큼</td></tr>
+            <tr><td>공정</td><td>상대적으로 복잡</td><td>단순</td></tr>
+            <tr><td>단열·방수</td><td>별도 계획 필요</td><td><strong>유리</strong></td></tr>
+            <tr><td>유리한 경우</td><td>바닥난방 불필요 공간</td><td>지하·수처리·난방 공간</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note"><span class="h">내민거리와 동결심도</span> 기초를 외벽보다 바깥으로 <strong>내밀면(내민거리)</strong> 기둥 하중 전달과 <strong>동결심도</strong> 확보에 유리하다. 동결심도란 겨울에 땅이 어는 깊이로, 기초를 그 아래 두어야 동상 피해를 막는다.</div>
+
+      <h2>5. 커튼월 <span class="en">Curtain Wall</span></h2>
+      <p><span class="term">커튼월</span>은 <strong>하중을 받지 않는 비내력 외피</strong>다. 자중과 <strong>풍하중</strong>만 파스너를 통해 슬래브·보로 전달한다.
+         아래 구성요소를 클릭해 역할을 확인하라.</p>
+      <div class="sim" id="cw-sim">
+        <div class="sim-title">커튼월 구성요소 (Curtain Wall Parts)</div>
+        <div class="sim-sub">부재 버튼을 누르면 단면도에서 위치가 강조되고 역할이 표시됩니다.</div>
+        <div class="controls" id="cw-btns"></div>
+        <div id="cw-stage" style="display:flex;justify-content:center;margin:8px 0"></div>
+        <div class="log" id="cw-log">멀리온·트랜섬·스팬드럴·파스너·스택조인트를 눌러 역할을 비교해 보세요.</div>
+      </div>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">커튼월 vs 창호</div>창호는 개구부에 끼우는 ‘창’, 커튼월은 외피 전체를 구성하는 ‘시스템’. 풍하중을 구조체로 전달하는 규모와 방식이 다르다.</div>
+        <div class="concept"><div class="t">종류</div>노출바 / 히든바(프레임 숨김) / <strong>DPG</strong>(점 지지·프레임 없음, 실란트 마감) / 이중외피(에너지 절약) / <strong>BIPV</strong>(태양광 일체형).</div>
+      </div>
+
+      <h2>6. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
+      <div class="callout">
+        <ul>
+          <li>기둥 주근은 <span class="blank" data-a="축력·휨"></span>을, 띠철근은 <span class="blank" data-a="좌굴 방지·전단·구속"></span>을 담당한다.</li>
+          <li>가장 큰 하중을 받는 기둥은 부담면적이 가장 큰 <span class="blank" data-a="중앙(내부) 기둥"></span> 이다.</li>
+          <li>수평하중(지진)에 저항하기 위해 라멘에 <span class="blank" data-a="전단벽"></span>을 더한다.</li>
+          <li>독립기초들을 연결해 부동침하를 막는 보를 <span class="blank" data-a="지중보"></span> 라 한다.</li>
+          <li>커튼월의 수직 부재는 <span class="blank" data-a="멀리온"></span>, 수평 부재는 <span class="blank" data-a="트랜섬"></span> 이다.</li>
+        </ul>
+      </div>
+
+      <h2>7. 확인 퀴즈 <span class="en">Quiz</span></h2>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>같은 격자 평면에서 부담면적이 가장 커서 하중을 가장 많이 받는 기둥은?</div>
+        <button class="opt">모서리 기둥</button>
+        <button class="opt">변(가장자리) 기둥</button>
+        <button class="opt" data-correct="1">중앙(내부) 기둥</button>
+        <button class="opt">모두 같다</button>
+        <div class="explain"><span class="h">해설</span> 중앙 기둥은 사방 경간의 절반씩을 모두 받아 부담면적이 가장 크다(모서리의 약 4배). 큰 하중 기둥일수록 단면을 키운다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>기둥의 띠철근(후프)의 역할이 아닌 것은?</div>
+        <button class="opt">주근의 좌굴 방지</button>
+        <button class="opt">콘크리트 구속(횡구속)</button>
+        <button class="opt">전단력에 저항</button>
+        <button class="opt" data-correct="1">축력(수직하중)을 직접 담당</button>
+        <div class="explain"><span class="h">해설</span> 축력은 <strong>주근과 콘크리트</strong>가 담당한다. 띠철근은 좌굴 방지·횡변위 저항·구속·전단이 역할이다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>독립기초에 비해 온통기초가 유리한 점은?</div>
+        <button class="opt">자재 물량이 적다</button>
+        <button class="opt" data-correct="1">단열·방수 계획에 유리하고 공정이 단순하다</button>
+        <button class="opt">힘의 흐름이 더 자연스럽다</button>
+        <button class="opt">항상 더 저렴하다</button>
+        <div class="explain"><span class="h">해설</span> 온통기초는 바닥 전체가 기초라 단열·방수에 유리하고 공정이 단순하다. 대신 물량이 크고 힘의 흐름은 독립기초가 더 자연스럽다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>커튼월에 대한 설명으로 옳은 것은?</div>
+        <button class="opt">건물의 수직하중을 받는 내력벽이다</button>
+        <button class="opt" data-correct="1">하중을 받지 않고 풍하중만 슬래브·보로 전달하는 외피다</button>
+        <button class="opt">멀리온은 수평 부재다</button>
+        <button class="opt">스팬드럴은 조망이 가장 좋은 부위다</button>
+        <div class="explain"><span class="h">해설</span> 커튼월은 비내력 외피로 자중·풍하중만 구조체로 넘긴다. 멀리온=수직, 트랜섬=수평, 스팬드럴=조망 불가(천장 속·구조·설비) 부위.</div>
+      </div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>기둥 하중</td><td>부담면적 ∝ 하중. 중앙&gt;변&gt;모서리</td></tr>
+            <tr><td>기둥 배근</td><td>주근(축력·휨) + 띠철근(좌굴·전단·구속). ≥200mm/60,000mm²</td></tr>
+            <tr><td>내진</td><td>수평하중→기둥 캔틸레버 거동. 강기둥-약보</td></tr>
+            <tr><td>전단벽</td><td>수직+수평하중에 저항. 라멘+전단벽 시스템</td></tr>
+            <tr><td>벽 철근</td><td>수직=압축·수직균열, 수평=외곽·수평균열·전단</td></tr>
+            <tr><td>기초</td><td>독립(점·물량↓) vs 온통(면·단열방수 유리). 지중보로 연결</td></tr>
+            <tr><td>커튼월</td><td>비내력 외피. 멀리온(수직)·트랜섬(수평)·스팬드럴·파스너</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: 라멘구조에 전단벽이 “왜” 필요한지, 기둥과 벽을 비교해 설명하라.</summary>
+        <div class="ans">기둥-보(라멘)는 수직하중에는 효율적이지만 <strong>수평하중(지진·바람)</strong>에는 변형이 크고 약하다. 벽은 면(面) 부재라 <strong>축력뿐 아니라 수평하중에도 큰 강성</strong>으로 저항한다. 그래서 라멘에 <strong>전단벽</strong>을 더한 ‘라멘+전단벽 시스템’으로 횡변위를 억제한다. 코어(계단·엘리베이터) 벽을 전단벽으로 활용하는 것이 대표적이다.
+          <div class="pts"><b>채점 포인트:</b> ① 라멘은 수평하중에 약함 ② 벽은 면부재로 수평하중 저항 ③ 라멘+전단벽 시스템 ④ 코어 활용 예</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=1"></script>
+<script>
+/* ---- 기둥 부담면적 시뮬레이터 ---- */
+(function(){
+  var stage=document.getElementById("ta-stage"); if(!stage) return;
+  var W=300,H=240, ox=30, oy=20, gap=120; // 3x3 columns, 2x2 bays
+  var cols=[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]];
+  function fac(i,j){ var fx=(i===1)?1:0.5, fy=(j===1)?1:0.5; return fx*fy; } // bay units
+  var elPos=document.getElementById("ta-pos"), elArea=document.getElementById("ta-area"),
+      elRel=document.getElementById("ta-rel"), log=document.getElementById("ta-log");
+  function name(i,j){ var corner=(i!==1&&j!==1), edge=((i===1)!==(j===1)); return corner?"모서리":(edge?"변(가장자리)":"중앙(내부)"); }
+  function draw(sel){
+    var svg='<svg viewBox="0 0 '+W+' '+H+'" width="320" role="img" aria-label="기둥 부담면적">';
+    // tributary fill
+    if(sel){
+      var i=sel[0], j=sel[1];
+      var x0=ox+(i-0.5)*gap, x1=ox+(i+0.5)*gap, y0=oy+(j-0.5)*gap, y1=oy+(j+0.5)*gap;
+      x0=Math.max(ox,x0); y0=Math.max(oy,y0); x1=Math.min(ox+2*gap,x1); y1=Math.min(oy+2*gap,y1);
+      svg+='<rect x="'+x0+'" y="'+y0+'" width="'+(x1-x0)+'" height="'+(y1-y0)+'" fill="var(--ku)" opacity="0.22"/>';
+    }
+    // grid lines
+    for(var g=0;g<3;g++){
+      svg+='<line x1="'+(ox+g*gap)+'" y1="'+oy+'" x2="'+(ox+g*gap)+'" y2="'+(oy+2*gap)+'" stroke="var(--border-strong)"/>';
+      svg+='<line x1="'+ox+'" y1="'+(oy+g*gap)+'" x2="'+(ox+2*gap)+'" y2="'+(oy+g*gap)+'" stroke="var(--border-strong)"/>';
+    }
+    cols.forEach(function(c){
+      var x=ox+c[0]*gap, y=oy+c[1]*gap, on=sel&&sel[0]===c[0]&&sel[1]===c[1];
+      svg+='<circle data-i="'+c[0]+'" data-j="'+c[1]+'" cx="'+x+'" cy="'+y+'" r="9" fill="'+(on?'var(--ku)':'var(--bg-elev)')+'" stroke="var(--ku)" stroke-width="2" style="cursor:pointer"/>';
+    });
+    svg+='</svg>';
+    stage.innerHTML=svg;
+    stage.querySelectorAll("circle").forEach(function(el){
+      el.addEventListener("click",function(){
+        var i=+el.getAttribute("data-i"), j=+el.getAttribute("data-j");
+        var f=fac(i,j); draw([i,j]);
+        elPos.textContent=name(i,j); elArea.textContent=f+" 베이"; elRel.textContent=(f/0.25)+"×";
+        log.textContent=name(i,j)+" 기둥 → 부담면적 "+f+" 베이 = 모서리 기둥의 "+(f/0.25)+"배의 하중.";
+      });
+    });
+  }
+  draw(null);
+})();
+/* ---- 커튼월 구성요소 ---- */
+(function(){
+  var btns=document.getElementById("cw-btns"), stage=document.getElementById("cw-stage"), log=document.getElementById("cw-log");
+  if(!btns) return;
+  var PARTS={
+    "멀리온":{role:"수직 부재 — 유리를 지지하고 풍하중을 슬래브·보로 전달", hl:"mul"},
+    "트랜섬":{role:"수평 부재 — 유리를 지지. 멀리온과 함께 입면을 결정", hl:"tr"},
+    "스팬드럴":{role:"층간 조망 불가 부위(천장 속·구조·설비). 유리/패널로 마감", hl:"sp"},
+    "파스너":{role:"건물과 커튼월을 연결하고 층간 변위를 흡수", hl:"fa"},
+    "스택조인트":{role:"멀리온끼리 연결하며 층간 변위를 흡수", hl:"st"}
+  };
+  function svg(hl){
+    function on(k){return hl===k;}
+    return '<svg viewBox="0 0 360 240" width="340" role="img" aria-label="커튼월 단면">'+
+      '<rect x="40" y="20" width="280" height="200" fill="none" stroke="var(--border-strong)"/>'+
+      // slab edges
+      '<rect x="40" y="20" width="280" height="16" fill="var(--ku)" opacity="0.4"/>'+
+      '<rect x="40" y="116" width="280" height="14" fill="var(--ku)" opacity="0.4"/>'+
+      '<rect x="40" y="204" width="280" height="16" fill="var(--ku)" opacity="0.4"/>'+
+      // mullions (vertical)
+      '<rect x="110" y="20" width="10" height="200" fill="'+(on("mul")?"var(--ku)":"var(--ku-soft)")+'" stroke="var(--border-strong)"/>'+
+      '<rect x="240" y="20" width="10" height="200" fill="'+(on("mul")?"var(--ku)":"var(--ku-soft)")+'" stroke="var(--border-strong)"/>'+
+      // transom (horizontal)
+      '<rect x="120" y="68" width="120" height="9" fill="'+(on("tr")?"var(--ku)":"var(--ku-soft)")+'" stroke="var(--border-strong)"/>'+
+      '<rect x="120" y="164" width="120" height="9" fill="'+(on("tr")?"var(--ku)":"var(--ku-soft)")+'" stroke="var(--border-strong)"/>'+
+      // glass
+      '<rect x="124" y="40" width="112" height="26" fill="var(--note)" opacity="0.18"/>'+
+      '<rect x="124" y="136" width="112" height="26" fill="var(--note)" opacity="0.18"/>'+
+      // spandrel
+      '<rect x="124" y="80" width="112" height="34" fill="'+(on("sp")?"var(--warn)":"var(--bg-sunken)")+'" opacity="'+(on("sp")?"0.5":"1")+'" stroke="var(--border-strong)"/>'+
+      '<text x="180" y="100" text-anchor="middle" class="dg-text" font-size="9">스팬드럴</text>'+
+      // fastener
+      '<circle cx="115" cy="120" r="6" fill="'+(on("fa")?"var(--ku)":"var(--bg-elev)")+'" stroke="var(--ku)"/>'+
+      // stack joint
+      '<rect x="108" y="116" width="14" height="6" fill="'+(on("st")?"var(--ku)":"none")+'" stroke="var(--ku)" stroke-dasharray="2 2"/>'+
+      '<text x="180" y="234" text-anchor="middle" class="dg-text" font-size="9" fill="var(--text-faint)">좌우 멀리온 · 가로 트랜섬 · 슬래브(굵은 선)</text>'+
+      '</svg>';
+  }
+  Object.keys(PARTS).forEach(function(k){
+    var b=document.createElement("button"); b.className="btn ghost"; b.textContent=k;
+    b.onclick=function(){ stage.innerHTML=svg(PARTS[k].hl); log.textContent=k+" — "+PARTS[k].role+"."; };
+    btns.appendChild(b);
+  });
+  stage.innerHTML=svg(null);
+})();
+</script>
+</body>
+</html>

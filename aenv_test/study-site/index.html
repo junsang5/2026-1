@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>건축환경계획 시험공부 · Lec 6–10 | 공기·빛·소리</title>
+<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<script>(function(){try{var t=localStorage.getItem("aenv-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="index">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">AE</span><span>건축환경계획 <small>· Lec 6–10</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="home-hero">
+        <h1>건축환경계획 시험공부 허브</h1>
+        <p>고려대학교 건축환경계획(Architectural Environmental Planning) <strong>6강~10강</strong>을 인터랙티브하게 정리했습니다.
+           건물 환경의 세 기둥 — <strong>공기(환기·실내공기질)</strong>, <strong>빛(조명)</strong>, <strong>소리(음향)</strong> — 를
+           다이어그램·계산 시뮬레이터·퀴즈로 완벽하게 이해하세요.</p>
+        <div class="home-stats">
+          <div class="hs"><div class="n">5</div><div class="t">강의</div></div>
+          <div class="hs"><div class="n">3</div><div class="t">대주제</div></div>
+          <div class="hs"><div class="n" id="hs-done">0</div><div class="t">완료</div></div>
+        </div>
+      </section>
+
+      <div class="progress-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>학습 진행률</strong><span class="muted" id="progress-text">0 / 5 강 완료</span>
+        </div>
+        <div class="bar"><i id="progress-fill"></i></div>
+        <p class="muted" style="font-size:13px;margin:10px 0 0">각 강의 하단의 “이 강의 다 봤어요”를 체크하면 진행률이 저장됩니다. (브라우저 localStorage)</p>
+      </div>
+
+      <div class="grid cols-2" style="margin-bottom:24px">
+        <a class="lec-card" href="map.html">
+          <div class="top"><span class="badge">🗺️</span><div><div class="grp">한 장 요약</div><h3>전체 구조 한눈에</h3><div class="ko">공기·빛·소리 환경 통합 지도</div></div></div>
+          <div class="desc">환기·조도·음향이 건물 안에서 어떻게 맞물리는지 한 장으로 정리. 각 주제의 핵심 공식과 강의로 바로 이동하세요.</div>
+        </a>
+        <a class="lec-card" href="glossary.html">
+          <div class="top"><span class="badge">📖</span><div><div class="grp">핵심 용어</div><h3>용어 사전</h3><div class="ko">영문 용어 + 한국어 정의 · 검색</div></div></div>
+          <div class="desc">강의 본문의 밑줄 용어를 클릭하면 정의 팝오버가 뜹니다. IAQ·ACH·HRV·lux·dB·RT·STC… 모든 약어를 강의별로 정리했습니다.</div>
+        </a>
+        <a class="lec-card" href="formulas.html">
+          <div class="top"><span class="badge">🧮</span><div><div class="grp">핵심 공식</div><h3>수식 사전</h3><div class="ko">공식 + 기호·단위 · 검색</div></div></div>
+          <div class="desc">ACH·풍압·역제곱·SPL·Sabine·질량법칙 등 6~10강 핵심 수식을 강의별로 모아 기호 의미·단위와 함께 정리했습니다.</div>
+        </a>
+        <a class="lec-card" href="examples.html">
+          <div class="top"><span class="badge">📝</span><div><div class="grp">계산 예제</div><h3>예제 모음</h3><div class="ko">문제 → 풀이(클릭하여 정답) · 연습</div></div></div>
+          <div class="desc">PDF의 모든 계산 예제를 한곳에. 문제를 먼저 풀어 보고 클릭하면 단계별 풀이와 정답이 펼쳐집니다. 시험 직전 연습용.</div>
+        </a>
+      </div>
+
+      <div class="callout note">
+        <span class="h">학습 흐름 한눈에 보기</span>
+        건물 환경의 세 기둥을 따라갑니다. <strong>① 공기(6–7강)</strong> — 실내공기질·오염물질과 환기(자연·기계, ACH, 필요환기량) →
+        <strong>② 빛(8강)</strong> — 광속·광도·조도·휘도, 역제곱 법칙, 색온도·연색성 →
+        <strong>③ 소리(9–10강)</strong> — 음파·데시벨·음압레벨, 잔향시간(Sabine)·흡음·차음. 시험은 보통
+        환기량·조도·데시벨·잔향시간의 <strong>계산 문제</strong>와 용어 정의·비교에서 많이 나옵니다.
+      </div>
+
+      <div class="section-label">강의 목록</div>
+      <div class="lec-grid" id="lec-grid"></div>
+
+      <div class="section-label">시험 전략 빠른 메모</div>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">계산 문제 대비</div>환기회수 \( \text{ACH} = Q/V \), 필요환기량, 조도 역제곱 \( E = I/d^2 \), 데시벨 로그 합산(동일 음원 2개 → +3 dB), 잔향시간 \( RT = \tfrac{0.16\,V}{A} \) — 손으로 계산하는 연습을 꼭 하세요.</div>
+        <div class="concept"><div class="t">정의·비교 문제</div>자연환기 vs 기계환기, 광속·광도·조도·휘도 구분, 음향파워·음의 세기·음압, 흡음 vs 차음 등 “무엇을·왜·단위는”을 표로 정리.</div>
+        <div class="concept"><div class="t">단위를 챙겨라</div>ppm·회/h·lux(lm/m²)·cd·cd/m²·dB·Hz·초·sabin(m²) — 각 물리량의 단위와 기준값(예: dB 기준음압 20 µPa)을 정확히.</div>
+        <div class="concept"><div class="t">설계 적용 문제</div>실별 권장 조도, 용도별 최적 잔향시간, 음향 결함(에코·플러터·집중) 방지, 차음을 위한 질량법칙 — 원리를 실제 공간 설계로 연결해 설명.</div>
+      </div>
+
+      <p class="muted center" style="margin-top:40px;font-size:13px">
+        키보드 <kbd>←</kbd> <kbd>→</kbd> 로 강의 이동 · <kbd>/</kbd> 로 검색 · 🌙 로 다크모드 ·
+        원본 슬라이드 PDF는 각 강의 페이지 상단에서 열 수 있습니다.
+      </p>
+
+    </main>
+  </div>
+</div>
+
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js?v=4"></script>
+</body>
+</html>

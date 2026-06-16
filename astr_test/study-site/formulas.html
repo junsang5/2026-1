@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수식 사전 · 건축시공학 | Building Construction</title>
+<link rel="stylesheet" href="assets/style.css?v=1">
+<script>(function(){try{var t=localStorage.getItem("arch-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="formulas">
+<div id="progress-bar"></div>
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">BC</span><span>건축시공학 <small>· 수식 사전</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">FORMULAS · 시험 계산 대비</div>
+        <h1>수식 사전</h1>
+        <div class="ko">건축시공학 계산 문제에 나오는 공식 모음 — 변수 의미·단위·강의 링크까지. 손으로 풀 때 옆에 두고 보세요.</div>
+      </section>
+
+      <div class="callout note"><span class="h">짝꿍 페이지</span> 실제 숫자로 풀어보려면 <a href="examples.html">📐 계산 예제 · 계산기</a>에서 값을 입력해 보세요. 각 수식의 <span class="pill">N강</span>을 누르면 해당 강의로 이동합니다.</div>
+
+      <input class="fml-search" id="fml-search" type="search" placeholder="수식 검색…  (예: 변장비, 단면2차모멘트, 볼트, 공사원가, Critical Path)" aria-label="수식 검색">
+
+      <div id="fml-list">
+
+      <h3 class="fml-grp">① 슬래브 · 보 (구조)</h3>
+      <div class="fml-card" data-s="변장비 하중분담 slab one-way two-way Wx lambda">
+        <div class="fml-t">2방향 슬래브 하중분담 <a class="lec" href="lectures/09-rc-rahmen.html">9강</a></div>
+        <div class="fml"><b>W<sub>x</sub></b> = <span class="frac"><span class="nu">λ<sup>4</sup></span><span class="de">1 + λ<sup>4</sup></span></span> × w &nbsp;·&nbsp; λ = <span class="frac"><span class="nu">장변 Ly</span><span class="de">단변 Lx</span></span> &nbsp;·&nbsp; W<sub>y</sub> = w − W<sub>x</sub></div>
+        <div class="leg">단변(Lx) 방향 분담률. λ=1→0.5w(완전 2방향), λ=2→0.94w(사실상 1방향). <b>변장비 2가 1·2방향 경계</b>.</div>
+      </div>
+      <div class="fml-card" data-s="단면2차모멘트 moment of inertia I bh3 휨 처짐">
+        <div class="fml-t">단면2차모멘트 <a class="lec" href="lectures/09-rc-rahmen.html">9강</a></div>
+        <div class="fml"><b>I</b> = <span class="frac"><span class="nu">b·h<sup>3</sup></span><span class="de">12</span></span> &nbsp;<span class="u">(b=보폭, h=보춤)</span></div>
+        <div class="leg">보폭 b에 1제곱, 보춤 h에 <b>3제곱</b> 비례. 춤 2배 → I 8배. 휨강성·처짐을 좌우.</div>
+      </div>
+      <div class="fml-card" data-s="휨응력 처짐 bending stress deflection sigma">
+        <div class="fml-t">휨응력 · 처짐 <a class="lec" href="lectures/09-rc-rahmen.html">9강</a></div>
+        <div class="fml"><b>σ</b> = <span class="frac"><span class="nu">M·y</span><span class="de">I</span></span> &nbsp;·&nbsp; 처짐 δ ∝ <span class="frac"><span class="nu">1</span><span class="de">I</span></span></div>
+        <div class="leg">같은 휨모멘트 M이라도 I가 크면 응력·처짐↓. 그래서 보춤을 키운다(I ∝ h³).</div>
+      </div>
+      <div class="fml-card" data-s="보춤 보폭 beam depth width span 경간">
+        <div class="fml-t">보춤 · 보폭 비율 <a class="lec" href="lectures/09-rc-rahmen.html">9강</a></div>
+        <div class="fml">보춤 H ≈ <span class="frac"><span class="nu">경간(span)</span><span class="de">12 ~ 16</span></span> &nbsp;·&nbsp; 보폭 W ≈ H × (<span class="frac"><span class="nu">1</span><span class="de">2</span></span> ~ <span class="frac"><span class="nu">2</span><span class="de">3</span></span>)</div>
+        <div class="leg">철골보는 보춤 = 경간의 1/15~1/25(보통 1/20), 최대경간 18m.</div>
+      </div>
+      <div class="fml-card" data-s="정착길이 development length 이음 splice 철근">
+        <div class="fml-t">정착길이 · 이음길이 <a class="lec" href="lectures/09-rc-rahmen.html">9강</a></div>
+        <div class="fml"><b>l<sub>hd</sub></b> = <span class="frac"><span class="nu">0.24 · β · d<sub>b</sub> · f<sub>y</sub></span><span class="de">λ · √f<sub>ck</sub></span></span> &nbsp;·&nbsp; 이음 ≈ 1.3 × 정착길이</div>
+        <div class="leg">철근 지름 d<sub>b</sub>·항복강도 f<sub>y</sub>에 <b>비례</b>, 콘크리트 압축강도 √f<sub>ck</sub>에 <b>반비례</b>. 이음은 응력 작은 곳에서.</div>
+      </div>
+
+      <h3 class="fml-grp">② 기둥 · 볼트 (부재)</h3>
+      <div class="fml-card" data-s="기둥 최소 단면 column minimum section 200 60000">
+        <div class="fml-t">기둥 최소 단면 <a class="lec" href="lectures/10-columns-walls.html">10강</a></div>
+        <div class="fml">한 변 ≥ <b>200 mm</b> &nbsp;·&nbsp; 단면적 ≥ <b>60,000 mm²</b></div>
+        <div class="leg">건축구조기준. 기둥은 축력+휨+전단에 복합 저항하므로 최소 단면을 규정.</div>
+      </div>
+      <div class="fml-card" data-s="고장력볼트 공칭인장강도 bolt tension F10T HTB M20">
+        <div class="fml-t">고장력볼트 공칭인장강도 <a class="lec" href="lectures/12-steel.html">12강</a></div>
+        <div class="fml"><b>P</b> = 인장강도 × 0.75 × 단면적 A</div>
+        <div class="leg">F10T=1000N/mm². M20(A=314): 1000×0.75×314 = <b>235kN ≈ 23.5톤</b>(1톤≈10kN 어림).</div>
+      </div>
+
+      <h3 class="fml-grp">③ 콘크리트</h3>
+      <div class="fml-card" data-s="호칭강도 MPa kgf 압축강도 28일">
+        <div class="fml-t">호칭강도 단위 환산 <a class="lec" href="lectures/11-concrete.html">11강</a></div>
+        <div class="fml"><b>1 MPa</b> = 10 kgf/cm² &nbsp;<span class="u">(28일 압축강도)</span></div>
+        <div class="leg">24MPa = 240kg/cm², 40MPa = 400kg/cm². 철근 인장강도(≈4000kg/cm²)는 콘크리트의 10배↑.</div>
+      </div>
+      <div class="fml-card" data-s="굵은골재 최대치수 max aggregate size 거푸집 슬래브 철근">
+        <div class="fml-t">굵은골재 최대치수 <a class="lec" href="lectures/11-concrete.html">11강</a></div>
+        <div class="fml"><b>최대치수</b> = min( <span class="frac"><span class="nu">거푸집 폭</span><span class="de">5</span></span>, <span class="frac"><span class="nu">슬래브 두께</span><span class="de">3</span></span>, <span class="frac"><span class="nu">철근 순간격 × 3</span><span class="de">4</span></span> )</div>
+        <div class="leg">세 제약 중 <b>가장 작은 값</b> 이내. 너무 크면 곰보·재료분리.</div>
+      </div>
+
+      <h3 class="fml-grp">④ 공사비 (적산)</h3>
+      <div class="fml-card" data-s="순공사원가 재료비 노무비 경비 net cost">
+        <div class="fml-t">순공사원가 <a class="lec" href="lectures/13-interior-cost.html">13강</a></div>
+        <div class="fml"><b>순공사원가</b> = 재료비 + 노무비 + 경비</div>
+        <div class="leg">노무비는 직접 + 간접(직접노무비 × 8%)을 포함. 단위작업 단가는 일위대가.</div>
+      </div>
+      <div class="fml-card" data-s="일반관리비 이윤 overhead profit 5% 9.5%">
+        <div class="fml-t">일반관리비 · 이윤 <a class="lec" href="lectures/13-interior-cost.html">13강</a></div>
+        <div class="fml"><b>일반관리비</b> = 순공사원가 × 5% &nbsp;·&nbsp; <b>이윤</b> = (노무비 + 경비 + 일반관리비) × 9.5%</div>
+        <div class="leg">이윤은 <b>재료비를 빼고</b> (노무+경비+일반관리비)에만 곱하는 것에 주의.</div>
+      </div>
+      <div class="fml-card" data-s="총원가 도급금액 부가세 contract VAT 10%">
+        <div class="fml-t">총원가 · 도급금액 <a class="lec" href="lectures/13-interior-cost.html">13강</a></div>
+        <div class="fml"><b>총원가</b> = 순공사원가 + 일반관리비 + 이윤 &nbsp;·&nbsp; <b>도급금액</b> = 총원가 × 1.10</div>
+        <div class="leg">부가가치세 10%를 더하면 최종 도급금액. 순서: 순공사원가→관리비→이윤→총원가→부가세→도급금액.</div>
+      </div>
+
+      <h3 class="fml-grp">⑤ 공정관리 (네트워크)</h3>
+      <div class="fml-card" data-s="EST EF earliest start forward pass">
+        <div class="fml-t">전진 계산 (EST · EF) <a class="lec" href="lectures/13-interior-cost.html">13강</a></div>
+        <div class="fml"><b>ES</b> = max(선행작업들의 EF) &nbsp;·&nbsp; <b>EF</b> = ES + 소요일</div>
+        <div class="leg">시작에서 끝으로 진행하며 가장 빠른 개시(EST)/종료(EF)를 구한다.</div>
+      </div>
+      <div class="fml-card" data-s="LST LF latest start backward pass">
+        <div class="fml-t">후진 계산 (LST · LF) <a class="lec" href="lectures/13-interior-cost.html">13강</a></div>
+        <div class="fml"><b>LF</b> = min(후속작업들의 LS) &nbsp;·&nbsp; <b>LS</b> = LF − 소요일</div>
+        <div class="leg">끝(총공기)에서 거꾸로 진행하며 가장 늦은 개시(LST)/종료(LF)를 구한다.</div>
+      </div>
+      <div class="fml-card" data-s="여유 float critical path CP 주공정선 총공기">
+        <div class="fml-t">여유 · 주공정선 <a class="lec" href="lectures/13-interior-cost.html">13강</a></div>
+        <div class="fml"><b>여유(Float)</b> = LS − ES = LF − EF &nbsp;·&nbsp; 총공기 = max(EF)</div>
+        <div class="leg">여유 = 0 인 작업들을 이은 가장 긴 경로가 <b>주공정선(Critical Path)</b>. 예제 CP = 17일.</div>
+      </div>
+
+      </div>
+      <p class="muted center" id="fml-empty" style="display:none;margin-top:30px">검색 결과가 없습니다.</p>
+
+    </main>
+  </div>
+</div>
+<script src="assets/app.js?v=1"></script>
+<script>
+(function(){
+  var s=document.getElementById('fml-search'), list=document.getElementById('fml-list'), empty=document.getElementById('fml-empty');
+  if(!s) return;
+  s.addEventListener('input',function(){
+    var q=this.value.trim().toLowerCase(), any=false;
+    list.querySelectorAll('.fml-card').forEach(function(c){
+      var hit=!q || (c.getAttribute('data-s')+' '+c.textContent).toLowerCase().indexOf(q)!==-1;
+      c.style.display=hit?'':'none'; if(hit)any=true;
+    });
+    list.querySelectorAll('.fml-grp').forEach(function(h){
+      var vis=false,n=h.nextElementSibling;
+      while(n && !n.classList.contains('fml-grp')){ if(n.classList.contains('fml-card')&&n.style.display!=='none'){vis=true;break;} n=n.nextElementSibling; }
+      h.style.display=vis?'':'none';
+    });
+    empty.style.display=any?'none':'';
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Multiprocessor Scheduling | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="06-advanced-scheduling">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 06</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../06_Advanced Scheduling.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 06 · Virtualization · CPU</div>
+        <h1>Multiprocessor Scheduling</h1>
+        <div class="ko">고급(멀티프로세서) 스케줄링 — 여러 CPU를 어떻게 다룰까, 그리고 실시간 데드라인을 어떻게 보장할까</div>
+        <div class="meta">
+          <span class="chip">Cache affinity</span>
+          <span class="chip">SQMS vs MQMS</span>
+          <span class="chip">Load imbalance · Migration</span>
+          <span class="chip">RM · EDF</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        멀티코어 시대에는 작업을 <strong>여러 CPU</strong>에 나눠 배정해야 한다. 이때 <span class="term">cache coherence</span>(캐시 일관성)와
+        <span class="term">cache affinity</span>(캐시 친화성)가 핵심 변수다. 큐를 하나만 쓰는 <span class="term">SQMS</span>는 단순하지만 확장성·친화성이 나쁘고,
+        CPU마다 큐를 두는 <span class="term">MQMS</span>는 확장성·친화성은 좋지만 <strong>부하 불균형(load imbalance)</strong>을 <strong>migration·work stealing</strong>으로 해결해야 한다.
+        후반부 <span class="term">real-time</span> 스케줄링은 "정해진 시간 안에" 끝내는 게 정답인 세계로, 정적 우선순위 <strong>RM</strong>과 동적 우선순위 <strong>EDF</strong>를 다룬다.
+      </div>
+
+      <ul class="objectives">
+        <li>캐시가 왜 빠른지(지역성)와 멀티코어에서 생기는 cache coherence 문제·해결(bus snooping)을 설명할 수 있다.</li>
+        <li>cache affinity의 의미와, SQMS와 MQMS의 장단점(scalability·affinity·locking)을 비교할 수 있다.</li>
+        <li>MQMS의 load imbalance가 왜 생기는지 그림으로 설명하고, migration과 work stealing의 트레이드오프를 말할 수 있다.</li>
+        <li>real-time 시스템의 정의(correctness = 결과 + 시점)와 "real-time ≠ fast" 오해를 구분할 수 있다.</li>
+        <li>주기 모델(p, t, d, U=t/p)에서 RM·EDF로 스케줄을 그리고 schedulability를 직접 계산할 수 있다.</li>
+      </ul>
+
+      <h2>1. 멀티프로세서 스케줄링이란 <span class="en">Multiprocessor Scheduling</span></h2>
+      <p><span class="term">멀티코어 프로세서</span>(multicore processor)의 등장이 멀티프로세서 스케줄링이 중요해진 근본 원인이다.
+         <strong>Multicore</strong>란 여러 개의 CPU 코어(core)를 <strong>하나의 칩(single chip)</strong>에 집적한 것을 말한다.</p>
+      <div class="callout warn"><span class="h">흔한 오해</span> CPU를 더 추가한다고 해서 <u>하나의 애플리케이션</u>이 자동으로 빨라지지는 <strong>않는다</strong>.
+        병렬로 돌게 하려면 <strong>thread(스레드)</strong>를 써서 애플리케이션을 다시 작성(rewrite)해야 한다. CPU는 늘었는데 코드가 단일 스레드면 코어 하나만 일한다.</div>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div><strong>핵심 질문:</strong> 여러 개의 CPU 위에서 작업(jobs)을 <strong>어떻게 스케줄링</strong>할 것인가? — 단일 CPU 스케줄링과 무엇이 달라지는가가 이 강의의 출발점이다.</div>
+      </div>
+
+      <h2>2. 캐시와 지역성 <span class="en">Single CPU With Cache</span></h2>
+      <p>멀티프로세서 스케줄링을 이해하려면 먼저 <span class="term">cache</span>(캐시)를 알아야 한다. 단일 CPU 시스템조차 CPU와 메인 메모리(main memory) 사이에 캐시를 둔다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Cache <small>작고 빠른 메모리</small></div>
+          메인 메모리에 있는 <strong>인기 있는(popular) 데이터의 복사본</strong>을 담는 작고 빠른 메모리.
+          <span class="term">시간 지역성</span>(temporal locality)과 <span class="term">공간 지역성</span>(spatial locality)을 활용한다.</div>
+        <div class="concept"><div class="t">Main Memory <small>모든 데이터 보관</small></div>
+          모든 데이터를 가지고 있지만 <strong>접근 속도가 캐시보다 느리다</strong>. 그래서 자주 쓰는 데이터를 캐시에 올려둔다.</div>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 520 250" role="img" aria-label="CPU-Cache-Memory 계층 구조">
+          <rect x="40" y="20" width="150" height="64" rx="8" class="dg-box"/>
+          <text x="115" y="58" text-anchor="middle" class="dg-text" font-size="16" font-weight="700">CPU</text>
+          <rect x="40" y="84" width="150" height="34" rx="0" class="dg-accent" opacity="0.85"/>
+          <text x="115" y="106" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">Cache</text>
+          <rect x="40" y="150" width="150" height="64" rx="8" class="dg-box"/>
+          <text x="115" y="188" text-anchor="middle" class="dg-text" font-size="15" font-weight="700">Memory</text>
+          <line x1="115" y1="118" x2="115" y2="150" class="dg-line" stroke-width="3"/>
+          <text x="250" y="60" class="dg-text" font-size="13" font-weight="700" fill="var(--ku)">Cache</text>
+          <text x="250" y="82" class="dg-text" font-size="11.5">· 작고 빠름 (small, fast)</text>
+          <text x="250" y="100" class="dg-text" font-size="11.5">· popular 데이터 복사본 보관</text>
+          <text x="250" y="118" class="dg-text" font-size="11.5">· temporal &amp; spatial locality 활용</text>
+          <text x="250" y="170" class="dg-text" font-size="13" font-weight="700" fill="var(--ku)">Main Memory</text>
+          <text x="250" y="192" class="dg-text" font-size="11.5">· 모든 데이터 보관</text>
+          <text x="250" y="210" class="dg-text" font-size="11.5">· 캐시보다 느림</text>
+        </svg>
+        <figcaption>그림 1. 데이터를 캐시에 유지함으로써, 느린 메모리를 <strong>마치 빠른 메모리처럼</strong> 보이게 만든다.</figcaption>
+      </figure>
+      <div class="callout tip"><span class="h">핵심</span> By keeping data in cache, the system can make slow memory <strong>appear to be a fast one</strong>. 즉 캐시는 "느린 메모리를 빠르게 보이게 하는" 속임수다.</div>
+
+      <h2>3. 캐시 일관성 <span class="en">Cache Coherence</span></h2>
+      <p>CPU가 여러 개가 되면 캐시도 여러 개가 된다. 이때 같은 데이터가 여러 캐시에 복사되어 있으므로
+         "<strong>여러 캐시에 저장된 공유 자원 데이터의 일관성(consistency)</strong>"을 지켜야 하는데, 이것이 <span class="term">cache coherence</span> 문제다.</p>
+
+      <h3>3.1 문제가 생기는 시나리오 <span class="en">Step by Step</span></h3>
+      <p>두 CPU가 버스(bus)를 통해 같은 메모리를 공유한다고 하자. 메모리 주소 1에는 값 <code>D</code>가 들어 있다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">단계</th><th>일어나는 일</th><th>상태</th></tr></thead>
+          <tbody>
+            <tr><td class="c">0</td><td>두 CPU가 캐시를 갖고 메모리를 공유. 메모리[1] = <code>D</code></td><td>두 캐시 모두 비어 있음</td></tr>
+            <tr><td class="c">1</td><td>프로세스가 <strong>CPU 0</strong>에서 실행되며 주소 1을 읽음</td><td>CPU0 캐시에 <code>D</code> 적재</td></tr>
+            <tr><td class="c">2</td><td>프로세스가 다음에 <strong>CPU 1</strong>에서 실행되며 주소 1을 읽음</td><td>CPU0·CPU1 모두 <code>D</code> 보유</td></tr>
+            <tr><td class="c">3</td><td>프로세스가 다시 <strong>CPU 0</strong>에서 실행되어 값을 <code>D′</code>로 <strong>갱신(update)</strong></td><td>CPU0 = <code>D′</code>, 메모리 = <code>D′</code> … 하지만 <mark>CPU1 = 여전히 D (옛값)</mark></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 560 230" role="img" aria-label="캐시 일관성 깨짐: CPU1이 옛 값 D를 들고 있음">
+          <!-- CPU0 -->
+          <rect x="30" y="20" width="170" height="70" rx="8" class="dg-box"/>
+          <text x="115" y="48" text-anchor="middle" class="dg-text" font-size="15" font-weight="700">CPU 0</text>
+          <rect x="46" y="58" width="40" height="24" rx="3" class="dg-accent" opacity="0.85"/>
+          <text x="66" y="75" text-anchor="middle" fill="#fff" font-size="9">Cache</text>
+          <rect x="92" y="58" width="44" height="24" rx="3" fill="var(--tip-bg)" stroke="var(--tip)"/>
+          <text x="114" y="75" text-anchor="middle" fill="var(--tip)" font-size="13" font-weight="700" font-style="italic">D′</text>
+          <!-- CPU1 -->
+          <rect x="360" y="20" width="170" height="70" rx="8" class="dg-box"/>
+          <text x="445" y="48" text-anchor="middle" class="dg-text" font-size="15" font-weight="700">CPU 1</text>
+          <rect x="376" y="58" width="40" height="24" rx="3" class="dg-accent" opacity="0.85"/>
+          <text x="396" y="75" text-anchor="middle" fill="#fff" font-size="9">Cache</text>
+          <rect x="422" y="58" width="44" height="24" rx="3" fill="var(--warn-bg)" stroke="var(--warn)"/>
+          <text x="444" y="75" text-anchor="middle" fill="var(--warn)" font-size="13" font-weight="700" font-style="italic">D</text>
+          <!-- bus -->
+          <line x1="115" y1="90" x2="115" y2="125" class="dg-line" stroke-width="2.5"/>
+          <line x1="445" y1="90" x2="445" y2="125" class="dg-line" stroke-width="2.5"/>
+          <line x1="115" y1="125" x2="445" y2="125" class="dg-line" stroke-width="2.5"/>
+          <text x="500" y="120" class="dg-text" font-size="11" font-weight="700">Bus</text>
+          <!-- memory -->
+          <rect x="200" y="150" width="160" height="34" rx="4" class="dg-box"/>
+          <rect x="240" y="150" width="40" height="34" fill="var(--tip-bg)" stroke="var(--tip)"/>
+          <text x="260" y="172" text-anchor="middle" fill="var(--tip)" font-size="13" font-weight="700" font-style="italic">D′</text>
+          <text x="392" y="172" class="dg-text" font-size="11" font-weight="700">Memory</text>
+          <text x="215" y="200" class="dg-text" font-size="9">0</text>
+          <text x="258" y="200" class="dg-text" font-size="9">1</text>
+          <text x="300" y="200" class="dg-text" font-size="9">2</text>
+          <text x="342" y="200" class="dg-text" font-size="9">3</text>
+          <line x1="280" y1="150" x2="160" y2="125" class="dg-line" stroke-width="1"/>
+        </svg>
+        <figcaption>그림 2. CPU0이 <code>D′</code>로 갱신한 뒤에도 <strong>CPU1은 옛값 D를 그대로 캐시</strong>하고 있다. 이 상태로 프로세스가 CPU1에서 다시 돌면 <mark>틀린 값</mark>을 읽는다.</figcaption>
+      </figure>
+
+      <h3>3.2 해결책: Bus Snooping <span class="en">Cache Coherence Solution</span></h3>
+      <div class="card">
+        <h4>Bus Snooping (버스 스누핑)</h4>
+        <p>각 캐시가 <strong>버스를 관찰(observing the bus)</strong>하면서 메모리 갱신 이벤트에 주의를 기울인다.
+           어떤 CPU가 자신이 캐시한 데이터 항목이 갱신됐음을 감지하면, 자기 복사본을 둘 중 하나로 처리한다.</p>
+        <div class="grid cols-2">
+          <div class="concept"><div class="t">① Invalidate <small>무효화</small></div>옛 복사본을 <strong>무효화</strong>(버림). 다음에 그 데이터가 필요하면 새로 읽어온다.</div>
+          <div class="concept"><div class="t">② Update <small>갱신</small></div>옛 복사본을 새 값으로 <strong>직접 갱신</strong>한다.</div>
+        </div>
+      </div>
+      <div class="callout note"><span class="h">보충</span> 그림 2처럼 invalidate 방식이라면 CPU1의 옛값 <code>D</code>는 버려지고, 프로세스가 CPU1에서 다시 돌 때 갱신된 <code>D′</code>를 메모리에서 다시 읽어 일관성이 유지된다.</div>
+
+      <h2>4. 캐시 친화성 <span class="en">Cache Affinity</span></h2>
+      <p>가능하면 한 프로세스를 <strong>같은 CPU에 계속 유지(keep on the same CPU)</strong>하는 게 좋다는 원칙이 <span class="term">cache affinity</span>다.</p>
+      <ul>
+        <li>프로세스는 실행되면서 자신의 상태(state)를 그 CPU의 <strong>캐시에 상당히 쌓아둔다</strong>(builds up a fair bit of state).</li>
+        <li>다음에 그 프로세스가 다시 실행될 때, 상태 일부가 <strong>그 CPU 캐시에 이미 있다면(already present)</strong> 더 빠르게 실행된다.</li>
+        <li>반대로 매번 다른 CPU로 옮겨 다니면 캐시가 매번 차갑게(cold) 시작되어 느려진다.</li>
+      </ul>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div>멀티프로세서 스케줄러는 스케줄링 결정을 내릴 때 <strong>cache affinity를 반드시 고려</strong>해야 한다. 이것이 이후 SQMS·MQMS를 평가하는 핵심 기준이 된다.</div>
+      </div>
+
+      <h2>5. 단일 큐 스케줄링 <span class="en">Single-Queue Multiprocessor Scheduling · SQMS</span></h2>
+      <p><span class="term">SQMS</span>는 스케줄링해야 할 모든 작업을 <strong>하나의 전역 큐(a single global queue)</strong>에 넣는 방식이다.
+         각 CPU는 그저 이 전역 공유 큐에서 다음 작업을 하나 꺼내 실행한다.</p>
+      <div class="two-col">
+        <div class="card">
+          <h4>장점 <span class="pill">Pros</span></h4>
+          <ul>
+            <li><strong>단순함(simplicity)</strong>.</li>
+            <li>기존 단일 CPU 정책을 멀티프로세서에 <strong>그대로 적용하기 쉽다</strong>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>단점 <span class="pill">Cons</span></h4>
+          <ul>
+            <li>여러 CPU가 같은 큐를 동시에 건드리므로 어떤 형태의 <strong>locking(잠금)</strong>이 필요 → <strong>확장성 부족(lack of scalability)</strong>. CPU가 늘수록 락 경쟁이 커진다.</li>
+            <li><strong>cache affinity 만족이 어렵다</strong>. 매번 큐 맨 앞의 작업을 아무 CPU나 집어가므로 작업이 CPU를 떠돌게 된다.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>5.1 예제: affinity가 깨지는 스케줄</h3>
+      <p>큐에 작업 A → B → C → D → E (→ NULL)가 있다고 하자. SQMS에서 각 CPU가 매번 맨 앞을 집어가면 다음과 같이 작업이 CPU 사이를 마구 돌아다닐 수 있다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>CPU</th><th class="c">t1</th><th class="c">t2</th><th class="c">t3</th><th class="c">t4</th><th class="c">t5</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>CPU0</td><td class="c">A</td><td class="c">E</td><td class="c">D</td><td class="c">C</td><td class="c">B</td><td>… (repeat)</td></tr>
+            <tr><td>CPU1</td><td class="c">B</td><td class="c">A</td><td class="c">E</td><td class="c">D</td><td class="c">C</td><td>… (repeat)</td></tr>
+            <tr><td>CPU2</td><td class="c">C</td><td class="c">B</td><td class="c">A</td><td class="c">E</td><td class="c">D</td><td>… (repeat)</td></tr>
+            <tr><td>CPU3</td><td class="c">D</td><td class="c">C</td><td class="c">B</td><td class="c">A</td><td class="c">E</td><td>… (repeat)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">각 작업이 거의 매 타임마다 다른 CPU로 옮겨간다 → cache affinity가 전혀 보존되지 않는다.</p>
+
+      <h3>5.2 affinity를 살린 스케줄 <span class="en">Scheduling With Cache Affinity</span></h3>
+      <p>같은 큐를 쓰되, 영리하게 배정하면 대부분의 작업이 <strong>같은 CPU에 머무르게(preserving affinity for most)</strong> 할 수 있다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>CPU</th><th class="c">t1</th><th class="c">t2</th><th class="c">t3</th><th class="c">t4</th><th class="c">t5</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>CPU0</td><td class="c">A</td><td class="c">E</td><td class="c">A</td><td class="c">A</td><td class="c">A</td><td>… (repeat)</td></tr>
+            <tr><td>CPU1</td><td class="c">B</td><td class="c">B</td><td class="c">E</td><td class="c">B</td><td class="c">B</td><td>… (repeat)</td></tr>
+            <tr><td>CPU2</td><td class="c">C</td><td class="c">C</td><td class="c">C</td><td class="c">E</td><td class="c">C</td><td>… (repeat)</td></tr>
+            <tr><td>CPU3</td><td class="c">D</td><td class="c">D</td><td class="c">D</td><td class="c">D</td><td class="c">E</td><td>… (repeat)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>작업 <strong>A~D는 자기 CPU를 떠나지 않는다</strong>(not moved across processors) → affinity 보존.</li>
+        <li><strong>오직 작업 E만</strong> CPU 사이를 옮겨 다닌다(migrating from CPU to CPU) → 부하 균형 유지.</li>
+      </ul>
+      <div class="callout warn"><span class="h">대가</span> 이렇게 affinity를 살리는 스킴을 <strong>구현하는 일은 복잡(complex)</strong>하다. SQMS의 단순함이라는 장점이 사라진다.</div>
+
+      <h2>6. 다중 큐 스케줄링 <span class="en">Multi-Queue Multiprocessor Scheduling · MQMS</span></h2>
+      <p><span class="term">MQMS</span>는 <strong>여러 개의 스케줄링 큐(multiple scheduling queues)</strong>를 둔다 — 보통 CPU마다 하나씩.</p>
+      <ul>
+        <li>각 큐는 자기만의 스케줄링 규율(예: round robin)을 따른다.</li>
+        <li>작업이 시스템에 들어오면 <strong>정확히 하나(exactly one)</strong>의 큐에만 배치된다(예: 무작위 또는 가장 한가한 큐).</li>
+        <li>큐가 분리되어 있으므로 <strong>synchronization(동기화) 문제와 cache affinity 문제를 모두 피한다</strong>. 각 CPU는 자기 큐만 보면 되니 락 경쟁이 적고, 작업은 자기 CPU에 머무른다.</li>
+      </ul>
+
+      <h3>6.1 MQMS 예제 <span class="en">Round Robin</span></h3>
+      <p>큐 Q0 = {A, C}, 큐 Q1 = {B, D}. 각 큐가 round robin이면 다음과 같이 진행된다(각 작업이 자기 CPU에 머무름).</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>CPU</th><th class="c">.</th><th class="c">.</th><th class="c">.</th><th class="c">.</th><th class="c">.</th><th class="c">.</th><th class="c">.</th><th class="c">.</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>CPU0 (Q0)</td><td class="c">A</td><td class="c">A</td><td class="c">C</td><td class="c">C</td><td class="c">A</td><td class="c">A</td><td class="c">C</td><td class="c">C</td><td>…</td></tr>
+            <tr><td>CPU1 (Q1)</td><td class="c">B</td><td class="c">B</td><td class="c">D</td><td class="c">D</td><td class="c">B</td><td class="c">B</td><td class="c">D</td><td class="c">D</td><td>…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip"><span class="h">장점</span> MQMS provides more <strong>scalability</strong> and <strong>cache affinity</strong>. 큐가 분리돼 락 경쟁이 적고(확장성↑), 작업이 한 CPU에 머물러 캐시 친화성↑.</div>
+
+      <h3>6.2 부하 불균형 문제 <span class="en">Load Imbalance Issue</span></h3>
+      <p>MQMS의 근본적 약점은 <strong>load imbalance(부하 불균형)</strong>다. 작업이 끝나면 큐별 작업 수가 달라지면서 CPU 사용이 불공평해진다.</p>
+      <div class="two-col">
+        <div class="card">
+          <h4>① Q0의 C가 끝난 직후</h4>
+          <p>Q0 = {A}, Q1 = {B, D}. 이제 CPU0은 A 하나만 계속 돌리고, CPU1은 B·D를 번갈아 돌린다.</p>
+          <p class="muted">→ <strong>A gets twice as much CPU as B and D</strong>. A가 B·D보다 CPU를 2배 더 쓴다(불공평).</p>
+        </div>
+        <div class="card">
+          <h4>② Q0의 A까지 끝난 직후</h4>
+          <p>Q0 = {} (비어 있음), Q1 = {B, D}. CPU0은 줄 작업이 없다.</p>
+          <p class="muted">→ <strong>CPU0 will be left idle!</strong> CPU0이 놀게 된다(자원 낭비).</p>
+        </div>
+      </div>
+
+      <h3>6.3 해결책 ①: Migration <span class="en">How to Deal With Load Imbalance</span></h3>
+      <p>해답은 작업을 <strong>옮기는 것(Migration)</strong>이다. Q0가 비고 Q1 = {B, D}라면, OS가 B나 D 중 하나를 CPU0으로 옮긴다.</p>
+      <figure class="diagram">
+        <svg id="anim6d1" viewBox="0 0 560 200" role="img" aria-label="Migration: Q1의 작업 하나를 Q0으로 이동">
+          <rect id="anim6d1_top" x="20" y="14" width="520" height="42" rx="10" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <text id="anim6d1_q0lab" x="50" y="40" class="dg-text" font-size="12" font-weight="700">Q0</text>
+          <line id="anim6d1_q0arr" x1="72" y1="36" x2="120" y2="36" class="dg-line" stroke-width="2" marker-end="url(#a6)"/>
+          <text id="anim6d1_q1lab" x="330" y="40" class="dg-text" font-size="12" font-weight="700">Q1</text>
+          <line id="anim6d1_q1arr" x1="352" y1="36" x2="385" y2="36" class="dg-line" stroke-width="2" marker-end="url(#a6)"/>
+          <circle id="anim6d1_b" cx="405" cy="36" r="14" fill="var(--warn-bg)" stroke="var(--warn)"/><text id="anim6d1_bt" x="405" y="41" text-anchor="middle" fill="var(--warn)" font-size="12" font-weight="700">B</text>
+          <line id="anim6d1_bdarr" x1="419" y1="36" x2="445" y2="36" class="dg-line" stroke-width="2" marker-end="url(#a6)"/>
+          <circle id="anim6d1_d" cx="465" cy="36" r="14" fill="var(--note-bg)" stroke="var(--note)"/><text id="anim6d1_dt" x="465" y="41" text-anchor="middle" fill="var(--note)" font-size="12" font-weight="700">D</text>
+          <text id="anim6d1_os" x="280" y="84" text-anchor="middle" fill="var(--ku)" font-size="12" font-weight="700">OS moves one of B or D to CPU0 ⇓</text>
+          <!-- result -->
+          <rect id="anim6d1_r1box" x="20" y="100" width="250" height="42" rx="10" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <text id="anim6d1_r1q0" x="44" y="126" class="dg-text" font-size="12" font-weight="700">Q0</text>
+          <line id="anim6d1_r1q0arr" x1="66" y1="122" x2="92" y2="122" class="dg-line" stroke-width="2" marker-end="url(#a6)"/>
+          <circle id="anim6d1_r1d" cx="112" cy="122" r="14" fill="var(--note-bg)" stroke="var(--note)"/><text id="anim6d1_r1dt" x="112" y="127" text-anchor="middle" fill="var(--note)" font-size="12" font-weight="700">D</text>
+          <text id="anim6d1_r1q1" x="170" y="126" class="dg-text" font-size="12" font-weight="700">Q1</text>
+          <line id="anim6d1_r1q1arr" x1="192" y1="122" x2="218" y2="122" class="dg-line" stroke-width="2" marker-end="url(#a6)"/>
+          <circle id="anim6d1_r1b" cx="238" cy="122" r="14" fill="var(--warn-bg)" stroke="var(--warn)"/><text id="anim6d1_r1bt" x="238" y="127" text-anchor="middle" fill="var(--warn)" font-size="12" font-weight="700">B</text>
+          <text id="anim6d1_or" x="300" y="126" class="dg-text" font-size="13" font-style="italic">Or</text>
+          <rect id="anim6d1_r2box" x="320" y="100" width="220" height="42" rx="10" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <text id="anim6d1_r2q0" x="340" y="126" class="dg-text" font-size="12" font-weight="700">Q0</text>
+          <line id="anim6d1_r2q0arr" x1="362" y1="122" x2="388" y2="122" class="dg-line" stroke-width="2" marker-end="url(#a6)"/>
+          <circle id="anim6d1_r2b" cx="408" cy="122" r="14" fill="var(--warn-bg)" stroke="var(--warn)"/><text id="anim6d1_r2bt" x="408" y="127" text-anchor="middle" fill="var(--warn)" font-size="12" font-weight="700">B</text>
+          <text id="anim6d1_r2q1" x="455" y="126" class="dg-text" font-size="12" font-weight="700">Q1</text>
+          <line id="anim6d1_r2q1arr" x1="477" y1="122" x2="503" y2="122" class="dg-line" stroke-width="2" marker-end="url(#a6)"/>
+          <circle id="anim6d1_r2d" cx="523" cy="122" r="14" fill="var(--note-bg)" stroke="var(--note)"/><text id="anim6d1_r2dt" x="523" y="127" text-anchor="middle" fill="var(--note)" font-size="12" font-weight="700">D</text>
+          <defs><marker id="a6" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 3. Q0가 비면 OS가 B 또는 D 중 하나를 Q0(CPU0)으로 migration 시켜 부하를 나눈다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim6d1P">▶ 동작 보기</button><button class="btn ghost" id="anim6d1R">↺</button></div>
+      <div class="dg-cap" id="anim6d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim6d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim6d1_top","anim6d1_q0lab","anim6d1_q0arr","anim6d1_q1lab","anim6d1_q1arr","anim6d1_b","anim6d1_bt","anim6d1_bdarr","anim6d1_d","anim6d1_dt"], cap:"부하 불균형(load imbalance): Q0(CPU0)는 비었고, Q1(CPU1)에는 작업 B·D가 몰려 있다."},
+          {ids:["anim6d1_os","anim6d1_b","anim6d1_bt","anim6d1_d","anim6d1_dt"], cap:"OS가 불균형을 감지 → Q1의 B나 D 중 하나를 비어 있는 Q0(CPU0)으로 옮기기로(migration) 결정한다."},
+          {ids:["anim6d1_r1box","anim6d1_r1q0","anim6d1_r1q0arr","anim6d1_r1d","anim6d1_r1dt","anim6d1_r1q1","anim6d1_r1q1arr","anim6d1_r1b","anim6d1_r1bt"], cap:"결과 ①: D를 Q0으로 migration → Q0={D}, Q1={B}. 두 CPU에 작업이 고르게 나뉜다."},
+          {ids:["anim6d1_or","anim6d1_r2box","anim6d1_r2q0","anim6d1_r2q0arr","anim6d1_r2b","anim6d1_r2bt","anim6d1_r2q1","anim6d1_r2q1arr","anim6d1_r2d","anim6d1_r2dt"], cap:"또는(Or) 결과 ②: 대신 B를 옮겨도 된다 → Q0={B}, Q1={D}. 어느 쪽이든 부하가 균형을 이룬다."}
+        ];
+        var cap=document.getElementById("anim6d1C"), play=document.getElementById("anim6d1P"), rst=document.getElementById("anim6d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>6.4 까다로운 경우: 계속 옮기기 <span class="en">A More Tricky Case</span></h3>
+      <p>Q0 = {A}, Q1 = {B, D}처럼 양쪽에 작업이 있지만 한쪽이 더 많은 경우는 <strong>한 번 옮기는 것으로 부족</strong>하다.
+         이때는 <strong>작업을 계속 바꿔주는(keep switching jobs)</strong> migration 패턴이 필요하다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>CPU</th><th class="c">.</th><th class="c">.</th><th class="c">.</th><th class="c">.</th><th class="c">⬆</th><th class="c">.</th><th class="c">.</th><th class="c">.</th><th class="c">⬆</th><th class="c">.</th><th class="c">.</th><th class="c">.</th></tr></thead>
+          <tbody>
+            <tr><td>CPU0</td><td class="c">A</td><td class="c">A</td><td class="c">A</td><td class="c">A</td><td class="c">B</td><td class="c">A</td><td class="c">B</td><td class="c">A</td><td class="c">B</td><td class="c">B</td><td class="c">B</td><td class="c">B</td></tr>
+            <tr><td>CPU1</td><td class="c">B</td><td class="c">D</td><td class="c">B</td><td class="c">D</td><td class="c">D</td><td class="c">D</td><td class="c">D</td><td class="c">D</td><td class="c">A</td><td class="c">D</td><td class="c">A</td><td class="c">D</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">⬆ 표시 지점에서 <strong>Migrate B to CPU0</strong>, 이후 <strong>Migrate A to CPU1</strong>. 이렇게 주기적으로 작업을 맞바꿔 세 작업(A·B·D)이 두 CPU에서 공평하게 돌도록 한다.</p>
+
+      <h3>6.5 해결책 ②: Work Stealing <span class="en">Work Stealing</span></h3>
+      <p>큐 사이에서 작업을 옮기는 또 다른 기법이 <span class="term">work stealing</span>(작업 훔치기)이다.</p>
+      <div class="card">
+        <h4>구현 방식</h4>
+        <ol>
+          <li>작업이 적은(low on jobs) 큐를 <strong>source 큐</strong>로 정한다.</li>
+          <li>source 큐가 가끔 다른 <strong>target 큐를 슬쩍 들여다본다(occasionally peeks)</strong>.</li>
+          <li>target 큐가 source보다 더 가득 차 있으면(more full than), source가 target에서 작업 하나 이상을 <strong>"훔쳐온다(steal)"</strong>.</li>
+        </ol>
+      </div>
+      <div class="callout warn"><span class="h">트레이드오프 — 핵심 시험 포인트</span>
+        <ul style="margin:6px 0 0">
+          <li>다른 큐를 <strong>너무 자주</strong> 들여다보면 → 다시 SQMS의 문제(high overhead, scaling 곤란)에 빠진다.</li>
+          <li>다른 큐를 <strong>거의 안</strong> 들여다보면 → 심각한 load imbalance에 시달릴 위험이 있다.</li>
+        </ul>
+        결국 "얼마나 자주 들여다볼지"의 균형(빈도 튜닝)이 핵심이다.</div>
+
+      <h2>7. 인터랙티브: SQMS vs MQMS 시뮬레이터 <span class="en">Interactive</span></h2>
+      <p>작업 A~E를 두 가지 방식으로 4개 CPU에 배정해 보며 <strong>cache affinity</strong>(작업이 같은 CPU에 머무는 비율)와
+         <strong>load imbalance·migration</strong>을 직접 비교하자. SQMS는 매 타임 전역 큐 앞에서 집어가 작업이 떠돌고, MQMS는 큐 분리로 작업이 머문다(단, 한 큐가 비면 migration 발생).</p>
+      <div class="sim" id="mp-sim">
+        <div class="sim-title">SQMS / MQMS Scheduling Simulator</div>
+        <div class="sim-sub">CPU 4개 · 작업 5개. 매 타임 각 CPU에 배정되는 작업을 그려보고, "이번 타임에 다른 CPU로 옮겨간(migrate) 작업" 수를 집계한다.</div>
+        <div class="controls" style="margin-top:0">
+          <button class="btn" id="mp-sqms">단일 큐 (SQMS)</button>
+          <button class="btn ghost" id="mp-mqms">다중 큐 (MQMS)</button>
+          <button class="btn ghost" id="mp-step">▶ 다음 타임</button>
+          <button class="btn ghost" id="mp-reset">↺ 초기화</button>
+        </div>
+        <div id="mp-grid" style="display:flex;flex-direction:column;gap:6px;margin:8px 0 4px"></div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="mp-mode">—</div><div class="l">현재 모드</div></div>
+          <div class="stat"><div class="v" id="mp-time">0</div><div class="l">타임 스텝</div></div>
+          <div class="stat"><div class="v" id="mp-mig" style="color:var(--warn)">0</div><div class="l">누적 migration</div></div>
+          <div class="stat"><div class="v" id="mp-aff" style="color:var(--tip)">—</div><div class="l">affinity(머문 작업%)</div></div>
+        </div>
+        <div class="log" id="mp-log">모드 버튼(SQMS/MQMS)을 눌러 시작하세요.</div>
+      </div>
+      <div class="callout tip"><span class="h">관찰 포인트</span> SQMS는 매 타임 작업이 거의 다 CPU를 바꿔 affinity가 0%에 가깝고 migration이 폭증한다. MQMS는 작업이 자기 CPU에 머물러 affinity가 높고 migration은 큐가 빌 때만 발생한다 — 정확히 슬라이드의 결론과 일치한다.</div>
+
+      <h2>8. 실시간 시스템이란 <span class="en">Real-Time Systems</span></h2>
+      <p>강의 후반부는 <span class="term">real-time scheduling</span>(실시간 스케줄링)으로 넘어간다. 먼저 정의부터 보자.</p>
+      <div class="callout note"><span class="h">정의</span> Real-time 시스템이란, 그 <strong>correctness(정확성)</strong>가 논리적 결과(예: 결정)의 옳음뿐 아니라
+        <strong>결과가 만들어진 시점(the time at which the results are produced)</strong>에도 달려 있는 시스템이다. 즉 <em>"Right answer at the right time"</em> — 맞는 답을 맞는 시간에. 제때(on time) 반응하지 못하면 무언가 잘못된다.</div>
+      <p>예: 자동차(에어백·제동), 공장 로봇, 드론, 세그웨이/전동휠, 4족 로봇, 항공기, 스마트폰 일부 기능 등. 이들은 <strong>늦으면 곧 사고</strong>다.</p>
+
+      <h3>8.1 흔한 오해: Real-time ≠ Fast <span class="en">Misconceptions</span></h3>
+      <p>실시간 시스템은 "무조건 빠른" 시스템이 아니다. 실시간 시스템에 진짜 필요한 것은 빠름보다 <strong>예측 가능한 동작(predictable behavior)</strong>이다 —
+         즉 <strong>최악의 경우 보장(worst-case guarantees)</strong>이 있는 <strong>결정적(deterministic) 실행 동작</strong>이다.</p>
+      <div class="callout warn"><span class="h">유명한 비유</span> "A man drowned in a river with an average depth of 20 centimeters."
+        (평균 수심 20cm인 강에서 사람이 익사했다.) <strong>평균만 좋아도 최악의 한 지점(깊은 곳)에서 사고가 난다</strong> — 그래서 평균이 아니라 <strong>worst-case</strong>가 중요하다.</div>
+
+      <h3>8.2 예제로 보는 worst-case <span class="en">Examples</span></h3>
+      <p>두 시스템이 응답 시간(response time) 측면에서 추구하는 목표는 다르다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>시스템</th><th class="c">평균(avg)</th><th class="c">최대(max)</th><th>목표</th></tr></thead>
+          <tbody>
+            <tr><td>Web Server</td><td class="c">50</td><td class="c">60</td><td>평균 처리량(throughput) 중심 — 가끔 느려도 큰일 아님</td></tr>
+            <tr><td>Autonomous Vehicle (자율주행)</td><td class="c">25</td><td class="c"><mark>100</mark></td><td><strong>worst-case response time을 예측·보장</strong>해야 함 — 한 번의 100이 사고로 직결</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">자율주행은 평균(25)이 더 좋아도 <strong>최댓값(100)</strong>이 크면 위험하다. Real-time 시스템은 평균이 아니라 <strong>worst-case response time을 예측</strong>하는 게 목표다. 타이밍 보장이 없으면? — <em>"This is your airbag on time."</em> 즉 에어백이 제때 터져야만 의미가 있다.</p>
+
+      <h2>9. 실시간 스케줄링의 틀 <span class="en">Real-Time Scheduling Model</span></h2>
+      <p>이 강의는 <strong>"hard" real-time</strong> 시스템에 집중한다. 즉 프로세스가 <strong>반드시 자신의 데드라인(required deadline) 안에 끝나야만 하는</strong>, 절대적으로 중요한 시스템이다.</p>
+      <ul>
+        <li>스케줄링은 <strong>priority-based scheduling with preemption</strong>(선점 가능한 우선순위 기반 스케줄링)이어야 한다.</li>
+        <li>non-preemptive(비선점) 스케줄링으로는 데드라인을 맞추기 어렵다.</li>
+      </ul>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">연구 질문 ① <small>Scheduling algorithm design</small></div>
+          데드라인(hard real-time deadline)을 보장하려면 프로세스들의 <strong>우선순위를 어떻게 정할 것인가?</strong> → 스케줄링 알고리즘 설계 (RM, EDF).</div>
+        <div class="concept"><div class="t">연구 질문 ② <small>Schedulability analysis</small></div>
+          어떤 프로세스 집합이 <strong>데드라인 미스 없이 스케줄 가능한지 미리(in advance) 알 수 있는가?</strong> → 스케줄 가능성 분석.</div>
+      </div>
+
+      <h3>9.1 주기적 프로세스 모델 <span class="en">Periodic Process Model</span></h3>
+      <p>프로세스가 <strong>주기적(periodic)</strong>이라고 가정한다. 일정한 <strong>주기 p(period)</strong>마다 CPU를 요구하며,
+         한 번 실행에 <strong>실행 시간 t(execution time)</strong>가 걸리고, <strong>데드라인 d(deadline)</strong> 안에 끝나야 한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>기호</th><th>의미</th><th>관계</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">p</td><td>period — 주기(이 간격마다 다시 도착)</td><td rowspan="3">0 ≤ t ≤ d ≤ p</td></tr>
+            <tr><td class="c mono">t</td><td>execution time — 한 번 실행에 필요한 CPU 시간</td></tr>
+            <tr><td class="c mono">d</td><td>deadline — 이 시점까지 끝나야 함</td></tr>
+            <tr><td class="c mono">1/p</td><td>rate — 주기 프로세스의 비율(rate)</td><td>주기의 역수</td></tr>
+            <tr><td class="c mono">U</td><td>utilization — CPU 사용률</td><td><strong>U = t / p</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure class="diagram">
+        <svg viewBox="0 0 600 170" role="img" aria-label="주기 프로세스 모델: p, d, t의 관계">
+          <!-- period brackets -->
+          <line x1="30" y1="24" x2="210" y2="24" class="dg-line" stroke-width="1.5"/>
+          <line x1="30" y1="18" x2="30" y2="30" class="dg-line"/><line x1="210" y1="18" x2="210" y2="30" class="dg-line"/>
+          <text x="120" y="16" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">p</text>
+          <line x1="220" y1="24" x2="400" y2="24" class="dg-line" stroke-width="1.5"/>
+          <line x1="220" y1="18" x2="220" y2="30" class="dg-line"/><line x1="400" y1="18" x2="400" y2="30" class="dg-line"/>
+          <text x="310" y="16" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">p</text>
+          <line x1="410" y1="24" x2="590" y2="24" class="dg-line" stroke-width="1.5"/>
+          <line x1="410" y1="18" x2="410" y2="30" class="dg-line"/><line x1="590" y1="18" x2="590" y2="30" class="dg-line"/>
+          <text x="500" y="16" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">p</text>
+          <!-- deadline brackets -->
+          <line x1="30" y1="56" x2="150" y2="56" class="dg-line" stroke-width="1.5"/>
+          <text x="90" y="50" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">d</text>
+          <line x1="220" y1="56" x2="340" y2="56" class="dg-line" stroke-width="1.5"/>
+          <text x="280" y="50" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">d</text>
+          <line x1="410" y1="56" x2="530" y2="56" class="dg-line" stroke-width="1.5"/>
+          <text x="470" y="50" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">d</text>
+          <!-- exec t -->
+          <text x="55" y="84" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">t</text>
+          <text x="245" y="84" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">t</text>
+          <text x="435" y="84" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">t</text>
+          <!-- exec blocks -->
+          <rect x="30" y="92" width="56" height="28" class="dg-accent" opacity="0.55"/>
+          <rect x="220" y="92" width="56" height="28" class="dg-accent" opacity="0.55"/>
+          <rect x="410" y="92" width="56" height="28" class="dg-accent" opacity="0.55"/>
+          <line x1="30" y1="120" x2="590" y2="120" class="dg-line" stroke-width="2" marker-end="url(#a7)"/>
+          <text x="120" y="142" text-anchor="middle" class="dg-text" font-size="11">period₁</text>
+          <text x="310" y="142" text-anchor="middle" class="dg-text" font-size="11">period₂</text>
+          <text x="500" y="142" text-anchor="middle" class="dg-text" font-size="11">period₃</text>
+          <text x="575" y="138" class="dg-text" font-size="11">Time</text>
+          <defs><marker id="a7" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 4. 매 주기 p마다 작업이 도착하고, 실행 시간 t가 데드라인 d 안에 완료되어야 한다 (0 ≤ t ≤ d ≤ p).</figcaption>
+      </figure>
+
+      <h2>10. Rate Monotonic (RM) <span class="en">정적 우선순위</span></h2>
+      <p><span class="term">Rate Monotonic</span> 스케줄링은 주기 작업들을 <strong>정적 우선순위 + 선점(static priority algorithm with preemption)</strong>으로 스케줄한다.</p>
+      <div class="callout tip"><span class="h">핵심 규칙</span> CPU를 <strong>더 자주 요구하는 작업에 높은 우선순위</strong>를 준다.
+        즉 <strong>우선순위 = 주기의 역수(= rate = 1/p)</strong>. <strong>주기가 짧을수록 우선순위가 높다</strong>(The shorter the period, the higher the priority). 우선순위는 한번 정하면 고정(static).</div>
+      <h3>10.1 RM 가정 <span class="en">Assumptions</span></h3>
+      <ul>
+        <li>데드라인이 다음 도착 시점과 일치한다 → <strong>Period == Deadline</strong> (p = d).</li>
+        <li>처음에 모든 프로세스가 <strong>t = 0에 동시 도착</strong>한다 → 이것이 스케줄링의 <strong>worst case(최악의 경우)</strong>다.</li>
+      </ul>
+
+      <h3>10.2 RM 예제 1 — 스케줄 가능 <span class="en">Example 1</span></h3>
+      <p>P1: 50초마다 도착, 처리에 20초 (p=50, t=20). P2: 100초마다 도착, 처리에 35초 (p=100, t=35).</p>
+      <p>P1의 주기(50)가 P2(100)보다 짧으므로 <strong>P1의 우선순위가 더 높다</strong>. P1이 도착하면 P2를 선점한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>구간</th><th>실행</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">0–20</td><td>P1</td><td>둘 다 t=0 도착, P1이 우선 → P1 먼저 20초 실행 (데드라인 50 OK)</td></tr>
+            <tr><td class="mono">20–50</td><td>P2</td><td>P1 끝나서 P2 실행 → 50까지 30초 실행. 단 50에서 P1이 다시 도착해 선점됨</td></tr>
+            <tr><td class="mono">50–70</td><td>P1</td><td>P1(2번째)이 P2를 선점하고 20초 실행 (데드라인 100 OK)</td></tr>
+            <tr><td class="mono">70–75</td><td>P2</td><td>P2의 잔여 5초(총 35초 = 50까지 30초 + 여기 5초) 완료 → 데드라인 100 안에 OK</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">슬라이드 타임라인: P1(0–20) → P2(20–50, 선점) → P1(50–70) → P2(70–75, 잔여 5초). 100~ 구간에서 같은 패턴 반복. <strong>모든 데드라인 충족</strong>. (P2는 35초 중 20–50에서 30초, 70–75에서 5초로 나뉘어 실행된다.)</p>
+
+      <h3>10.3 RM 예제 2 — 데드라인 미스 <span class="en">Example 2</span></h3>
+      <p>P1: (p=50, t=25), P2: (p=80, t=35). P1의 주기가 짧아 우선순위 높음.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>구간</th><th>실행</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">0–25</td><td>P1</td><td>P1 먼저 25초 실행</td></tr>
+            <tr><td class="mono">25–50</td><td>P2</td><td>P2가 25초 실행 (아직 35 중 25만 함)</td></tr>
+            <tr><td class="mono">50–75</td><td>P1</td><td>P1(2번째)이 P2를 선점하고 25초 실행</td></tr>
+            <tr><td class="mono">75–85</td><td>P2</td><td>P2 나머지 10초 실행 → 그러나 P2 데드라인은 <strong>80</strong>! → <mark>Deadline miss!</mark></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn"><span class="h">결론</span> 같은 RM이라도 작업 파라미터에 따라 <strong>데드라인 미스가 발생</strong>할 수 있다.
+        그래서 시스템을 켜기 전에 미리 <strong>"데드라인 미스가 일어날지 예측"</strong>해야 한다 → schedulability analysis가 필요한 이유.</div>
+
+      <h3>10.4 RM 스케줄 가능성 분석 <span class="en">Schedulability Analysis</span></h3>
+      <p>실시간 시스템이 RM 하에서 스케줄 가능(schedulable)할 충분조건:</p>
+      <div class="card center">
+        <div style="font-size:20px;font-weight:800;color:var(--ku)">∑ U<sub>i</sub> ≤ n ( 2<sup>1/n</sup> − 1 )</div>
+        <p class="muted" style="margin:8px 0 0">n = 프로세스 개수. n이 커지면 우변은 약 <strong>0.693 (= ln2)</strong>로 수렴한다.</p>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트 — RM 워크드 예제</span>
+        P1(4, 1), P2(5, 1), P3(10, 1) — 표기는 (period, exec.time).<br>
+        ∑U<sub>i</sub> = 1/4 + 1/5 + 1/10 = 0.25 + 0.20 + 0.10 = <strong>0.55</strong><br>
+        우변: 3 ( 2<sup>1/3</sup> − 1 ) ≈ <strong>0.78</strong><br>
+        0.55 ≤ 0.78 이므로 <strong>{P1, P2, P3}는 RM 하에서 schedulable</strong>.</div>
+      <div class="callout note"><span class="h">주의</span> 이 부등식은 <strong>충분조건(sufficient)</strong>이다. 만족하면 반드시 스케줄 가능하지만, 만족하지 않더라도(예제2처럼) 항상 미스라는 보장은 아니다 — 다만 보장이 깨질 수 있다.</div>
+
+      <h2>11. Earliest Deadline First (EDF) <span class="en">동적 우선순위</span></h2>
+      <p><span class="term">EDF</span>는 우선순위를 <strong>프로세스의 데드라인에 따라</strong> 부여한다. 데드라인은 시간이 지나며 바뀌므로 우선순위도 <strong>동적으로(dynamically) 조정</strong>된다 → <strong>dynamic priority algorithm</strong>.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">우선순위 규칙</div>데드라인이 <strong>이를수록(earlier) 우선순위가 높고</strong>, 늦을수록(later) 낮다. 현재 가장 급한(가장 가까운 데드라인) 작업을 먼저 실행.</div>
+        <div class="concept"><div class="t">RM과의 차이</div>RM = 정적(주기 기준 고정). EDF = 동적(현재 데드라인 기준 매번 재계산).</div>
+      </div>
+      <div class="callout tip"><span class="h">EDF 스케줄 가능성 — 매우 중요</span>
+        EDF는 <strong>∑U<sub>i</sub> ≤ 1</strong> 이기만 하면 <strong>어떤 프로세스 집합도 스케줄 가능</strong>하다.
+        단일 프로세서에서 <strong>이론적으로 최적(optimal)</strong>이며, CPU를 100%까지 쓸 수 있어 RM보다 우월하다(superior to RM).
+        만약 어떤 집합을 EDF로도 못 짜면, <strong>어떤 알고리즘으로도</strong> 단일 프로세서에서 못 짠다.</div>
+
+      <h3>11.1 EDF 예제 <span class="en">Example</span></h3>
+      <p>P1(p=50, t=25), P2(p=80, t=35). 먼저 사용률을 확인하자.</p>
+      <div class="card center">
+        <div style="font-size:18px;font-weight:800;color:var(--ku)">∑U<sub>i</sub> = 25/50 + 35/80 = 0.5 + 0.4375 = <strong>0.9375 ≤ 1</strong></div>
+        <p class="muted" style="margin:8px 0 0">EDF 조건(≤1) 만족 → <strong>스케줄 가능</strong>. (같은 작업을 RM으로 돌리면 예제2처럼 미스가 났던 점을 기억하자!)</p>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>구간</th><th>실행</th><th>이유 (가까운 데드라인 우선)</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">0–25</td><td>P1</td><td>P1 데드라인 50 &lt; P2 데드라인 80 → P1 먼저</td></tr>
+            <tr><td class="mono">25–60</td><td>P2</td><td>P1 끝남. 남은 건 P2뿐 → P2 35초 실행</td></tr>
+            <tr><td class="mono">60–85</td><td>P1</td><td>50에 도착한 P1(데드라인 100)이 실행</td></tr>
+            <tr><td class="mono">85–?</td><td>P2</td><td>80에 도착한 P2(데드라인 160) 진행 … 100에서 P1 도착 시 <strong>P1에게 선점(Preempted by P1)</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">EDF는 데드라인이 더 가까운 작업이 도착하면 그 작업으로 우선순위가 동적으로 바뀌어 선점이 일어난다. ∑U=0.9375로 높은 사용률에서도 데드라인을 모두 지킨다.</p>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>Multicore</td><td>한 칩에 여러 코어. 추가해도 단일 앱은 안 빨라짐 → thread로 병렬화 필요.</td></tr>
+            <tr><td>Cache / Locality</td><td>popular 데이터를 작고 빠른 캐시에 보관(temporal·spatial locality). 느린 메모리를 빠르게 보이게 함.</td></tr>
+            <tr><td>Cache Coherence</td><td>여러 캐시의 일관성 문제. 해결 = <strong>bus snooping</strong> (invalidate 또는 update).</td></tr>
+            <tr><td>Cache Affinity</td><td>프로세스를 같은 CPU에 유지하면 캐시 상태 재사용으로 빨라짐. 스케줄러가 고려해야 함.</td></tr>
+            <tr><td>SQMS</td><td>단일 전역 큐. 장점=단순. 단점=락 필요(확장성↓), affinity 만족 어려움(복잡하게 구현해야 함).</td></tr>
+            <tr><td>MQMS</td><td>CPU별 큐. 장점=확장성·affinity↑. 단점=<strong>load imbalance</strong>.</td></tr>
+            <tr><td>해결책</td><td><strong>Migration</strong>(작업 이동, 계속 switching) + <strong>Work Stealing</strong>(빈도 트레이드오프).</td></tr>
+            <tr><td>Real-time</td><td>correctness = 결과 + <strong>시점</strong>. ≠ fast, predictable(worst-case 보장)이 핵심.</td></tr>
+            <tr><td>모델</td><td>주기 p, 실행 t, 데드라인 d. U = t/p. hard RT = preemptive priority 필요.</td></tr>
+            <tr><td>RM</td><td>정적 우선순위 = 1/p(짧은 주기 = 높은 우선순위). 조건: ∑U ≤ n(2<sup>1/n</sup>−1) (≈0.693 수렴).</td></tr>
+            <tr><td>EDF</td><td>동적 우선순위 = 가까운 데드라인 우선. 조건: ∑U ≤ 1. 단일 프로세서 <strong>optimal</strong>(RM보다 우월).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>SQMS(단일 큐)와 비교했을 때 MQMS(다중 큐)의 주된 장점은?</div>
+        <button class="opt">구현이 더 단순하다</button>
+        <button class="opt" data-correct="1">scalability(확장성)와 cache affinity가 더 좋다</button>
+        <button class="opt">load imbalance가 절대 생기지 않는다</button>
+        <button class="opt">락(locking)이 전혀 필요 없다</button>
+        <div class="explain"><span class="h">해설</span> 큐가 CPU별로 분리되어 락 경쟁이 줄어 확장성이 좋고, 작업이 자기 CPU에 머물러 cache affinity가 좋다. 다만 load imbalance라는 단점이 생긴다(절대 안 생기는 게 아님). 단순함은 SQMS의 장점이다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>MQMS에서 work stealing을 쓸 때 "다른 큐를 너무 자주 들여다보면" 생기는 문제는?</div>
+        <button class="opt">load imbalance가 심해진다</button>
+        <button class="opt" data-correct="1">high overhead와 scaling 문제 — 즉 SQMS의 문제로 회귀한다</button>
+        <button class="opt">cache coherence가 깨진다</button>
+        <button class="opt">데드라인을 못 지킨다</button>
+        <div class="explain"><span class="h">해설</span> 너무 자주 peek하면 큐 분리의 이점이 사라져 다시 SQMS처럼 오버헤드·확장성 문제가 생긴다. 반대로 거의 안 보면 load imbalance가 심해진다. 그래서 "들여다보는 빈도"의 균형이 핵심이다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>"Real-time = fast(빠름)"라는 명제에 대한 올바른 설명은?</div>
+        <button class="opt">맞다. 실시간 시스템은 항상 가장 빠른 시스템이다</button>
+        <button class="opt" data-correct="1">틀렸다. 실시간은 빠름보다 predictable(worst-case 보장)이 핵심이다</button>
+        <button class="opt">맞다. 평균 응답시간만 빠르면 된다</button>
+        <button class="opt">틀렸다. 실시간 시스템은 느려야 한다</button>
+        <div class="explain"><span class="h">해설</span> "평균 수심 20cm 강에서 익사" 비유처럼, 평균이 아니라 worst-case가 중요하다. 실시간은 deterministic execution과 worst-case guarantee, 즉 예측 가능성이 본질이다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>Rate Monotonic(RM)에서 우선순위는 어떻게 정해지는가?</div>
+        <button class="opt">실행 시간 t가 긴 작업일수록 높은 우선순위</button>
+        <button class="opt">데드라인이 가까운 작업일수록 높은 우선순위(동적)</button>
+        <button class="opt" data-correct="1">주기 p가 짧은(=rate가 높은) 작업일수록 높은 우선순위(정적)</button>
+        <button class="opt">먼저 도착한 작업일수록 높은 우선순위</button>
+        <div class="explain"><span class="h">해설</span> RM은 정적 우선순위 = 1/p(=rate). 주기가 짧을수록 자주 와야 하므로 우선순위가 높다. "데드라인 가까울수록 높음(동적)"은 EDF다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>P1(p=50, t=25), P2(p=80, t=35) 집합이 RM에서는 데드라인 미스가 났지만 EDF에서는 스케줄 가능했던 이유는?</div>
+        <button class="opt">EDF는 선점을 사용하지 않기 때문</button>
+        <button class="opt" data-correct="1">EDF는 ∑U≤1이면 항상 스케줄 가능한 optimal 알고리즘이고 ∑U=0.9375이기 때문</button>
+        <button class="opt">EDF는 캐시 친화성을 보장하기 때문</button>
+        <button class="opt">P2의 주기가 더 길기 때문</button>
+        <div class="explain"><span class="h">해설</span> ∑U = 25/50 + 35/80 = 0.9375 ≤ 1. EDF는 단일 프로세서에서 optimal이라 ∑U≤1이면 어떤 집합도 스케줄 가능하다. RM은 ∑U≤n(2^(1/n)−1)이라는 더 빡빡한 조건이라 0.9375에서 미스가 날 수 있다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">6</span>멀티프로세서에서 cache coherence 문제를 해결하는 기법은?</div>
+        <button class="opt">cache affinity</button>
+        <button class="opt">work stealing</button>
+        <button class="opt" data-correct="1">bus snooping (invalidate 또는 update)</button>
+        <button class="opt">rate monotonic</button>
+        <div class="explain"><span class="h">해설</span> 각 캐시가 버스를 관찰(snoop)하다가 자신이 캐시한 데이터가 갱신되면 옛 복사본을 invalidate하거나 update한다. affinity·work stealing은 스케줄링 기법, RM은 실시간 스케줄링 알고리즘이다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: SQMS와 MQMS를 "scalability"와 "cache affinity" 관점에서 각각 2~3문장으로 비교하고, MQMS의 단점과 그 해결책을 설명하라.</summary>
+        <div class="ans">
+          <p>SQMS는 모든 작업을 하나의 전역 큐에 넣어 단순하지만, 여러 CPU가 동시에 큐를 건드려 locking이 필요하므로 CPU 수가 늘수록 락 경쟁으로 scalability가 떨어진다. 또 매번 큐 앞 작업을 아무 CPU나 집어가므로 작업이 CPU를 떠돌아 cache affinity가 잘 보존되지 않는다.</p>
+          <p>MQMS는 CPU마다 별도 큐를 둬 락 경쟁이 적어 scalability가 좋고, 작업이 한 큐(=한 CPU)에 머물러 cache affinity도 좋다. 다만 큐별 작업 수가 달라지면 load imbalance가 생겨 어떤 CPU는 놀고 어떤 작업은 CPU를 2배로 쓰는 불공평이 발생한다.</p>
+          <p>해결책은 작업을 큐 사이로 옮기는 Migration(필요하면 계속 작업을 맞바꿈)과 Work Stealing(작업이 적은 큐가 가끔 다른 큐를 보고 더 찬 큐에서 작업을 훔쳐옴)이다. 단 work stealing은 들여다보는 빈도가 너무 높으면 SQMS의 오버헤드 문제로, 너무 낮으면 load imbalance로 이어지므로 빈도 균형이 중요하다.</p>
+        </div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>Adding more CPUs automatically makes a single-threaded application run faster.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> CPU를 추가해도 단일 애플리케이션이 저절로 빨라지지 않는다. 병렬로 돌리려면 <strong>thread(스레드)</strong>를 써서 코드를 다시 작성(rewrite)해야 한다. 단일 스레드면 코어 하나만 일한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>In Rate Monotonic (RM) scheduling, a process with a shorter period is given a higher priority.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> RM은 정적 우선순위 = rate = 1/p이다. 주기(period)가 짧을수록(자주 올수록) 우선순위가 높다(The shorter the period, the higher the priority).</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>SQMS (single-queue) scales better than MQMS (multi-queue) as the number of CPUs increases.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> SQMS는 여러 CPU가 하나의 전역 큐를 동시에 건드려 <strong>locking</strong>이 필요하므로 CPU가 늘수록 락 경쟁이 커져 확장성(scalability)이 나쁘다. 확장성이 더 좋은 쪽은 큐를 분리한 MQMS다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>EDF (Earliest Deadline First) can schedule any task set as long as the total utilization is ∑U ≤ 1, and it is optimal on a uniprocessor.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> EDF는 ∑U ≤ 1이면 어떤 집합도 스케줄 가능하며, 단일 프로세서에서 이론적으로 <strong>optimal</strong>이다. EDF로도 못 짜면 어떤 알고리즘으로도 못 짠다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>A real-time system is essentially a system that is as fast as possible on average.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> Real-time ≠ fast. 핵심은 평균 속도가 아니라 <strong>predictable behavior</strong>, 즉 <strong>worst-case 보장</strong>이 있는 결정적(deterministic) 실행이다. "평균 수심 20cm 강에서 익사" 비유처럼 평균이 아니라 최악의 경우가 중요하다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>A cache exploits two kinds of locality: <span class="blank" data-a="temporal"></span> locality and <span class="blank" data-a="spatial"></span> locality.</li>
+          <li>The technique that keeps multiple caches consistent by observing the bus is called <span class="blank" data-a="bus snooping"></span>; on an update it either invalidates or <span class="blank" data-a="updates"></span> the old copy.</li>
+          <li>The principle of keeping a process running on the same CPU to reuse its cached state is called cache <span class="blank" data-a="affinity"></span>.</li>
+          <li>MQMS provides good scalability and affinity, but its main weakness is load <span class="blank" data-a="imbalance"></span>, which is handled by migration and work <span class="blank" data-a="stealing"></span>.</li>
+          <li>In the periodic model, CPU utilization is computed as U = <span class="blank" data-a="t / p"></span> (execution time over period).</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Compare SQMS and MQMS in terms of scalability and cache affinity, and explain MQMS's main drawback together with how it is solved.</summary>
+        <div class="ans"><strong>모범답안.</strong> SQMS는 모든 작업을 하나의 전역 큐(global queue)에 넣어 단순하지만, 여러 CPU가 동시에 큐를 건드려 <strong>locking</strong>이 필요하므로 CPU가 늘수록 락 경쟁으로 <strong>scalability</strong>가 떨어지고, 작업이 아무 CPU나 집어가 떠돌므로 <strong>cache affinity</strong>도 잘 보존되지 않는다. MQMS는 CPU별 큐를 둬 락 경쟁이 적어 scalability가 좋고 작업이 한 CPU에 머물러 affinity도 좋다. 다만 큐별 작업 수가 달라져 <strong>load imbalance(부하 불균형)</strong>가 생긴다(어떤 CPU는 놀고 어떤 작업은 CPU를 2배 쓰는 불공평). 해결책은 작업을 큐 사이로 옮기는 <strong>Migration</strong>과, 작업이 적은 큐가 더 찬 큐에서 작업을 가져오는 <strong>Work Stealing</strong>이다.
+          <div class="pts"><b>채점 포인트:</b> ① SQMS=단순하나 locking으로 scalability↓·affinity↓ ② MQMS=큐 분리로 scalability·affinity↑ ③ 단점=load imbalance ④ 해결=migration & work stealing</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Describe the work stealing technique and explain the trade-off in how often a queue should peek at other queues.</summary>
+        <div class="ans"><strong>모범답안.</strong> Work stealing은 작업이 적은(low on jobs) <strong>source 큐</strong>가 가끔 다른 <strong>target 큐를 들여다보고(peek)</strong>, target이 더 가득 차 있으면 거기서 작업을 하나 이상 <strong>"훔쳐오는(steal)"</strong> 기법이다. 트레이드오프는 들여다보는 <strong>빈도</strong>에 있다: 너무 <strong>자주</strong> 보면 큐 분리의 이점이 사라져 SQMS처럼 <strong>높은 오버헤드와 scaling 문제</strong>로 회귀하고, 너무 <strong>드물게</strong> 보면 심각한 <strong>load imbalance</strong>에 시달린다. 따라서 "얼마나 자주 볼지"의 빈도 균형이 핵심이다.
+          <div class="pts"><b>채점 포인트:</b> ① source가 target을 peek해 더 찬 큐에서 steal ② 너무 자주→SQMS의 high overhead·scaling 문제 ③ 너무 드물게→load imbalance ④ 빈도 균형이 핵심</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Given P1(p=50, t=25) and P2(p=80, t=35), explain why this task set misses a deadline under RM but is schedulable under EDF. Use utilization in your answer.</summary>
+        <div class="ans"><strong>모범답안.</strong> 총 사용률 ∑U = 25/50 + 35/80 = 0.5 + 0.4375 = <strong>0.9375</strong>이다. <strong>RM</strong>은 정적 우선순위라 짧은 주기 P1이 늘 P2를 선점하는데, P2가 P1에게 두 번 선점당하면서 잔여 10초가 데드라인 80을 넘겨(75–85) <strong>deadline miss</strong>가 난다. RM의 충분조건 ∑U ≤ n(2<sup>1/n</sup>−1)은 더 빡빡해서 0.9375 같은 높은 사용률을 보장하지 못한다. 반면 <strong>EDF</strong>는 데드라인이 가까운 작업으로 우선순위가 <strong>동적</strong>으로 바뀌어, ∑U ≤ 1이기만 하면 항상 스케줄 가능한 <strong>optimal</strong> 알고리즘이다. ∑U = 0.9375 ≤ 1이므로 EDF에서는 모든 데드라인을 지킨다.
+          <div class="pts"><b>채점 포인트:</b> ① ∑U=0.9375 계산 ② RM=정적 우선순위라 P2가 선점당해 miss ③ RM 조건 ∑U≤n(2^(1/n)−1)은 더 엄격 ④ EDF=동적·optimal, ∑U≤1이라 schedulable</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: SQMS vs MQMS scheduling simulator ---- */
+(function () {
+  var grid = document.getElementById("mp-grid");
+  if (!grid) return;
+  var NCPU = 4;
+  var JOBS = ["A", "B", "C", "D", "E"]; // 5 jobs on 4 CPUs
+  var colors = {
+    A: ["var(--note-bg)", "var(--note)"],
+    B: ["var(--warn-bg)", "var(--warn)"],
+    C: ["var(--tip-bg)", "var(--tip)"],
+    D: ["var(--ku-soft)", "var(--ku)"],
+    E: ["var(--bg-sunken)", "var(--text-faint)"]
+  };
+  var mode = null, t = 0, migrations = 0;
+  var prev = null;        // previous time step assignment (job -> cpu index)
+  var affStay = 0, affTotal = 0;
+  // MQMS fixed home queue per job; queue index = cpu index
+  // Q0(CPU0)={A,E? no} use slide style: distribute A,B,C,D to cpu0..3, E shares
+  var mqHome = { A: 0, B: 1, C: 2, D: 3, E: 0 };
+
+  var rows = [];
+  var labels = [];
+  function build() {
+    grid.innerHTML = "";
+    rows = []; labels = [];
+    for (var c = 0; c < NCPU; c++) {
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:6px";
+      var lab = document.createElement("div");
+      lab.style.cssText = "width:54px;font-size:12px;font-weight:700;color:var(--text-soft);font-family:var(--mono)";
+      lab.textContent = "CPU" + c;
+      var cell = document.createElement("div");
+      cell.style.cssText = "flex:none;width:48px;height:40px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);font-weight:800;font-family:var(--mono);font-size:16px";
+      cell.textContent = "—";
+      row.appendChild(lab); row.appendChild(cell);
+      grid.appendChild(row);
+      rows.push(cell); labels.push(lab);
+    }
+  }
+
+  function assignSQMS() {
+    // single global queue rotates: at time t, CPU c runs JOBS[(c+t) % 5]
+    // since 5 jobs on 4 cpus, assignment shifts each step -> jobs roam
+    var a = {}; // job -> cpu
+    var used = {};
+    for (var c = 0; c < NCPU; c++) {
+      var idx = (c + t) % JOBS.length;
+      var j = JOBS[idx];
+      a[j] = c; used[c] = j;
+    }
+    return used; // cpu -> job
+  }
+
+  function assignMQMS() {
+    // each cpu runs jobs from its own queue (round-robin within queue)
+    // CPU0 queue = {A, E}, others single job. step alternates A/E on CPU0.
+    var used = {};
+    used[0] = (t % 2 === 0) ? "A" : "E";
+    used[1] = "B";
+    used[2] = "C";
+    used[3] = "D";
+    return used;
+  }
+
+  function render(used) {
+    // build job->cpu map for migration check
+    var cur = {};
+    for (var c = 0; c < NCPU; c++) {
+      var j = used[c];
+      rows[c].textContent = j || "—";
+      if (j) {
+        rows[c].style.background = colors[j][0];
+        rows[c].style.borderColor = colors[j][1];
+        rows[c].style.color = colors[j][1];
+        cur[j] = c;
+      } else {
+        rows[c].style.background = "var(--bg-sunken)";
+        rows[c].style.borderColor = "var(--border)";
+        rows[c].style.color = "var(--text-faint)";
+      }
+    }
+    // migration + affinity accounting vs prev
+    var moved = [];
+    if (prev) {
+      for (var jj in cur) {
+        if (prev.hasOwnProperty(jj)) {
+          affTotal++;
+          if (prev[jj] !== cur[jj]) { migrations++; moved.push(jj); }
+          else { affStay++; }
+        }
+      }
+    }
+    prev = cur;
+    document.getElementById("mp-mode").textContent = mode || "—";
+    document.getElementById("mp-time").textContent = t;
+    document.getElementById("mp-mig").textContent = migrations;
+    document.getElementById("mp-aff").textContent = affTotal ? Math.round(affStay / affTotal * 100) + "%" : "—";
+    var log = document.getElementById("mp-log");
+    var line = "t=" + t + " | " + [0,1,2,3].map(function(c){return "CPU"+c+":"+(used[c]||"-");}).join("  ");
+    if (moved.length) line += "   ⚠ migrate: " + moved.join(",");
+    log.textContent += "\n" + line;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function step() {
+    if (!mode) { document.getElementById("mp-log").textContent = "먼저 모드(SQMS/MQMS)를 선택하세요."; return; }
+    var used = (mode === "SQMS") ? assignSQMS() : assignMQMS();
+    render(used);
+    t++;
+  }
+
+  function reset(keepMode) {
+    t = 0; migrations = 0; prev = null; affStay = 0; affTotal = 0;
+    build();
+    document.getElementById("mp-time").textContent = "0";
+    document.getElementById("mp-mig").textContent = "0";
+    document.getElementById("mp-aff").textContent = "—";
+    document.getElementById("mp-mode").textContent = keepMode && mode ? mode : "—";
+    document.getElementById("mp-log").textContent = mode
+      ? (mode + " 모드 준비됨. ‘다음 타임’을 눌러 진행하세요.")
+      : "모드 버튼(SQMS/MQMS)을 눌러 시작하세요.";
+  }
+
+  function setMode(m) {
+    mode = m; reset(true);
+    document.getElementById("mp-mode").textContent = m;
+    // run first step automatically
+    step();
+  }
+
+  document.getElementById("mp-sqms").onclick = function () { setMode("SQMS"); };
+  document.getElementById("mp-mqms").onclick = function () { setMode("MQMS"); };
+  document.getElementById("mp-step").onclick = step;
+  document.getElementById("mp-reset").onclick = function () { mode = null; reset(false); };
+  build();
+})();
+</script>
+</body>
+</html>

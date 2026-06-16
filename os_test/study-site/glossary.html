@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>용어 사전 · 운영체제 | OSTEP</title>
+<link rel="stylesheet" href="assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="glossary">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">OS</span><span>운영체제 <small>· 용어 사전</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">GLOSSARY · 운영체제 핵심 용어</div>
+        <h1>용어 사전</h1>
+        <div class="ko">총 <span id="gloss-count">—</span>개 용어 · 강의별 정리 · 영문 용어 + 한국어 정의</div>
+      </section>
+
+      <div class="callout note">
+        <span class="h">사용법</span> 강의 페이지 본문에서 <span class="gloss" style="cursor:help">밑줄 친 용어</span>를 클릭하면 정의 팝오버가 뜹니다.
+        아래에서 검색하거나 강의별로 찾아볼 수도 있어요. 각 용어의 <span class="pill">N강</span> 배지를 누르면 해당 강의로 이동합니다.
+      </div>
+
+      <div class="card" style="border-left:4px solid var(--ku)">
+        <h3 style="margin-top:0;color:var(--ku)">🧭 주소 변환 핵심 위계 <span style="font-weight:600;color:var(--text-faint);font-size:14px">VPN · PTE · PFN · PTBR</span></h3>
+        <p class="muted" style="margin-top:0"><b>VPN만 PFN으로 바뀌고 offset은 그대로.</b> PTBR이 표를 찾고 → VPN이 줄을 고르고 → PTE가 그 줄 → PFN이 답.</p>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin:12px 0">
+          <div><div style="font-size:12px;color:var(--text-faint);margin-bottom:4px">가상 주소 VA</div>
+            <div style="display:flex;font-family:var(--mono);font-size:13px"><span style="padding:6px 14px;border:1px solid #2563c9;background:color-mix(in srgb,#2563c9 14%,var(--bg-elev));border-radius:8px 0 0 8px">VPN</span><span style="padding:6px 14px;border:1px solid var(--ku);border-left:0;background:var(--ku-soft);border-radius:0 8px 8px 0">offset</span></div></div>
+          <div style="font-size:20px;color:var(--text-faint);padding-bottom:4px">→</div>
+          <div><div style="font-size:12px;color:var(--text-faint);margin-bottom:4px">물리 주소 PA</div>
+            <div style="display:flex;font-family:var(--mono);font-size:13px"><span style="padding:6px 14px;border:1px solid var(--tip);background:var(--tip-bg);border-radius:8px 0 0 8px">PFN</span><span style="padding:6px 14px;border:1px solid var(--ku);border-left:0;background:var(--ku-soft);border-radius:0 8px 8px 0">offset</span></div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0;font-size:13px;line-height:1.3">
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>PTBR</b><br><span style="font-size:10px;color:var(--text-faint)">레지스터(포인터)</span></span>
+          <span style="color:var(--ku);font-weight:700">─가리킴▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>페이지 테이블</b><br><span style="font-size:10px;color:var(--text-faint)">RAM 안 배열</span></span>
+          <span style="color:var(--ku);font-weight:700">─[VPN]번째▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>PTE</b><br><span style="font-size:10px;color:var(--text-faint)">그 한 칸</span></span>
+          <span style="color:var(--ku);font-weight:700">─안에▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--tip-bg);border:1px solid var(--tip)"><b>PFN</b><br><span style="font-size:10px;color:var(--text-faint)">답(물리 프레임)</span></span>
+        </div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>용어</th><th>정체</th><th>입력/출력</th></tr></thead><tbody>
+          <tr><td class="mono">VPN</td><td>가상주소 상위 비트 = 가상 페이지 번호</td><td>입력 (표 인덱스)</td></tr>
+          <tr><td class="mono">offset</td><td>가상주소 하위 비트 = 페이지 내 위치</td><td>변환 안 함(복사)</td></tr>
+          <tr><td class="mono">PTBR</td><td>현재 프로세스 페이지 테이블의 시작 물리주소 (x86=CR3)</td><td>표를 찾는 시작점</td></tr>
+          <tr><td class="mono">PTE</td><td>페이지 테이블의 한 칸: PFN + valid·present·prot·dirty 비트</td><td>VPN으로 얻음</td></tr>
+          <tr><td class="mono">PFN</td><td>PTE 안의 물리 프레임 번호</td><td>출력</td></tr>
+        </tbody></table></div>
+        <div class="callout exam" style="margin-bottom:10px"><span class="h">변환 4단계 + 예제</span>
+          ① <code>VPN = VA &gt;&gt; offset비트</code>, <code>offset = VA &amp; 마스크</code> · ② <code>PTEaddr = PTBR + VPN×PTE크기</code> · ③ PTE 읽어 PFN 추출(valid 확인) · ④ <code>PA = (PFN &lt;&lt; offset비트) | offset</code><br>
+          <b>예</b> (페이지 16B, 표 [0→3, 1→7, 2→5, 3→2]): VA=21=<code>01 0101</code> → VPN 1·offset 5 → PFN 7 → PA = 7×16+5 = <b>117</b>
+        </div>
+        <div class="callout tip"><span class="h">헷갈리는 짝</span>
+          <b>VPN↔PFN</b>: 가상(입력)↔물리(출력) · <b>PTE↔PFN</b>: 칸 전체↔그 안의 한 필드 · <b>PTBR↔페이지 테이블</b>: 포인터(레지스터)↔가리켜지는 데이터.
+        </div>
+      </div>
+
+      <div class="gloss-search-wrap">
+        <input type="search" id="gloss-search" placeholder="용어 검색…  (예: TLB, deadlock, 페이지 폴트, semaphore)" aria-label="용어 검색">
+      </div>
+
+      <div id="glossary-list"></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="assets/app.js?v=10"></script>
+</body>
+</html>

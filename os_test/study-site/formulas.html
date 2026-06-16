@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수식 사전 · 운영체제 | OSTEP</title>
+<link rel="stylesheet" href="assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="formulas">
+<div id="progress-bar"></div>
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">OS</span><span>운영체제 <small>· 수식 사전</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">FORMULAS · 시험 계산 대비</div>
+        <h1>수식 사전</h1>
+        <div class="ko">운영체제 계산 문제에 나오는 공식 모음 — 변수 의미·단위·예제 링크까지. 손으로 풀 때 옆에 두고 보세요.</div>
+      </section>
+
+      <div class="callout note"><span class="h">짝꿍 페이지</span> 실제 숫자로 풀어보려면 <a href="examples.html">📐 계산 예제 · 계산기</a>에서 값을 입력해 보세요. 각 수식의 <span class="pill">N강</span>을 누르면 해당 강의로 이동합니다.</div>
+
+      <input class="fml-search" id="fml-search" type="search" placeholder="수식 검색…  (예: turnaround, AMAT, 페이지 테이블, seek, inode)" aria-label="수식 검색">
+
+      <div id="fml-list">
+
+      <h3 class="fml-grp">① 스케줄링 (Scheduling)</h3>
+      <div class="fml-card" data-s="turnaround 반환시간 scheduling 스케줄링 완료 도착">
+        <div class="fml-t">반환 시간 (Turnaround time) <a class="lec" href="lectures/04-scheduling.html">4강</a></div>
+        <div class="fml"><b>T<sub>turnaround</sub></b> = T<sub>completion</sub> − T<sub>arrival</sub></div>
+        <div class="leg">작업이 <b>완료된 시각 − 도착한 시각</b>. "얼마나 빨리 끝났나"(성능) 지표.</div>
+      </div>
+      <div class="fml-card" data-s="response 응답시간 scheduling 스케줄링 첫 실행">
+        <div class="fml-t">응답 시간 (Response time) <a class="lec" href="lectures/04-scheduling.html">4강</a></div>
+        <div class="fml"><b>T<sub>response</sub></b> = T<sub>firstrun</sub> − T<sub>arrival</sub></div>
+        <div class="leg">작업이 <b>처음 실행된 시각 − 도착한 시각</b>. "얼마나 빨리 반응하나"(상호작용성) 지표.</div>
+      </div>
+      <div class="fml-card" data-s="평균 average mean scheduling">
+        <div class="fml-t">평균값 (Average) <a class="lec" href="lectures/04-scheduling.html">4강</a></div>
+        <div class="fml">평균 = <span class="frac"><span class="nu">Σ (각 작업의 값)</span><span class="de">작업 수 N</span></span></div>
+        <div class="leg">FIFO·SJF·STCF·RR을 비교할 때 평균 반환/응답 시간으로 평가한다.</div>
+      </div>
+
+      <h3 class="fml-grp">② 주소 변환 (Address Translation)</h3>
+      <div class="fml-card" data-s="relocation 재배치 base bound 가상 메모리">
+        <div class="fml-t">동적 재배치 (Base & Bound) <a class="lec" href="lectures/07-virtual-memory.html">7강</a></div>
+        <div class="fml"><b>PA</b> = base + VA &nbsp;&nbsp;<span class="u">(단, VA &lt; bound 여야 유효)</span></div>
+        <div class="leg">가장 단순한 변환. <b>base</b>를 더하고 <b>bound</b>로 범위 검사. 넘으면 예외.</div>
+      </div>
+      <div class="fml-card" data-s="segmentation 세그먼테이션 base offset segfault">
+        <div class="fml-t">세그먼테이션 변환 <a class="lec" href="lectures/08-segmentation.html">8강</a></div>
+        <div class="fml"><b>PA</b> = base[seg] + offset &nbsp;&nbsp;<span class="u">(offset &lt; size[seg], 아니면 segfault)</span></div>
+        <div class="leg">상위 비트로 <b>세그먼트 선택</b> → 그 세그먼트의 base/size 사용. seg는 보통 주소 상위 1~2비트.</div>
+      </div>
+      <div class="fml-card" data-s="paging 페이징 vpn offset 분해 split bits">
+        <div class="fml-t">페이징 주소 분해 <a class="lec" href="lectures/10-paging-intro.html">10강</a></div>
+        <div class="fml">offset 비트 = log<sub>2</sub>(page size)<br><b>VPN</b> = VA ≫ offset비트 &nbsp;·&nbsp; <b>offset</b> = VA &amp; (page size − 1)</div>
+        <div class="leg">가상 주소를 <b>[VPN | offset]</b>로 자른다. offset 비트 수 = log₂(페이지 크기).</div>
+      </div>
+      <div class="fml-card" data-s="physical address 물리 주소 pfn paging">
+        <div class="fml-t">물리 주소 조립 <a class="lec" href="lectures/10-paging-intro.html">10강</a></div>
+        <div class="fml"><b>PA</b> = (PFN × page size) + offset = (PFN ≪ offset비트) | offset</div>
+        <div class="leg">페이지 테이블에서 얻은 <b>PFN</b>에 <b>offset</b>을 그대로 붙인다(offset은 변환 안 함).</div>
+      </div>
+
+      <h3 class="fml-grp">③ 페이지 테이블 (Page Tables)</h3>
+      <div class="fml-card" data-s="page table size 페이지 테이블 크기 linear 4mb">
+        <div class="fml-t">선형 페이지 테이블 크기 <a class="lec" href="lectures/10-paging-intro.html">10강</a></div>
+        <div class="fml"><b>크기</b> = 2<sup>(VA비트 − offset비트)</sup> × PTE 크기 &nbsp;<span class="u">(× 프로세스 수)</span></div>
+        <div class="leg">항목 수(=2<sup>VPN비트</sup>) × 한 항목 크기. 예: 32비트·4KB·4B → 2<sup>20</sup>×4 = <b>4MB/프로세스</b>.</div>
+      </div>
+      <div class="fml-card" data-s="entries per page table pde pte multi-level 멀티레벨">
+        <div class="fml-t">한 테이블의 항목 수 <a class="lec" href="lectures/12-paging-smaller-tables.html">12강</a></div>
+        <div class="fml">항목 수 = <span class="frac"><span class="nu">page size</span><span class="de">PTE 크기</span></span> &nbsp;→ 이 값의 log<sub>2</sub> = 인덱스 비트 수</div>
+        <div class="leg">멀티레벨에서 한 페이지 테이블(=1페이지)에 들어가는 PTE 개수. 인덱스 비트를 정한다.</div>
+      </div>
+      <div class="fml-card" data-s="multi-level 멀티레벨 split pd pt index">
+        <div class="fml-t">멀티레벨 주소 분해 <a class="lec" href="lectures/12-paging-smaller-tables.html">12강</a></div>
+        <div class="fml"><b>VA</b> = [ PD index | PT index | offset ]</div>
+        <div class="leg">상위부터 페이지 디렉터리 인덱스, 페이지 테이블 인덱스, 페이지 내 offset. 레벨이 늘면 인덱스가 더 쪼개진다.</div>
+      </div>
+
+      <h3 class="fml-grp">④ TLB · 스와핑 · 교체 (TLB / Swapping)</h3>
+      <div class="fml-card" data-s="tlb hit rate 적중률 locality">
+        <div class="fml-t">TLB 적중률 (hit rate) <a class="lec" href="lectures/11-tlb.html">11강</a></div>
+        <div class="fml"><b>hit rate</b> = <span class="frac"><span class="nu">TLB hits</span><span class="de">총 메모리 접근</span></span> &nbsp;·&nbsp; miss rate = 1 − hit rate</div>
+        <div class="leg">배열 순차 접근에서 페이지당 원소 P개면, 첫 접근만 miss → hit rate ≈ (P−1)/P. (예: 4개 → 75%)</div>
+      </div>
+      <div class="fml-card" data-s="amat average memory access time 평균 접근 시간 page fault">
+        <div class="fml-t">AMAT (평균 메모리 접근 시간) <a class="lec" href="lectures/13-swapping.html">13강</a></div>
+        <div class="fml"><b>AMAT</b> = (P<sub>hit</sub> × T<sub>mem</sub>) + (P<sub>miss</sub> × T<sub>disk</sub>)</div>
+        <div class="leg">메모리에 있을 확률×메모리 접근시간 + 없을(page fault) 확률×디스크 접근시간. 디스크가 워낙 느려 miss가 조금만 늘어도 급증.</div>
+      </div>
+
+      <h3 class="fml-grp">⑤ 디스크 I/O (Disk)</h3>
+      <div class="fml-card" data-s="disk io time seek rotation transfer 접근 시간 하드디스크">
+        <div class="fml-t">디스크 I/O 시간 <a class="lec" href="lectures/14-io-devices.html">14강</a></div>
+        <div class="fml"><b>T<sub>I/O</sub></b> = T<sub>seek</sub> + T<sub>rotation</sub> + T<sub>transfer</sub></div>
+        <div class="leg">탐색(헤드 이동) + 회전 지연(섹터가 헤드 밑으로) + 전송(읽기/쓰기). HDD는 seek·rotation이 지배적.</div>
+      </div>
+      <div class="fml-card" data-s="rotation latency rpm 회전 지연">
+        <div class="fml-t">회전 지연 (Rotational latency) <a class="lec" href="lectures/14-io-devices.html">14강</a></div>
+        <div class="fml">1회전 시간 = <span class="frac"><span class="nu">60</span><span class="de">RPM</span></span> 초 &nbsp;·&nbsp; <b>평균 회전 지연</b> = <span class="frac"><span class="nu">1</span><span class="de">2</span></span> × <span class="frac"><span class="nu">60</span><span class="de">RPM</span></span></div>
+        <div class="leg">평균적으로 반 바퀴 기다린다. 예: 7200 RPM → 1회전 ≈ 8.33ms, 평균 회전 지연 ≈ <b>4.17ms</b>.</div>
+      </div>
+      <div class="fml-card" data-s="transfer time rate 전송 처리율 throughput">
+        <div class="fml-t">전송 시간 · 처리율 <a class="lec" href="lectures/14-io-devices.html">14강</a></div>
+        <div class="fml"><b>T<sub>transfer</sub></b> = <span class="frac"><span class="nu">데이터 크기</span><span class="de">전송 속도</span></span> &nbsp;·&nbsp; 처리율(rate) = <span class="frac"><span class="nu">데이터 크기</span><span class="de">T<sub>I/O</sub></span></span></div>
+        <div class="leg">전송 속도(MB/s)로 나눈다. 처리율은 한 요청 전체 시간으로 나눠 "유효 속도"를 본다(임의 접근 시 급감).</div>
+      </div>
+
+      <h3 class="fml-grp">⑥ 파일 시스템 (File System)</h3>
+      <div class="fml-card" data-s="inode max file size 최대 파일 크기 indirect pointer">
+        <div class="fml-t">최대 파일 크기 (inode) <a class="lec" href="lectures/16-fs-implementation.html">16강</a></div>
+        <div class="fml">N = <span class="frac"><span class="nu">블록 크기</span><span class="de">포인터 크기</span></span> &nbsp;→&nbsp; <b>최대</b> = (D + N + N<sup>2</sup> + N<sup>3</sup>) × 블록 크기</div>
+        <div class="leg">N = 블록당 포인터 수. D = direct 포인터 수. single/double/triple indirect가 각각 N, N², N³ 블록을 가리킨다(없는 레벨은 빼기).</div>
+      </div>
+      <div class="fml-card" data-s="inode location address 위치 계산 inumber">
+        <div class="fml-t">inode 위치 계산 <a class="lec" href="lectures/16-fs-implementation.html">16강</a></div>
+        <div class="fml"><b>주소</b> = inode 테이블 시작 + (inumber × inode 크기)</div>
+        <div class="leg">inumber로 인덱싱. 그 주소가 속한 <b>블록</b>을 디스크에서 읽어 해당 inode를 꺼낸다.</div>
+      </div>
+
+      <h3 class="fml-grp">⑦ 기타 (주소·비트)</h3>
+      <div class="fml-card" data-s="address space size 주소 공간 크기 bits 비트">
+        <div class="fml-t">주소 공간 크기 / 비트</div>
+        <div class="fml">주소 공간 크기 = 2<sup>(주소 비트 수)</sup> &nbsp;·&nbsp; n비트 → 2<sup>n</sup>개 주소</div>
+        <div class="leg">예: 32비트 → 2<sup>32</sup> = 4GB. 1KB=2<sup>10</sup>, 1MB=2<sup>20</sup>, 1GB=2<sup>30</sup> 바이트.</div>
+      </div>
+
+      </div>
+      <p class="muted center" id="fml-empty" style="display:none;margin-top:30px">검색 결과가 없습니다.</p>
+
+    </main>
+  </div>
+</div>
+<script src="assets/app.js?v=10"></script>
+<script>
+(function(){
+  var s=document.getElementById('fml-search'), list=document.getElementById('fml-list'), empty=document.getElementById('fml-empty');
+  if(!s) return;
+  s.addEventListener('input',function(){
+    var q=this.value.trim().toLowerCase(), any=false;
+    list.querySelectorAll('.fml-card').forEach(function(c){
+      var hit=!q || (c.getAttribute('data-s')+' '+c.textContent).toLowerCase().indexOf(q)!==-1;
+      c.style.display=hit?'':'none'; if(hit)any=true;
+    });
+    list.querySelectorAll('.fml-grp').forEach(function(h){
+      var vis=false,n=h.nextElementSibling;
+      while(n && !n.classList.contains('fml-grp')){ if(n.classList.contains('fml-card')&&n.style.display!=='none'){vis=true;break;} n=n.nextElementSibling; }
+      h.style.display=vis?'':'none';
+    });
+    empty.style.display=any?'none':'';
+  });
+})();
+</script>
+</body>
+</html>

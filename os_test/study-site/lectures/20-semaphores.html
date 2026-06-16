@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20. Semaphores | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="20-semaphores">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 20</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../20_Semaphore.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 20 · Concurrency</div>
+        <h1>Semaphores</h1>
+        <div class="ko">세마포어 — 락(lock)과 조건 변수(condition variable)를 하나로 통합하는 동기화 원시 객체</div>
+        <div class="meta">
+          <span class="chip">sem_wait / sem_post</span>
+          <span class="chip">이진 vs 카운팅(binary/counting)</span>
+          <span class="chip">생산자·소비자(producer/consumer)</span>
+          <span class="chip">데드락(deadlock)</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        <span class="term">세마포어(semaphore)</span>는 <strong>정수 값(integer value)</strong>을 가진 객체로, <code>sem_wait()</code>(값 감소 후 음수면 대기)와
+        <code>sem_post()</code>(값 증가 후 대기 스레드 깨움) 두 연산으로만 조작한다. 초기값을 <strong>몇으로 두느냐</strong>에 따라
+        <strong>락(lock)</strong>도 되고 <strong>순서 보장(condition variable처럼)</strong>도 되며 <strong>자원 카운터</strong>도 된다.
+        값이 음수일 때 그 절댓값은 <strong>대기 중인 스레드 수</strong>다.
+      </div>
+
+      <ul class="objectives">
+        <li>세마포어의 정의와 <code>sem_wait()</code>/<code>sem_post()</code>의 의미·불변식(invariant)을 정확히 설명할 수 있다.</li>
+        <li>초기값을 보고 그 세마포어가 락인지, 순서 보장용인지, 자원 카운터인지 판단할 수 있다.</li>
+        <li>생산자/소비자 문제에서 <code>empty</code>·<code>full</code>·<code>mutex</code> 세 세마포어의 역할과 올바른 배치 순서를 추론할 수 있다.</li>
+        <li>mutex를 잘못 배치하면 왜 <strong>데드락(deadlock)</strong>이 나는지 시나리오로 설명할 수 있다.</li>
+        <li>리더-라이터 락과 식사하는 철학자 문제에서 데드락을 깨는 핵심 아이디어를 말할 수 있다.</li>
+      </ul>
+
+      <h2>1. 세마포어란 무엇인가 <span class="en">A Definition</span></h2>
+      <p>(이전 강의들에서 락과 조건 변수를 따로 배웠다.) <span class="term">세마포어(semaphore)</span>는
+         <strong>정수 값(an object with an integer value)</strong>을 가진 동기화 객체다. 단 두 개의 루틴으로만 다룬다:
+         <code>sem_wait()</code>와 <code>sem_post()</code>. 사용 전에 반드시 <code>sem_init()</code>으로 초기값을 정해야 한다.</p>
+
+      <pre class="code"><span class="ln">1</span><span class="cmt">#include &lt;semaphore.h&gt;</span>
+<span class="ln">2</span>sem_t s;
+<span class="ln">3</span><span class="fn">sem_init</span>(&amp;s, <span class="num">0</span>, <span class="num">1</span>); <span class="cmt">// initialize s to the value 1</span></pre>
+
+      <ul>
+        <li>세마포어 <code>s</code>를 선언하고 <strong>값 1</strong>로 초기화한다(세 번째 인자).</li>
+        <li>두 번째 인자 <code>0</code>은 이 세마포어가 <strong>같은 프로세스 안의 스레드(threads in the same process)</strong>들 사이에서
+            <strong>공유(shared)</strong>됨을 나타낸다.</li>
+      </ul>
+      <div class="callout exam"><span class="h">시험 포인트</span> <code>sem_init(&amp;s, <strong>0</strong>, <strong>X</strong>)</code>에서 가운데 인자 <strong>0</strong>은 "프로세스 내 스레드 공유"라는 뜻이고,
+        세 번째 인자 <strong>X</strong>가 바로 <strong>초기값</strong>이다. "X를 무엇으로 둘 것인가"는 이 강의가 반복해서 묻는 핵심 질문이다.</div>
+
+      <h2>2. 두 연산: wait와 post <span class="en">Interact With Semaphore</span></h2>
+
+      <h3>2.1 sem_wait() — 값 감소, 음수면 대기</h3>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> <span class="fn">sem_wait</span>(sem_t *s) {
+<span class="ln">2</span>    decrement the value of semaphore s by one
+<span class="ln">3</span>    wait if value of semaphore s is negative
+<span class="ln">4</span>}</pre>
+      <ul>
+        <li>호출 시 세마포어 값이 <strong>양수(positive)</strong>였다면 <strong>즉시 반환(returns right away)</strong>한다.</li>
+        <li>그렇지 않으면(감소 후 음수면) 호출자를 <strong>대기 상태로 멈춘다(suspend execution)</strong> — 이후의 <code>post</code>를 기다린다.</li>
+        <li>값이 <strong>음수일 때 그 절댓값 = 대기 중인 스레드 수(number of waiting threads)</strong>. ← 매우 중요한 불변식.</li>
+      </ul>
+
+      <h3>2.2 sem_post() — 값 증가, 대기 스레드 깨움</h3>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> <span class="fn">sem_post</span>(sem_t *s) {
+<span class="ln">2</span>    increment the value of semaphore s by one
+<span class="ln">3</span>    if there are one or more threads waiting, wake one
+<span class="ln">4</span>}</pre>
+      <ul>
+        <li>단순히 세마포어 값을 <strong>증가(increment)</strong>시킨다.</li>
+        <li>깨워지길 기다리는 스레드가 있으면 그중 <strong>하나를 깨운다(wakes one of them up)</strong>.</li>
+      </ul>
+      <div class="callout warn"><span class="h">반드시 기억</span> 세마포어 내부 동작(값 증감 + 대기/깨움)은 <strong>원자적으로(atomically)</strong> 수행된다고 가정한다.
+        즉 두 스레드가 동시에 값을 건드려도 경쟁 조건(race condition)이 생기지 않게 하드웨어/OS가 보장한다.</div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 720 250" role="img" aria-label="세마포어 값과 sem_wait/sem_post의 의미">
+          <!-- number line -->
+          <line x1="60" y1="120" x2="660" y2="120" class="dg-line" stroke-width="2"/>
+          <!-- ticks -->
+          <g font-size="13" font-family="var(--mono)">
+            <line x1="120" y1="114" x2="120" y2="126" class="dg-line" stroke-width="2"/>
+            <text x="120" y="146" text-anchor="middle" class="dg-text">-2</text>
+            <line x1="220" y1="114" x2="220" y2="126" class="dg-line" stroke-width="2"/>
+            <text x="220" y="146" text-anchor="middle" class="dg-text">-1</text>
+            <line x1="320" y1="110" x2="320" y2="130" stroke="var(--ku)" stroke-width="3"/>
+            <text x="320" y="146" text-anchor="middle" class="dg-text" font-weight="700" fill="var(--ku)">0</text>
+            <line x1="420" y1="114" x2="420" y2="126" class="dg-line" stroke-width="2"/>
+            <text x="420" y="146" text-anchor="middle" class="dg-text">1</text>
+            <line x1="520" y1="114" x2="520" y2="126" class="dg-line" stroke-width="2"/>
+            <text x="520" y="146" text-anchor="middle" class="dg-text">2</text>
+          </g>
+          <!-- negative region label -->
+          <rect x="80" y="60" width="200" height="40" rx="8" class="dg-box"/>
+          <text x="180" y="78" text-anchor="middle" class="dg-text" font-size="12">값 &lt; 0 영역</text>
+          <text x="180" y="94" text-anchor="middle" class="dg-text" font-size="11">|값| = 대기 스레드 수</text>
+          <!-- positive region label -->
+          <rect x="380" y="60" width="200" height="40" rx="8" class="dg-accent" opacity="0.9"/>
+          <text x="480" y="78" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">값 ≥ 0 영역</text>
+          <text x="480" y="94" text-anchor="middle" fill="#fff" font-size="11">사용 가능한 자원 개수</text>
+          <!-- wait arrow (decrement, leftward) -->
+          <line x1="430" y1="185" x2="290" y2="185" class="dg-line" stroke="var(--warn)" stroke-width="2.5" marker-end="url(#arS)"/>
+          <text x="360" y="205" text-anchor="middle" font-size="12" fill="var(--warn)" font-weight="700">sem_wait: −1</text>
+          <!-- post arrow (increment, rightward) -->
+          <line x1="290" y1="220" x2="430" y2="220" class="dg-line" stroke="var(--tip)" stroke-width="2.5" marker-end="url(#arS)"/>
+          <text x="360" y="240" text-anchor="middle" font-size="12" fill="var(--tip)" font-weight="700">sem_post: +1</text>
+          <defs><marker id="arS" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 1. 세마포어 값의 의미. 양수 영역은 "남은 자원 개수", 음수 영역은 "대기 중인 스레드 수"로 읽으면 직관적이다.</figcaption>
+      </figure>
+
+      <h2>3. 이진 세마포어 = 락 <span class="en">Binary Semaphores (Locks)</span></h2>
+      <p>세마포어를 <strong>락(lock)</strong>으로 쓰려면 임계 영역(critical section)을 <code>sem_wait()</code>와 <code>sem_post()</code>로 감싸면 된다.
+         그렇다면 초기값 <strong>X</strong>는 얼마여야 할까?</p>
+      <pre class="code"><span class="ln">1</span>sem_t m;
+<span class="ln">2</span><span class="fn">sem_init</span>(&amp;m, <span class="num">0</span>, X); <span class="cmt">// initialize semaphore to X; what should X be?</span>
+<span class="ln">3</span>
+<span class="ln">4</span><span class="fn">sem_wait</span>(&amp;m);
+<span class="ln">5</span><span class="cmt">// critical section here</span>
+<span class="ln">6</span><span class="fn">sem_post</span>(&amp;m);</pre>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div><strong>정답: X = 1.</strong> 초기값이 1이면 첫 스레드의 <code>sem_wait()</code>는 값을 0으로 만들고 바로 진입한다.
+          그동안 다른 스레드는 값을 −1로 만들고 대기한다. 임계 영역을 마친 스레드가 <code>sem_post()</code>로 값을 0으로 올리며 대기 스레드 하나를 깨운다.
+          값이 <strong>0과 1 사이</strong>(또는 음수)만 오가므로 <strong>이진 세마포어(binary semaphore)</strong>라 부른다.</div>
+      </div>
+
+      <h3>3.1 Thread Trace — 스레드 하나가 락을 쓸 때</h3>
+      <p>스레드 0 하나만 락을 쓰는 단순한 경우. 값이 1 → 0 → (임계 영역) → 1로 돌아온다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Value</th><th>Thread 0</th><th>Thread 1</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">1</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+            <tr><td class="c mono">1</td><td class="mono">call sem_wait()</td><td>&nbsp;</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">sem_wait() returns</td><td>&nbsp;</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">(crit sect)</td><td>&nbsp;</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">call sem_post()</td><td>&nbsp;</td></tr>
+            <tr><td class="c mono">1</td><td class="mono">sem_post() returns</td><td>&nbsp;</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>3.2 Thread Trace — 두 스레드가 경쟁할 때</h3>
+      <p>이제 핵심 시나리오. T0가 임계 영역에 있는 동안 인터럽트로 T1으로 전환되고, T1이 <code>sem_wait()</code>를 호출하면 값이
+         <strong>−1</strong>이 되며 <strong>잠든다(sleep)</strong>. 나중에 T0가 <code>sem_post()</code>로 <strong>T1을 깨운다(wake)</strong>.
+         아래 표에서 <strong>값이 −1이 되는 순간 = T1이 대기 중</strong>임을 확인하라.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Value</th><th>Thread 0</th><th class="c">State</th><th>Thread 1</th><th class="c">State</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">1</td><td>&nbsp;</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">1</td><td class="mono">call sem_wait()</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">sem_wait() returns</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">(crit sect: begin)</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">Interrupt; Switch→T1</td><td class="c">Ready</td><td>&nbsp;</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">0</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">call sem_wait()</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">-1</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">decrement sem</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">-1</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">(sem&lt;0)→sleep</td><td class="c">Sleeping</td></tr>
+            <tr><td class="c mono">-1</td><td>&nbsp;</td><td class="c">Running</td><td class="mono">Switch→T0</td><td class="c">Sleeping</td></tr>
+            <tr><td class="c mono">-1</td><td class="mono">(crit sect: end)</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Sleeping</td></tr>
+            <tr><td class="c mono">-1</td><td class="mono">call sem_post()</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Sleeping</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">increment sem</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Sleeping</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">wake(T1)</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">sem_post() returns</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">Interrupt; Switch→T1</td><td class="c">Ready</td><td>&nbsp;</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">0</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">sem_wait() returns</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">0</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">(crit sect)</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">0</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">call sem_post()</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">1</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">sem_post() returns</td><td class="c">Running</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note"><span class="h">읽는 법</span> 값이 <strong>−1</strong>인 구간 = "T1이 sleep 중, 대기 스레드 1개". T0의 <code>sem_post()</code>가 값을 0으로 올리며 wake(T1)을 한다.
+        깨워진 T1은 곧장 실행되는 게 아니라 <strong>Ready</strong> 상태가 되었다가 스케줄러가 골라줄 때 Running이 된다.</div>
+
+      <h2>4. 세마포어를 조건 변수처럼 <span class="en">As Condition Variables</span></h2>
+      <p>세마포어는 락뿐 아니라 <strong>순서(ordering)</strong>를 강제하는 데도 쓴다. 부모가 자식 스레드의 완료를 기다리는 예제를 보자.</p>
+      <pre class="code"><span class="ln">1</span>sem_t s;
+<span class="ln">2</span>
+<span class="ln">3</span><span class="kw">void</span> *
+<span class="ln">4</span><span class="fn">child</span>(<span class="kw">void</span> *arg) {
+<span class="ln">5</span>    <span class="fn">printf</span>(<span class="str">"child\n"</span>);
+<span class="ln">6</span>    <span class="fn">sem_post</span>(&amp;s); <span class="cmt">// signal here: child is done</span>
+<span class="ln">7</span>    <span class="kw">return</span> NULL;
+<span class="ln">8</span>}
+<span class="ln">9</span>
+<span class="ln">10</span><span class="kw">int</span>
+<span class="ln">11</span><span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[]) {
+<span class="ln">12</span>    <span class="fn">sem_init</span>(&amp;s, <span class="num">0</span>, X); <span class="cmt">// what should X be?</span>
+<span class="ln">13</span>    <span class="fn">printf</span>(<span class="str">"parent: begin\n"</span>);
+<span class="ln">14</span>    pthread_t c;
+<span class="ln">15</span>    <span class="fn">pthread_create</span>(c, NULL, child, NULL);
+<span class="ln">16</span>    <span class="fn">sem_wait</span>(&amp;s); <span class="cmt">// wait here for child</span>
+<span class="ln">17</span>    <span class="fn">printf</span>(<span class="str">"parent: end\n"</span>);
+<span class="ln">18</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">19</span>}</pre>
+      <p>원하는 출력은 항상 다음과 같아야 한다:</p>
+      <pre class="code"><span class="ln">1</span>parent: begin
+<span class="ln">2</span>child
+<span class="ln">3</span>parent: end</pre>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div><strong>정답: X = 0.</strong> 락일 때는 1이었지만, "순서 보장"이 목적이면 <strong>0</strong>으로 초기화해야 한다.
+          이래야 부모가 먼저 <code>sem_wait()</code>를 호출했을 때 값이 −1이 되어 잠들고, 자식의 <code>sem_post()</code>가 깨워준다.</div>
+      </div>
+
+      <h3>4.1 Case 1 — 부모가 자식보다 먼저 sem_wait()</h3>
+      <p>부모가 자식이 <code>sem_post()</code>하기 <strong>전에</strong> <code>sem_wait()</code>를 부른 경우. 부모는 값을 −1로 만들고 <strong>잠든다</strong>.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Value</th><th>Parent</th><th class="c">State</th><th>Child</th><th class="c">State</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">0</td><td class="mono">Create(Child)</td><td class="c">Running</td><td class="mono">(Child exists; is runnable)</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">call sem_wait()</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">-1</td><td class="mono">decrement sem</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">-1</td><td class="mono">(sem&lt;0)→sleep</td><td class="c">Sleeping</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">-1</td><td class="mono">Switch→Child</td><td class="c">Sleeping</td><td class="mono">child runs</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">-1</td><td>&nbsp;</td><td class="c">Sleeping</td><td class="mono">call sem_post()</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">0</td><td>&nbsp;</td><td class="c">Sleeping</td><td class="mono">increment sem</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">0</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">wake(Parent)</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">0</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">sem_post() returns</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">0</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">Interrupt; Switch→Parent</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">sem_wait() returns</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>4.2 Case 2 — 자식이 부모보다 먼저 끝까지 실행</h3>
+      <p>반대로 자식이 부모의 <code>sem_wait()</code> <strong>전에</strong> 완료되면, 자식의 <code>sem_post()</code>가 값을 1로 올려둔다.
+         이때는 깨울 스레드가 없으므로 <strong>wake(nobody)</strong>. 나중에 부모의 <code>sem_wait()</code>는 값이 1≥0이므로
+         <strong>잠들지 않고 바로 통과</strong>한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Value</th><th>Parent</th><th class="c">State</th><th>Child</th><th class="c">State</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">0</td><td class="mono">Create(Child)</td><td class="c">Running</td><td class="mono">(Child exists; is runnable)</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">Interrupt; switch→Child</td><td class="c">Ready</td><td class="mono">child runs</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">0</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">call sem_post()</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">1</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">increment sem</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">1</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">wake(nobody)</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">1</td><td>&nbsp;</td><td class="c">Ready</td><td class="mono">sem_post() returns</td><td class="c">Running</td></tr>
+            <tr><td class="c mono">1</td><td class="mono">parent runs</td><td class="c">Running</td><td class="mono">Interrupt; Switch→Parent</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">1</td><td class="mono">call sem_wait()</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">decrement sem</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">(sem&gt;=0)→awake</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+            <tr><td class="c mono">0</td><td class="mono">sem_wait() returns</td><td class="c">Running</td><td>&nbsp;</td><td class="c">Ready</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> 초기값 X의 직관: <strong>"sem_wait()를 부르려는 스레드가 즉시 통과할 수 있게 미리 채워둘 자원의 개수"</strong>.
+        락은 자원(임계 영역 입장권)이 1개라 X=1, 순서 보장은 "아직 일어나지 않은 사건을 기다려야" 하므로 미리 채울 게 없어 X=0이다.</div>
+
+      <h2>5. 인터랙티브: 세마포어 값 추적기 <span class="en">Interactive Tracker</span></h2>
+      <p>아래에서 직접 <code>sem_wait()</code>(P 연산)와 <code>sem_post()</code>(V 연산) 버튼을 눌러보며 세마포어 값과 대기 큐가 어떻게 변하는지 확인하자.
+         초기값을 바꿔 <strong>이진 세마포어(1)</strong>·<strong>순서용(0)</strong>·<strong>카운팅(N)</strong>을 모두 실험할 수 있다.</p>
+
+      <div class="sim" id="sem-sim">
+        <div class="sim-title">Semaphore Value Tracker</div>
+        <div class="sim-sub"><b>sem_wait()</b>는 값을 −1 (음수면 그 스레드가 대기 큐로). <b>sem_post()</b>는 값을 +1 (대기 스레드가 있으면 하나 깨움).</div>
+        <div class="range-row" style="margin-bottom:10px">
+          <span>초기값 X:</span>
+          <button class="btn ghost" data-init="1">1 (락)</button>
+          <button class="btn ghost" data-init="0">0 (순서)</button>
+          <button class="btn ghost" data-init="3">3 (카운팅)</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="ss-val">1</div><div class="l">세마포어 값</div></div>
+          <div class="stat"><div class="v" id="ss-wait" style="color:var(--warn)">0</div><div class="l">대기 스레드 수</div></div>
+          <div class="stat"><div class="v" id="ss-run" style="color:var(--tip)">0</div><div class="l">임계영역 진입(통과)</div></div>
+        </div>
+        <div id="ss-queue" style="display:flex;gap:6px;flex-wrap:wrap;min-height:40px;margin:10px 0;padding:8px;border:1px dashed var(--border-strong);border-radius:10px"></div>
+        <div class="controls">
+          <button class="btn" id="ss-wait-btn">⬇ 새 스레드 sem_wait() (P)</button>
+          <button class="btn ghost" id="ss-post-btn">⬆ sem_post() (V)</button>
+          <button class="btn ghost" id="ss-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="ss-log">초기값 X=1 (락). “sem_wait()”를 눌러 스레드를 하나씩 진입시켜 보세요.</div>
+      </div>
+      <div class="callout tip"><span class="h">실험해 볼 것</span> ① X=1로 두고 wait를 두 번 누르면? (둘째 스레드는 값 −1로 대기 큐에 들어감)
+        ② X=0으로 두고 wait를 먼저 누른 뒤 post를 누르면? (순서 보장: post가 대기 스레드를 깨움)
+        ③ X=3으로 두면 세 스레드가 동시에 통과하고 넷째부터 대기 — 이것이 <strong>카운팅 세마포어(counting semaphore)</strong>다.</div>
+
+      <h2>6. 생산자/소비자 문제 <span class="en">Producer/Consumer (Bounded Buffer)</span></h2>
+      <p>유한 크기 버퍼(bounded buffer)에 생산자는 데이터를 <strong>넣고(put)</strong> 소비자는 <strong>꺼낸다(get)</strong>.</p>
+      <ul>
+        <li><strong>Producer (put 인터페이스):</strong> 버퍼가 <strong>비기(empty)</strong>를 기다렸다가 데이터를 넣는다.</li>
+        <li><strong>Consumer (get 인터페이스):</strong> 버퍼가 <strong>채워지기(filled)</strong>를 기다렸다가 꺼내 쓴다.</li>
+      </ul>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> buffer[MAX];
+<span class="ln">2</span><span class="kw">int</span> fill = <span class="num">0</span>;
+<span class="ln">3</span><span class="kw">int</span> use = <span class="num">0</span>;
+<span class="ln">4</span>
+<span class="ln">5</span><span class="kw">void</span> <span class="fn">put</span>(<span class="kw">int</span> value) {
+<span class="ln">6</span>    buffer[fill] = value;      <span class="cmt">// line f1</span>
+<span class="ln">7</span>    fill = (fill + <span class="num">1</span>) % MAX; <span class="cmt">// line f2</span>
+<span class="ln">8</span>}
+<span class="ln">9</span>
+<span class="ln">10</span><span class="kw">int</span> <span class="fn">get</span>() {
+<span class="ln">11</span>    <span class="kw">int</span> tmp = buffer[use];     <span class="cmt">// line g1</span>
+<span class="ln">12</span>    use = (use + <span class="num">1</span>) % MAX;   <span class="cmt">// line g2</span>
+<span class="ln">13</span>    <span class="kw">return</span> tmp;               <span class="cmt">// line g3</span>
+<span class="ln">14</span>}</pre>
+
+      <h3>6.1 1차 시도 — full / empty 세마포어 추가</h3>
+      <pre class="code"><span class="ln">1</span>sem_t empty;
+<span class="ln">2</span>sem_t full;
+<span class="ln">3</span>
+<span class="ln">4</span><span class="kw">void</span> *<span class="fn">producer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">5</span>    <span class="kw">int</span> i;
+<span class="ln">6</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">7</span>        <span class="fn">sem_wait</span>(&amp;empty);  <span class="cmt">// line P1</span>
+<span class="ln">8</span>        <span class="fn">put</span>(i);            <span class="cmt">// line P2</span>
+<span class="ln">9</span>        <span class="fn">sem_post</span>(&amp;full);   <span class="cmt">// line P3</span>
+<span class="ln">10</span>    }
+<span class="ln">11</span>}
+<span class="ln">12</span>
+<span class="ln">13</span><span class="kw">void</span> *<span class="fn">consumer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">14</span>    <span class="kw">int</span> i, tmp = <span class="num">0</span>;
+<span class="ln">15</span>    <span class="kw">while</span> (tmp != <span class="num">-1</span>) {
+<span class="ln">16</span>        <span class="fn">sem_wait</span>(&amp;full);   <span class="cmt">// line C1</span>
+<span class="ln">17</span>        tmp = <span class="fn">get</span>();        <span class="cmt">// line C2</span>
+<span class="ln">18</span>        <span class="fn">sem_post</span>(&amp;empty);  <span class="cmt">// line C3</span>
+<span class="ln">19</span>        <span class="fn">printf</span>(<span class="str">"%d\n"</span>, tmp);
+<span class="ln">20</span>    }
+<span class="ln">21</span>}</pre>
+      <pre class="code"><span class="ln">21</span><span class="kw">int</span> <span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[]) {
+<span class="ln">22</span>    <span class="cmt">// ...</span>
+<span class="ln">23</span>    <span class="fn">sem_init</span>(&amp;empty, <span class="num">0</span>, MAX); <span class="cmt">// MAX buffers are empty to begin with...</span>
+<span class="ln">24</span>    <span class="fn">sem_init</span>(&amp;full, <span class="num">0</span>, <span class="num">0</span>);    <span class="cmt">// ... and 0 are full</span>
+<span class="ln">25</span>    <span class="cmt">// ...</span>
+<span class="ln">26</span>}</pre>
+      <div class="callout note"><span class="h">초기값의 의미</span> <code>empty=MAX</code>: 처음엔 빈 칸이 MAX개라 생산자가 MAX번까지 막힘 없이 넣을 수 있다.
+        <code>full=0</code>: 처음엔 채워진 칸이 0개라 소비자는 즉시 대기한다. 둘은 서로의 거울 — 생산은 empty를 쓰고 full을 채우며, 소비는 그 반대.</div>
+
+      <h3>6.2 문제 발견 — 상호 배제(mutual exclusion)가 없다</h3>
+      <p><code>MAX &gt; 1</code>이고 <strong>생산자가 여러 개</strong>라고 상상해 보자.</p>
+      <ul>
+        <li><code>put()</code> 안의 <strong>line f1</strong>(<code>buffer[fill]=value</code>)에서 <strong>경쟁 조건(race condition)</strong>이 발생할 수 있다.</li>
+        <li>두 생산자가 같은 <code>fill</code> 인덱스를 보고 둘 다 써버리면 <strong>이전 데이터가 덮어써진다(overwritten)</strong>.</li>
+      </ul>
+      <p>우리가 빠뜨린 것은 <strong>상호 배제(mutual exclusion)</strong>다. 버퍼를 채우고 인덱스를 증가시키는 것은 <strong>임계 영역(critical section)</strong>이다.</p>
+
+      <h3>6.3 2차 시도 — mutex 추가 (잘못된 배치)</h3>
+      <p>이제 락 역할의 <code>mutex</code>(초기값 1) 세마포어를 추가한다. 문제는 <strong>어디에 두느냐</strong>다. 아래는 <strong>틀린(Incorrectly)</strong> 배치다.</p>
+      <pre class="code"><span class="ln">1</span>sem_t empty;
+<span class="ln">2</span>sem_t full;
+<span class="ln">3</span>sem_t mutex;
+<span class="ln">4</span>
+<span class="ln">5</span><span class="kw">void</span> *<span class="fn">producer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">6</span>    <span class="kw">int</span> i;
+<span class="ln">7</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">8</span>        <span class="fn">sem_wait</span>(&amp;mutex);  <span class="cmt">// line p0 (NEW LINE)</span>
+<span class="ln">9</span>        <span class="fn">sem_wait</span>(&amp;empty);  <span class="cmt">// line p1</span>
+<span class="ln">10</span>        <span class="fn">put</span>(i);            <span class="cmt">// line p2</span>
+<span class="ln">11</span>        <span class="fn">sem_post</span>(&amp;full);   <span class="cmt">// line p3</span>
+<span class="ln">12</span>        <span class="fn">sem_post</span>(&amp;mutex);  <span class="cmt">// line p4 (NEW LINE)</span>
+<span class="ln">13</span>    }
+<span class="ln">14</span>}
+<span class="ln">15</span><span class="cmt">// consumer도 동일하게 c0: sem_wait(&mutex) ... c4: sem_post(&mutex) 로 감쌈</span></pre>
+      <div class="callout warn"><span class="h">데드락 시나리오 (A classic deadlock)</span>
+        <ol style="margin:6px 0 0">
+          <li>소비자가 <code>mutex</code>를 <strong>획득</strong>한다 (line c0).</li>
+          <li>소비자가 <code>full</code> 세마포어에 <code>sem_wait()</code>를 호출한다 (line c1). 아직 채워진 게 없으므로...</li>
+          <li>소비자가 <strong>블록(blocked)</strong>되어 CPU를 양보(yields)한다. <strong>하지만 mutex는 여전히 쥔 채로!</strong></li>
+          <li>생산자가 이진 <code>mutex</code>에 <code>sem_wait()</code>를 호출한다 (line p0).</li>
+          <li>생산자도 <strong>막혀버린다(stuck)</strong> → <strong>전형적인 데드락</strong>.</li>
+        </ol>
+      </div>
+      <div class="callout note"><span class="h">데드락(deadlock)의 정의</span> 둘 이상의 스레드(또는 프로세스)가 <strong>각자 상대가 쥔 자원을 기다리느라</strong> 아무도 진행하지 못하는 상황.
+        소비자는 "생산자가 full을 post하길" 기다리는데, 생산자는 "소비자가 mutex를 post하길" 기다린다 — 서로를 영원히 기다린다.</div>
+
+      <h3>6.4 최종 정답 — mutex를 안쪽으로 (올바른 배치)</h3>
+      <p>해결책은 <strong>mutex의 범위를 좁히는 것</strong>: full/empty의 <code>sem_wait()</code>를 mutex <strong>바깥에</strong> 두고,
+         mutex로는 <strong>실제 버퍼 조작만</strong> 감싼다.</p>
+      <pre class="code"><span class="ln">1</span>sem_t empty;
+<span class="ln">2</span>sem_t full;
+<span class="ln">3</span>sem_t mutex;
+<span class="ln">4</span>
+<span class="ln">5</span><span class="kw">void</span> *<span class="fn">producer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">6</span>    <span class="kw">int</span> i;
+<span class="ln">7</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">8</span>        <span class="fn">sem_wait</span>(&amp;empty);  <span class="cmt">// line p1</span>
+<span class="ln">9</span>        <span class="fn">sem_wait</span>(&amp;mutex);  <span class="cmt">// line p1.5 (MOVED MUTEX HERE...)</span>
+<span class="ln">10</span>        <span class="fn">put</span>(i);            <span class="cmt">// line p2</span>
+<span class="ln">11</span>        <span class="fn">sem_post</span>(&amp;mutex);  <span class="cmt">// line p2.5 (... AND HERE)</span>
+<span class="ln">12</span>        <span class="fn">sem_post</span>(&amp;full);   <span class="cmt">// line p3</span>
+<span class="ln">13</span>    }
+<span class="ln">14</span>}
+<span class="ln">15</span>
+<span class="ln">16</span><span class="kw">void</span> *<span class="fn">consumer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">17</span>    <span class="kw">int</span> i;
+<span class="ln">18</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">19</span>        <span class="fn">sem_wait</span>(&amp;full);   <span class="cmt">// line c1</span>
+<span class="ln">20</span>        <span class="fn">sem_wait</span>(&amp;mutex);  <span class="cmt">// line c1.5 (MOVED MUTEX HERE...)</span>
+<span class="ln">21</span>        <span class="kw">int</span> tmp = <span class="fn">get</span>();    <span class="cmt">// line c2</span>
+<span class="ln">22</span>        <span class="fn">sem_post</span>(&amp;mutex);  <span class="cmt">// line c2.5 (... AND HERE)</span>
+<span class="ln">23</span>        <span class="fn">sem_post</span>(&amp;empty);  <span class="cmt">// line c3</span>
+<span class="ln">24</span>        <span class="fn">printf</span>(<span class="str">"%d\n"</span>, tmp);
+<span class="ln">25</span>    }
+<span class="ln">26</span>}
+<span class="ln">27</span>
+<span class="ln">28</span><span class="kw">int</span> <span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[]) {
+<span class="ln">29</span>    <span class="cmt">// ...</span>
+<span class="ln">30</span>    <span class="fn">sem_init</span>(&amp;empty, <span class="num">0</span>, MAX); <span class="cmt">// MAX buffers are empty to begin with...</span>
+<span class="ln">31</span>    <span class="fn">sem_init</span>(&amp;full, <span class="num">0</span>, <span class="num">0</span>);    <span class="cmt">// ... and 0 are full</span>
+<span class="ln">32</span>    <span class="fn">sem_init</span>(&amp;mutex, <span class="num">0</span>, <span class="num">1</span>);   <span class="cmt">// mutex=1 because it is a lock</span>
+<span class="ln">33</span>    <span class="cmt">// ...</span>
+<span class="ln">34</span>}</pre>
+      <div class="callout exam"><span class="h">시험 포인트</span> 핵심 규칙: <strong>"자원을 기다리는 세마포어(full/empty)의 wait는 락(mutex) 바깥에 둔다."</strong>
+        락을 쥔 채 잠들면(holding the lock while sleeping) 데드락이 나기 때문이다. <code>mutex</code> 초기값은 락이므로 <strong>1</strong>,
+        <code>empty</code>는 <strong>MAX</strong>, <code>full</code>은 <strong>0</strong>.</div>
+
+      <h2>7. 리더-라이터 락 <span class="en">Reader-Writer Locks</span></h2>
+      <p>연결 리스트(linked list)에 대해 <strong>삽입(insert)</strong>과 단순 <strong>조회(lookup)</strong>가 동시에 일어난다고 하자.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Insert <small>쓰기</small></div>리스트의 상태를 <strong>변경(change state)</strong>한다 → 전통적인 임계 영역이 필요(한 번에 하나만).</div>
+        <div class="concept"><div class="t">Lookup <small>읽기</small></div>자료구조를 <strong>읽기만(simply read)</strong> 한다 → 진행 중인 insert가 없다면 여러 조회를 <strong>동시에(concurrently)</strong> 허용해도 안전.</div>
+      </div>
+      <p>이런 특수한 락을 <strong>리더-라이터 락(reader-writer lock)</strong>이라 부른다.</p>
+      <ul>
+        <li><strong>쓰기 락(write lock)</strong>은 <strong>오직 한 라이터(single writer)</strong>만 획득 가능. 다른 라이터·리더는 해제될 때까지 대기.</li>
+        <li><strong>읽기 락(read lock)</strong>은 <strong>리더만</strong> 획득 가능하고, <strong>여러 리더가 동시에</strong> 가질 수 있다. 라이터는 모든 리더가 끝날 때까지 대기.</li>
+      </ul>
+
+      <h3>7.1 구현 — 세마포어 두 개 + 카운터</h3>
+      <pre class="code"><span class="ln">1</span><span class="kw">typedef struct</span> _rwlock_t {
+<span class="ln">2</span>    sem_t lock;      <span class="cmt">// binary semaphore (basic lock)</span>
+<span class="ln">3</span>    sem_t writelock; <span class="cmt">// used to allow ONE writer or MANY readers</span>
+<span class="ln">4</span>    <span class="kw">int</span> readers;     <span class="cmt">// count of readers reading in critical section</span>
+<span class="ln">5</span>} rwlock_t;
+<span class="ln">6</span>
+<span class="ln">7</span><span class="kw">void</span> <span class="fn">rwlock_init</span>(rwlock_t *rw) {
+<span class="ln">8</span>    rw-&gt;readers = <span class="num">0</span>;
+<span class="ln">9</span>    <span class="fn">sem_init</span>(&amp;rw-&gt;lock, <span class="num">0</span>, <span class="num">1</span>);
+<span class="ln">10</span>    <span class="fn">sem_init</span>(&amp;rw-&gt;writelock, <span class="num">0</span>, <span class="num">1</span>);
+<span class="ln">11</span>}</pre>
+      <pre class="code"><span class="ln">13</span><span class="kw">void</span> <span class="fn">rwlock_acquire_readlock</span>(rwlock_t *rw) {
+<span class="ln">14</span>    <span class="fn">sem_wait</span>(&amp;rw-&gt;lock);
+<span class="ln">15</span>    rw-&gt;readers++;
+<span class="ln">16</span>    <span class="kw">if</span> (rw-&gt;readers == <span class="num">1</span>)
+<span class="ln">17</span>        <span class="fn">sem_wait</span>(&amp;rw-&gt;writelock); <span class="cmt">// first reader acquires writelock</span>
+<span class="ln">18</span>    <span class="fn">sem_post</span>(&amp;rw-&gt;lock);
+<span class="ln">19</span>}
+<span class="ln">20</span>
+<span class="ln">21</span><span class="kw">void</span> <span class="fn">rwlock_release_readlock</span>(rwlock_t *rw) {
+<span class="ln">22</span>    <span class="fn">sem_wait</span>(&amp;rw-&gt;lock);
+<span class="ln">23</span>    rw-&gt;readers--;
+<span class="ln">24</span>    <span class="kw">if</span> (rw-&gt;readers == <span class="num">0</span>)
+<span class="ln">25</span>        <span class="fn">sem_post</span>(&amp;rw-&gt;writelock); <span class="cmt">// last reader releases writelock</span>
+<span class="ln">26</span>    <span class="fn">sem_post</span>(&amp;rw-&gt;lock);
+<span class="ln">27</span>}
+<span class="ln">28</span>
+<span class="ln">29</span><span class="kw">void</span> <span class="fn">rwlock_acquire_writelock</span>(rwlock_t *rw) {
+<span class="ln">30</span>    <span class="fn">sem_wait</span>(&amp;rw-&gt;writelock);
+<span class="ln">31</span>}
+<span class="ln">32</span>
+<span class="ln">33</span><span class="kw">void</span> <span class="fn">rwlock_release_writelock</span>(rwlock_t *rw) {
+<span class="ln">34</span>    <span class="fn">sem_post</span>(&amp;rw-&gt;writelock);
+<span class="ln">35</span>}</pre>
+      <div class="callout tip"><span class="h">핵심 트릭</span> <strong>첫 번째 리더(readers==1)</strong>가 <code>writelock</code>을 잡고, <strong>마지막 리더(readers==0)</strong>가 그것을 놓는다.
+        그래서 리더가 한 명이라도 있는 동안은 라이터가 못 들어오고, 리더들끼리는 <code>lock</code>으로 <code>readers</code> 카운터만 짧게 보호하며 자유롭게 공존한다.</div>
+
+      <h3>7.2 공정성 문제 <span class="en">Fairness</span></h3>
+      <ul>
+        <li>이 리더-라이터 락에는 <strong>공정성 문제(fairness problem)</strong>가 있다.</li>
+        <li>리더가 끊임없이 들어오면 라이터가 <strong>굶을(starve)</strong> 수 있다 — readers가 0으로 떨어질 틈이 없으면 라이터는 영영 대기.</li>
+        <li>해결: 라이터가 대기 중이면 <strong>새 리더의 진입을 막도록(prevent more readers)</strong> 락을 확장하면 된다.</li>
+      </ul>
+
+      <h2>8. 식사하는 철학자 문제 <span class="en">The Dining Philosophers</span></h2>
+      <p>다섯 명의 <strong>철학자(philosophers)</strong>가 원탁에 앉아 있다. 각 철학자 쌍 사이에 <strong>포크 한 개(a single fork)</strong>씩, 총 5개가 놓여 있다.
+         철학자는 <strong>생각(think)</strong>할 때는 포크가 필요 없고, <strong>식사(eat)</strong>하려면 <strong>왼쪽·오른쪽 두 포크(two forks)</strong>가 모두 필요하다.
+         이 <strong>포크에 대한 경쟁(contention)</strong>이 문제의 핵심이다.</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 420 360" role="img" aria-label="원탁에 둘러앉은 다섯 철학자와 다섯 포크">
+          <!-- table -->
+          <circle cx="210" cy="180" r="70" fill="none" stroke="var(--border-strong)" stroke-width="2" stroke-dasharray="4 5"/>
+          <text x="210" y="185" text-anchor="middle" class="dg-text" font-size="12" fill="var(--text-faint)">table</text>
+          <!-- philosophers (5 around circle) -->
+          <!-- P1 top -->
+          <circle cx="210" cy="55" r="30" class="dg-accent"/><text x="210" y="60" text-anchor="middle" fill="#fff" font-weight="700" font-size="14">P1</text>
+          <!-- P0 right -->
+          <circle cx="335" cy="135" r="30" class="dg-accent"/><text x="335" y="140" text-anchor="middle" fill="#fff" font-weight="700" font-size="14">P0</text>
+          <!-- P4 bottom-right -->
+          <circle cx="290" cy="290" r="30" class="dg-accent"/><text x="290" y="295" text-anchor="middle" fill="#fff" font-weight="700" font-size="14">P4</text>
+          <!-- P3 bottom-left -->
+          <circle cx="130" cy="290" r="30" class="dg-accent"/><text x="130" y="295" text-anchor="middle" fill="#fff" font-weight="700" font-size="14">P3</text>
+          <!-- P2 left -->
+          <circle cx="85" cy="135" r="30" class="dg-accent"/><text x="85" y="140" text-anchor="middle" fill="#fff" font-weight="700" font-size="14">P2</text>
+          <!-- forks (between philosophers) -->
+          <g font-size="11" font-family="var(--mono)">
+            <rect x="265" y="62" width="30" height="22" rx="4" class="dg-box"/><text x="280" y="78" text-anchor="middle" class="dg-text">f1</text>
+            <rect x="128" y="62" width="30" height="22" rx="4" class="dg-box"/><text x="143" y="78" text-anchor="middle" class="dg-text">f2</text>
+            <rect x="330" y="225" width="30" height="22" rx="4" class="dg-box"/><text x="345" y="241" text-anchor="middle" class="dg-text">f0</text>
+            <rect x="60" y="225" width="30" height="22" rx="4" class="dg-box"/><text x="75" y="241" text-anchor="middle" class="dg-text">f3</text>
+            <rect x="195" y="320" width="30" height="22" rx="4" class="dg-box"/><text x="210" y="336" text-anchor="middle" class="dg-text">f4</text>
+          </g>
+        </svg>
+        <figcaption>그림 2. 다섯 철학자(P0~P4)와 다섯 포크(f0~f4). 각 철학자는 양옆 포크 둘을 모두 잡아야 식사할 수 있다.</figcaption>
+      </figure>
+
+      <h3>8.1 기본 루프와 헬퍼 함수</h3>
+      <div class="two-col">
+        <div class="card">
+          <h4>각 철학자의 기본 루프</h4>
+          <pre class="code"><span class="ln">1</span><span class="kw">while</span> (<span class="num">1</span>) {
+<span class="ln">2</span>    <span class="fn">think</span>();
+<span class="ln">3</span>    <span class="fn">getforks</span>(p);
+<span class="ln">4</span>    <span class="fn">eat</span>();
+<span class="ln">5</span>    <span class="fn">putforks</span>(p);
+<span class="ln">6</span>}</pre>
+        </div>
+        <div class="card">
+          <h4>헬퍼 함수</h4>
+          <pre class="code"><span class="ln">1</span><span class="cmt">// helper functions</span>
+<span class="ln">2</span><span class="kw">int</span> <span class="fn">left</span>(<span class="kw">int</span> p) { <span class="kw">return</span> p; }
+<span class="ln">3</span>
+<span class="ln">4</span><span class="kw">int</span> <span class="fn">right</span>(<span class="kw">int</span> p) {
+<span class="ln">5</span>    <span class="kw">return</span> (p + <span class="num">1</span>) % <span class="num">5</span>;
+<span class="ln">6</span>}</pre>
+        </div>
+      </div>
+      <ul>
+        <li>철학자 <code>p</code>의 <strong>왼쪽 포크</strong> → <code>left(p)</code> = <code>p</code></li>
+        <li>철학자 <code>p</code>의 <strong>오른쪽 포크</strong> → <code>right(p)</code> = <code>(p+1) % 5</code></li>
+      </ul>
+      <div class="callout note"><span class="h">풀어야 할 세 가지(Key challenge)</span> 좋은 해법은 ① <strong>데드락이 없고(no deadlock)</strong>,
+        ② <strong>어떤 철학자도 굶지 않으며(no philosopher starves)</strong>, ③ <strong>동시성(concurrency)이 높다</strong>.</div>
+
+      <h3>8.2 깨진 해법 — 모두 같은 순서로 집으면 데드락</h3>
+      <p>포크마다 이진 세마포어를 하나씩 둔다: <code>sem_t forks[5]</code>.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">getforks</span>(<span class="kw">int</span> p) {
+<span class="ln">2</span>    <span class="fn">sem_wait</span>(&amp;forks[<span class="fn">left</span>(p)]);
+<span class="ln">3</span>    <span class="fn">sem_wait</span>(&amp;forks[<span class="fn">right</span>(p)]);
+<span class="ln">4</span>}
+<span class="ln">5</span>
+<span class="ln">6</span><span class="kw">void</span> <span class="fn">putforks</span>(<span class="kw">int</span> p) {
+<span class="ln">7</span>    <span class="fn">sem_post</span>(&amp;forks[<span class="fn">left</span>(p)]);
+<span class="ln">8</span>    <span class="fn">sem_post</span>(&amp;forks[<span class="fn">right</span>(p)]);
+<span class="ln">9</span>}</pre>
+      <div class="callout warn"><span class="h">데드락 발생!</span> 만약 <strong>모든 철학자가 먼저 왼쪽 포크를 집으면</strong>, 그 누구도 오른쪽 포크를 집기 전에
+        다섯 개 포크가 전부 한 손씩 잡힌 상태가 된다. 모두가 <strong>포크 하나를 든 채 다른 하나를 영원히 기다린다(holding one fork, waiting forever)</strong>.
+        이것은 순환 대기(circular wait)가 만든 데드락이다.</div>
+
+      <h3>8.3 해법 — 의존성 깨기(Breaking the Dependency)</h3>
+      <p><strong>포크를 집는 순서</strong>를 바꾼다. 철학자 4번만 <strong>다른 순서로(오른쪽 먼저)</strong> 집게 하면 순환 고리가 끊긴다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">getforks</span>(<span class="kw">int</span> p) {
+<span class="ln">2</span>    <span class="kw">if</span> (p == <span class="num">4</span>) {
+<span class="ln">3</span>        <span class="fn">sem_wait</span>(&amp;forks[<span class="fn">right</span>(p)]);
+<span class="ln">4</span>        <span class="fn">sem_wait</span>(&amp;forks[<span class="fn">left</span>(p)]);
+<span class="ln">5</span>    } <span class="kw">else</span> {
+<span class="ln">6</span>        <span class="fn">sem_wait</span>(&amp;forks[<span class="fn">left</span>(p)]);
+<span class="ln">7</span>        <span class="fn">sem_wait</span>(&amp;forks[<span class="fn">right</span>(p)]);
+<span class="ln">8</span>    }
+<span class="ln">9</span>}</pre>
+      <div class="callout exam"><span class="h">시험 포인트</span> 철학자 4번만 포크 획득 순서를 뒤집으면 <strong>"모두가 한 포크를 든 채 다른 하나를 기다리는" 상황이 사라진다</strong>.
+        즉 <strong>대기의 순환 고리(the cycle of waiting)가 끊어진다</strong>. 이것이 데드락의 네 조건 중 <strong>순환 대기(circular wait)</strong>를 깨는 고전적 기법이다.</div>
+
+      <figure class="diagram">
+        <svg id="anim20d1" viewBox="0 0 600 170" role="img" aria-label="순환 대기와 그것이 끊어진 모습 비교">
+          <!-- left: cycle (deadlock) -->
+          <text id="anim20d1_titleL" x="140" y="22" text-anchor="middle" class="dg-text" font-weight="700" font-size="13" fill="var(--warn)">깨진 해법: 순환 대기</text>
+          <g>
+            <circle id="anim20d1_p0" cx="70" cy="70" r="16" class="dg-accent"/><text id="anim20d1_p0T" x="70" y="75" text-anchor="middle" fill="#fff" font-size="11">P0</text>
+            <circle id="anim20d1_p1" cx="140" cy="55" r="16" class="dg-accent"/><text id="anim20d1_p1T" x="140" y="60" text-anchor="middle" fill="#fff" font-size="11">P1</text>
+            <circle id="anim20d1_p2" cx="210" cy="70" r="16" class="dg-accent"/><text id="anim20d1_p2T" x="210" y="75" text-anchor="middle" fill="#fff" font-size="11">P2</text>
+            <circle id="anim20d1_p3" cx="180" cy="130" r="16" class="dg-accent"/><text id="anim20d1_p3T" x="180" y="135" text-anchor="middle" fill="#fff" font-size="11">P3</text>
+            <circle id="anim20d1_p4" cx="100" cy="130" r="16" class="dg-accent"/><text id="anim20d1_p4T" x="100" y="135" text-anchor="middle" fill="#fff" font-size="11">P4</text>
+            <line id="anim20d1_e01" x1="86" y1="66" x2="124" y2="59" stroke="var(--warn)" stroke-width="2" marker-end="url(#arP)"/>
+            <line id="anim20d1_e12" x1="156" y1="59" x2="194" y2="66" stroke="var(--warn)" stroke-width="2" marker-end="url(#arP)"/>
+            <line id="anim20d1_e23" x1="206" y1="86" x2="190" y2="116" stroke="var(--warn)" stroke-width="2" marker-end="url(#arP)"/>
+            <line id="anim20d1_e34" x1="164" y1="134" x2="116" y2="134" stroke="var(--warn)" stroke-width="2" marker-end="url(#arP)"/>
+            <line id="anim20d1_e40" x1="92" y1="116" x2="74" y2="86" stroke="var(--warn)" stroke-width="2" marker-end="url(#arP)"/>
+          </g>
+          <!-- right: broken cycle -->
+          <text id="anim20d1_titleR" x="450" y="22" text-anchor="middle" class="dg-text" font-weight="700" font-size="13" fill="var(--tip)">P4 순서 반전: 고리 끊김</text>
+          <g>
+            <circle id="anim20d1_q0" cx="380" cy="70" r="16" class="dg-accent"/><text id="anim20d1_q0T" x="380" y="75" text-anchor="middle" fill="#fff" font-size="11">P0</text>
+            <circle id="anim20d1_q1" cx="450" cy="55" r="16" class="dg-accent"/><text id="anim20d1_q1T" x="450" y="60" text-anchor="middle" fill="#fff" font-size="11">P1</text>
+            <circle id="anim20d1_q2" cx="520" cy="70" r="16" class="dg-accent"/><text id="anim20d1_q2T" x="520" y="75" text-anchor="middle" fill="#fff" font-size="11">P2</text>
+            <circle id="anim20d1_q3" cx="490" cy="130" r="16" class="dg-accent"/><text id="anim20d1_q3T" x="490" y="135" text-anchor="middle" fill="#fff" font-size="11">P3</text>
+            <circle id="anim20d1_q4" cx="410" cy="130" r="16" class="dg-accent" opacity="0.55"/><text id="anim20d1_q4T" x="410" y="135" text-anchor="middle" fill="#fff" font-size="11">P4</text>
+            <line id="anim20d1_f01" x1="396" y1="66" x2="434" y2="59" stroke="var(--tip)" stroke-width="2" marker-end="url(#arP)"/>
+            <line id="anim20d1_f12" x1="466" y1="59" x2="504" y2="66" stroke="var(--tip)" stroke-width="2" marker-end="url(#arP)"/>
+            <line id="anim20d1_f23" x1="516" y1="86" x2="500" y2="116" stroke="var(--tip)" stroke-width="2" marker-end="url(#arP)"/>
+            <line id="anim20d1_f34" x1="474" y1="134" x2="426" y2="134" stroke="var(--tip)" stroke-width="2" marker-end="url(#arP)"/>
+            <!-- P4's arrow reversed: no closing edge -->
+            <line id="anim20d1_f4rev" x1="408" y1="113" x2="395" y2="86" stroke="var(--tip)" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arP)"/>
+            <text id="anim20d1_brkT" x="356" y="158" class="dg-text" font-size="10" fill="var(--tip)">↺ 끊김</text>
+          </g>
+          <defs><marker id="arP" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 3. 모두 같은 방향으로 포크를 기다리면 닫힌 고리(데드락)가 생기지만, 한 철학자만 반대 순서로 집으면 고리가 끊긴다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim20d1P">▶ 동작 보기</button><button class="btn ghost" id="anim20d1R">↺</button></div>
+      <div class="dg-cap" id="anim20d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim20d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim20d1_titleL","anim20d1_p0","anim20d1_p0T","anim20d1_p1","anim20d1_p1T","anim20d1_p2","anim20d1_p2T","anim20d1_p3","anim20d1_p3T","anim20d1_p4","anim20d1_p4T"], cap:"1) 다섯 철학자(P0~P4)가 모두 같은 규칙으로 \"왼쪽 포크(left fork)부터\" 집는다 — 각자 왼쪽 포크 하나씩 손에 든 상태."},
+          {ids:["anim20d1_p0","anim20d1_p0T","anim20d1_e01","anim20d1_p1","anim20d1_p1T","anim20d1_e12","anim20d1_p2","anim20d1_p2T"], cap:"2) 이제 각자 \"오른쪽 포크\"를 기다린다(wait-for). P0는 P1이 쥔 포크를, P1은 P2가 쥔 포크를 기다린다 — 대기 화살표가 생긴다."},
+          {ids:["anim20d1_p2","anim20d1_p2T","anim20d1_e23","anim20d1_p3","anim20d1_p3T","anim20d1_e34","anim20d1_p4","anim20d1_p4T"], cap:"3) 같은 식으로 P2→P3, P3→P4 대기가 이어진다 — 의존 사슬(dependency chain)이 점점 길어진다."},
+          {ids:["anim20d1_e40","anim20d1_p4","anim20d1_p4T","anim20d1_p0","anim20d1_p0T","anim20d1_e01","anim20d1_e12","anim20d1_e23","anim20d1_e34"], cap:"4) 마지막 P4→P0 화살표가 고리를 닫는다. 모두가 한 포크를 든 채 다음 사람을 기다리는 순환 대기(circular wait) → 데드락(deadlock)!"},
+          {ids:["anim20d1_titleR","anim20d1_q4","anim20d1_q4T","anim20d1_f4rev","anim20d1_brkT","anim20d1_f01","anim20d1_f12","anim20d1_f23","anim20d1_f34"], cap:"5) 해법: P4만 \"오른쪽 포크부터\" 집게 한다. P4의 대기 방향이 반대로 뒤집혀(점선) 고리가 닫히지 않는다 — 순환 대기가 끊겨 데드락이 사라진다."}
+        ];
+        var cap=document.getElementById("anim20d1C"), play=document.getElementById("anim20d1P"), rst=document.getElementById("anim20d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h2>9. 워크드 예제: 카운팅 세마포어 추적 <span class="en">Worked Example</span></h2>
+      <p>세마포어 값과 대기 수를 손으로 추적하는 연습을 해 보자. 초기값 <strong>S = 2</strong>(자원 2개)인 카운팅 세마포어에 대해
+         아래 연산 순서가 일어난다고 가정한다. 각 단계의 값과 대기 스레드 수를 계산하자.</p>
+      <p>연산 순서: <code>wait, wait, wait, wait, post, post</code></p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">단계</th><th>연산</th><th class="c">값 변화</th><th class="c">값(이후)</th><th class="c">대기 스레드 수</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td class="c">0</td><td class="mono">— (init S=2)</td><td class="c">—</td><td class="c mono">2</td><td class="c mono">0</td><td>자원 2개 사용 가능</td></tr>
+            <tr><td class="c">1</td><td class="mono">sem_wait (A)</td><td class="c mono">2→1</td><td class="c mono">1</td><td class="c mono">0</td><td>1≥0 → A 즉시 통과</td></tr>
+            <tr><td class="c">2</td><td class="mono">sem_wait (B)</td><td class="c mono">1→0</td><td class="c mono">0</td><td class="c mono">0</td><td>0≥0 → B 즉시 통과</td></tr>
+            <tr><td class="c">3</td><td class="mono">sem_wait (C)</td><td class="c mono">0→-1</td><td class="c mono">-1</td><td class="c mono">1</td><td>음수 → C 대기(sleep)</td></tr>
+            <tr><td class="c">4</td><td class="mono">sem_wait (D)</td><td class="c mono">-1→-2</td><td class="c mono">-2</td><td class="c mono">2</td><td>|−2|=2 → C, D 대기</td></tr>
+            <tr><td class="c">5</td><td class="mono">sem_post (A↑)</td><td class="c mono">-2→-1</td><td class="c mono">-1</td><td class="c mono">1</td><td>대기 1명(C) 깨움</td></tr>
+            <tr><td class="c">6</td><td class="mono">sem_post (B↑)</td><td class="c mono">-1→0</td><td class="c mono">0</td><td class="c mono">0</td><td>대기 1명(D) 깨움</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip"><span class="h">검산 포인트</span> 어느 단계에서든 <strong>값이 음수이면 그 절댓값 = 잠든 스레드 수</strong>가 정확히 맞는지 확인하라.
+        단계 4에서 값 −2 = 대기 2명, 단계 5의 post가 값을 −1로 올리며 정확히 한 명을 깨운다. 위의 인터랙티브 추적기에서 X=2로 두고 그대로 재현해 볼 수 있다.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>세마포어(semaphore)</td><td>정수 값 객체. <code>sem_wait()</code>(−1, 음수면 대기) / <code>sem_post()</code>(+1, 대기자 1명 깨움). 동작은 원자적.</td></tr>
+            <tr><td>값의 의미</td><td>양수 = 남은 자원 수, 음수 = |값| = 대기 스레드 수.</td></tr>
+            <tr><td>이진 세마포어(락)</td><td>초기값 <strong>1</strong>. 임계 영역을 wait/post로 감싸 상호 배제 구현.</td></tr>
+            <tr><td>순서 보장(조건 변수처럼)</td><td>초기값 <strong>0</strong>. 부모-자식 완료 대기처럼 "사건을 기다릴" 때 사용.</td></tr>
+            <tr><td>카운팅 세마포어</td><td>초기값 <strong>N</strong>. N개 자원을 동시 사용 허용(예: empty=MAX).</td></tr>
+            <tr><td>생산자/소비자</td><td><code>empty</code>=MAX, <code>full</code>=0, <code>mutex</code>=1. full/empty의 wait는 <strong>mutex 바깥</strong>에! (안쪽이면 데드락)</td></tr>
+            <tr><td>데드락(deadlock)</td><td>서로가 상대의 자원을 기다려 아무도 진행 못 함. 락을 쥔 채 잠들면 발생.</td></tr>
+            <tr><td>리더-라이터 락</td><td>리더 다수 동시 가능 / 라이터 단독. 첫 리더가 writelock 잡고 마지막 리더가 놓음. 라이터 기아 위험(fairness).</td></tr>
+            <tr><td>식사하는 철학자</td><td>모두 같은 순서로 집으면 순환 대기 데드락. 한 명만 순서 반전 → 고리 끊김.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span><code>sem_init(&amp;s, 0, X)</code>에서 세마포어를 <strong>락(lock)</strong>으로 쓰려면 X는?</div>
+        <button class="opt">0</button>
+        <button class="opt" data-correct="1">1</button>
+        <button class="opt">−1</button>
+        <button class="opt">MAX</button>
+        <div class="explain"><span class="h">해설</span> 락(이진 세마포어)의 초기값은 1. 첫 스레드가 wait로 0을 만들고 진입, 둘째는 −1로 대기. 임계 영역의 "입장권"이 1개라는 뜻이다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>세마포어 값이 <strong>−3</strong>이다. 이것이 의미하는 바는?</div>
+        <button class="opt">사용 가능한 자원이 3개</button>
+        <button class="opt" data-correct="1">대기(sleep) 중인 스레드가 3개</button>
+        <button class="opt">오류 상태이다</button>
+        <button class="opt">3번 post가 필요하다는 뜻일 뿐 대기자는 없다</button>
+        <div class="explain"><span class="h">해설</span> 값이 음수일 때 그 절댓값 = 대기 중인 스레드 수. −3이면 세 스레드가 sem_wait()에서 잠들어 있다. (다음 3번의 post가 이들을 차례로 깨운다.)</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>생산자/소비자에서 mutex를 full/empty 세마포어 <strong>바깥쪽</strong>이 아니라 <strong>가장 바깥(최상단)</strong>에 둬서 wait들을 모두 감싸면 어떤 문제가?</div>
+        <button class="opt">버퍼 오버플로</button>
+        <button class="opt">출력 순서가 뒤바뀜</button>
+        <button class="opt" data-correct="1">데드락 — 락을 쥔 채 full/empty에서 잠들어 상대를 막음</button>
+        <button class="opt">아무 문제 없음, 오히려 더 안전</button>
+        <div class="explain"><span class="h">해설</span> 소비자가 mutex를 쥔 채 full에서 잠들면, 생산자는 mutex를 못 얻어 막힌다. 생산자는 데이터를 넣어 full을 올려줄 사람인데 막혔으니 둘 다 영원히 대기 — 전형적 데드락. 그래서 full/empty의 wait는 mutex 바깥에 둔다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>리더-라이터 락에서 <code>writelock</code>을 실제로 획득/반납하는 리더는 누구인가?</div>
+        <button class="opt">모든 리더가 각자 획득하고 반납한다</button>
+        <button class="opt" data-correct="1">첫 번째 리더(readers==1)가 획득, 마지막 리더(readers==0)가 반납</button>
+        <button class="opt">라이터가 대신 획득해 준다</button>
+        <button class="opt">아무도 획득하지 않는다</button>
+        <div class="explain"><span class="h">해설</span> readers 카운터를 lock으로 보호하며, readers가 0→1이 되는 첫 리더가 writelock을 잡아 라이터를 막고, 1→0이 되는 마지막 리더가 writelock을 놓는다. 그 사이 리더들은 자유롭게 공존한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>식사하는 철학자 문제에서 데드락(순환 대기)을 깨는 강의의 해법은?</div>
+        <button class="opt">포크를 6개로 늘린다</button>
+        <button class="opt">모든 철학자가 동시에 식사하게 한다</button>
+        <button class="opt" data-correct="1">한 철학자(예: P4)만 포크를 반대 순서로 집게 한다</button>
+        <button class="opt">세마포어 대신 조건 변수를 쓴다</button>
+        <div class="explain"><span class="h">해설</span> P4만 right→left 순서로 집으면 "모두가 같은 방향으로 한 포크를 든 채 기다리는" 닫힌 고리가 사라진다. 순환 대기(circular wait)가 깨지므로 데드락이 발생하지 않는다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: "세마포어를 락으로 쓸 때는 초기값 1, 순서 보장으로 쓸 때는 초기값 0이어야 하는 이유"를 3~4문장으로 설명해 보세요.</summary>
+        <div class="ans">초기값은 "sem_wait()를 호출한 스레드가 잠들지 않고 즉시 통과할 수 있도록 미리 채워둔 자원의 개수"로 해석된다.
+          락은 임계 영역에 한 스레드만 들이는 입장권 1장이 필요하므로 초기값 1로 두어 첫 스레드는 통과(값 0), 둘째는 대기(값 −1)하게 한다.
+          반면 순서 보장은 "아직 일어나지 않은 사건(예: 자식의 완료)"을 기다리는 것이라 미리 채워둘 자원이 없으므로 0으로 둔다.
+          그래야 기다리는 쪽이 먼저 wait하면 값이 −1이 되어 잠들고, 사건을 일으키는 쪽의 post가 값을 0으로 올리며 깨워 순서가 보장된다.</div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>A semaphore can be manipulated by exactly two routines: <code>sem_wait()</code> and <code>sem_post()</code>.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 세마포어는 정수 값 객체이며 오직 <code>sem_wait()</code>와 <code>sem_post()</code> 두 연산으로만 조작한다(사용 전 <code>sem_init()</code>으로 초기값 설정).</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>When a semaphore's value is negative, its absolute value equals the number of threads currently waiting on it.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 값이 음수일 때 |값| = 대기(sleep) 중인 스레드 수. 예를 들어 값이 −3이면 세 스레드가 <code>sem_wait()</code>에서 잠들어 있다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>To use a semaphore as a lock (binary semaphore), it should be initialized to 0.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 락으로 쓰려면 초기값은 <strong>1</strong>이다. 첫 스레드가 wait로 값을 0으로 만들고 진입하고, 둘째는 −1로 대기한다. 초기값 0은 <em>순서 보장(ordering)</em>용이다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>In the producer/consumer solution, the <code>sem_wait()</code> calls on <code>full</code> and <code>empty</code> should be placed inside the <code>mutex</code> (between <code>sem_wait(&amp;mutex)</code> and <code>sem_post(&amp;mutex)</code>).</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> full/empty의 wait는 mutex <strong>바깥</strong>에 두어야 한다. 락을 쥔 채 full/empty에서 잠들면(holding the lock while sleeping) 상대가 mutex를 못 얻어 <strong>데드락</strong>이 난다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>In the reader-writer lock, every reader acquires and releases the <code>writelock</code> individually.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> <strong>첫 번째 리더(readers==1)</strong>만 <code>writelock</code>을 획득하고, <strong>마지막 리더(readers==0)</strong>만 반납한다. 그 사이 리더들은 <code>lock</code>으로 카운터만 짧게 보호하며 공존한다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li><code>sem_wait()</code> <span class="blank" data-a="decrements"></span> the value of the semaphore by one, and waits if the value becomes <span class="blank" data-a="negative"></span>.</li>
+          <li><code>sem_post()</code> increments the value by one and, if one or more threads are waiting, <span class="blank" data-a="wakes"></span> one of them.</li>
+          <li>A semaphore whose value only ranges between 0 and 1 is called a <span class="blank" data-a="binary"></span> semaphore.</li>
+          <li>To make a parent wait for its child to finish (ordering), the semaphore should be initialized to <span class="blank" data-a="0"></span>.</li>
+          <li>In the producer/consumer problem, <code>empty</code> is initialized to <span class="blank" data-a="MAX"></span> and <code>full</code> is initialized to <span class="blank" data-a="0"></span>.</li>
+          <li>The dining philosophers deadlock is broken by removing the <span class="blank" data-a="circular wait"></span> condition.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Explain why a semaphore used as a lock is initialized to 1, while a semaphore used to enforce ordering (like a condition variable) is initialized to 0.</summary>
+        <div class="ans"><strong>모범답안.</strong> 초기값은 "<code>sem_wait()</code>를 부른 스레드가 잠들지 않고 즉시 통과할 수 있도록 미리 채워둔 자원의 개수"로 해석된다. 락(lock, binary semaphore)은 임계 영역(critical section)에 한 스레드만 들이는 "입장권"이 1개 필요하므로 초기값 <strong>1</strong>로 둔다. 그래야 첫 스레드는 값을 0으로 만들며 통과하고 둘째는 −1로 대기한다. 반면 순서 보장(ordering)은 "아직 일어나지 않은 사건(예: 자식의 완료)"을 기다리는 것이라 미리 채워둘 자원이 없으므로 <strong>0</strong>으로 둔다. 이래야 기다리는 쪽이 먼저 <code>sem_wait()</code>하면 값이 −1이 되어 잠들고, 사건을 일으키는 쪽의 <code>sem_post()</code>가 값을 0으로 올리며 깨워 순서가 보장된다.
+          <div class="pts"><b>채점 포인트:</b> ① 초기값 = 즉시 통과 가능한 자원 수라는 직관 ② 락은 입장권 1개 → X=1 ③ 순서 보장은 미리 채울 자원 없음 → X=0 ④ 각 경우 wait/post 동작(통과 vs 대기→깨움)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. In the producer/consumer problem, describe the deadlock that occurs when the <code>mutex</code> is placed incorrectly (wrapping the full/empty waits), and state the rule that fixes it.</summary>
+        <div class="ans"><strong>모범답안.</strong> mutex의 <code>sem_wait()</code>/<code>sem_post()</code>가 full/empty의 wait를 감싸도록(가장 바깥에) 배치하면 데드락이 난다. 시나리오: ① 소비자(consumer)가 <code>mutex</code>를 획득한다. ② 소비자가 <code>full</code>에 <code>sem_wait()</code>를 호출하는데 아직 채워진 칸이 없어 <strong>블록(blocked)</strong>되며 CPU를 양보한다 — <strong>하지만 mutex는 쥔 채로</strong>. ③ 생산자(producer)가 <code>mutex</code>에 <code>sem_wait()</code>를 호출하지만 소비자가 쥐고 있어 막힌다. 결국 소비자는 생산자가 full을 post하길, 생산자는 소비자가 mutex를 post하길 서로 영원히 기다린다(전형적 deadlock). 해결 규칙: <strong>자원을 기다리는 세마포어(full/empty)의 wait는 락(mutex) 바깥에 두고, mutex로는 실제 버퍼 조작만 감싼다</strong>(범위를 좁힌다).
+          <div class="pts"><b>채점 포인트:</b> ① 잘못된 배치(mutex가 full/empty wait를 감쌈) ② 락을 쥔 채 잠듦 → 상대를 막음 ③ 서로의 자원을 기다리는 순환(데드락 정의) ④ 해결: full/empty의 wait를 mutex 바깥에 배치</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Describe the fairness (starvation) problem of the basic reader-writer lock and how it can be addressed.</summary>
+        <div class="ans"><strong>모범답안.</strong> 기본 리더-라이터 락(reader-writer lock)에서는 첫 리더가 <code>writelock</code>을 잡고 마지막 리더가 놓기 때문에, 리더(reader)가 끊임없이 들어오면 <code>readers</code> 카운터가 0으로 떨어질 틈이 없어 <strong>라이터(writer)가 굶을(starve)</strong> 수 있다(공정성 문제, fairness problem). 즉 라이터가 영영 writelock을 얻지 못하고 대기만 한다. 해결책은 <strong>라이터가 대기 중이면 새 리더의 진입을 막도록(prevent more readers)</strong> 락을 확장하는 것이다. 그러면 진행 중인 리더들이 끝난 뒤 라이터가 끼어들 수 있어 기아가 방지된다.
+          <div class="pts"><b>채점 포인트:</b> ① 문제 정의(라이터 기아/starvation) ② 원인(리더가 계속 들어와 readers가 0이 안 됨) ③ 해결(라이터 대기 시 새 리더 진입 차단)</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: Semaphore value tracker ---- */
+(function () {
+  var val = 1, init = 1, queue = [], passed = 0, nextId = 1;
+  var elVal = document.getElementById("ss-val");
+  var elWait = document.getElementById("ss-wait");
+  var elRun = document.getElementById("ss-run");
+  var elQ = document.getElementById("ss-queue");
+  var log = document.getElementById("ss-log");
+  if (!elVal) return;
+
+  function render() {
+    elVal.textContent = val;
+    elWait.textContent = queue.length;
+    elRun.textContent = passed;
+    elVal.style.color = val < 0 ? "var(--warn)" : "var(--ku)";
+    elQ.innerHTML = "";
+    if (queue.length === 0) {
+      var ph = document.createElement("span");
+      ph.style.cssText = "color:var(--text-faint);font-size:12px";
+      ph.textContent = "대기 큐 비어 있음 (waiting queue empty)";
+      elQ.appendChild(ph);
+    } else {
+      queue.forEach(function (id) {
+        var t = document.createElement("span");
+        t.style.cssText = "background:var(--warn-bg);border:1px solid var(--warn);color:var(--warn);border-radius:8px;padding:6px 10px;font-family:var(--mono);font-size:12px;font-weight:700";
+        t.textContent = "T" + id + " 💤";
+        elQ.appendChild(t);
+      });
+    }
+  }
+  function addLog(s) { log.textContent += "\n" + s; log.scrollTop = log.scrollHeight; }
+
+  function doWait() {
+    var id = nextId++;
+    val--;
+    if (val < 0) {
+      queue.push(id);
+      addLog("T" + id + " sem_wait(): 값 " + (val + 1) + "→" + val + " (음수) → T" + id + " 대기 큐로 (sleep)");
+    } else {
+      passed++;
+      addLog("T" + id + " sem_wait(): 값 " + (val + 1) + "→" + val + " (≥0) → T" + id + " 즉시 통과 ✅ 임계영역 진입");
+    }
+    render();
+  }
+  function doPost() {
+    val++;
+    if (queue.length > 0) {
+      var woken = queue.shift();
+      passed++;
+      addLog("sem_post(): 값 " + (val - 1) + "→" + val + " → wake(T" + woken + ") 🔔 T" + woken + " 통과");
+    } else {
+      addLog("sem_post(): 값 " + (val - 1) + "→" + val + " → wake(nobody) (대기 스레드 없음)");
+    }
+    render();
+  }
+  function reset(newInit) {
+    init = newInit; val = newInit; queue = []; passed = 0; nextId = 1;
+    var label = newInit === 1 ? "1 (락)" : (newInit === 0 ? "0 (순서)" : newInit + " (카운팅)");
+    log.textContent = "초기값 X=" + label + ". “sem_wait()”를 눌러 스레드를 진입시켜 보세요.";
+    render();
+  }
+
+  document.getElementById("ss-wait-btn").onclick = doWait;
+  document.getElementById("ss-post-btn").onclick = doPost;
+  document.getElementById("ss-reset").onclick = function () { reset(init); };
+  Array.prototype.forEach.call(document.querySelectorAll("#sem-sim [data-init]"), function (b) {
+    b.onclick = function () { reset(parseInt(b.getAttribute("data-init"), 10)); };
+  });
+  render();
+})();
+</script>
+</body>
+</html>

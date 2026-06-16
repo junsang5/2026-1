@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. 철근콘크리트 라멘조: 슬래브와 보 | 건축시공학</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script>(function(){try{var t=localStorage.getItem("arch-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="09-rc-rahmen">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BC</span><span>건축시공학 <small>· Lec 09</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../09_철근콘크리트라멘조.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 09 · 철근콘크리트 구조</div>
+        <h1>철근콘크리트 라멘조: 슬래브와 보</h1>
+        <div class="ko">하중은 어떻게 흐르고, 슬래브·보는 어떻게 배근되는가</div>
+        <div class="meta">
+          <span class="chip">라멘 vs 벽식</span>
+          <span class="chip">1·2방향 슬래브 · 변장비</span>
+          <span class="chip">주열대 · 중간대</span>
+          <span class="chip">큰보 · 작은보 · 단면2차모멘트</span>
+          <span class="chip">정착 · 이음 · 스터럽</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        <span class="term">라멘구조</span>는 기둥과 보를 <strong>모멘트접합</strong>으로 일체화한 골조로, 하중은
+        <strong>슬래브 → 보 → 기둥 → 기초 → 지반</strong>으로 흐른다. 철근콘크리트는 <strong>압축을 콘크리트·상부철근</strong>이,
+        <strong>인장을 하부철근</strong>이 담당한다. 슬래브는 <span class="term">변장비</span>(장변/단변)에 따라
+        <strong>1방향·2방향</strong>으로 거동하고, 보는 <span class="term">단면2차모멘트</span>(<code>I=bh³/12</code>)가
+        <strong>보춤의 세제곱</strong>에 비례해 휨에 저항한다.
+      </div>
+
+      <ul class="objectives">
+        <li>라멘구조와 벽식구조의 차이, 그리고 라멘이 평면 자율성·층고에 유리한 이유를 설명할 수 있다.</li>
+        <li>하중의 흐름(슬래브→보→기둥→기초)과 철근콘크리트의 압축·인장 분담 원리를 그릴 수 있다.</li>
+        <li><strong>변장비</strong>로 1방향/2방향 슬래브를 구분하고 단변·장변의 <strong>하중분담률</strong>을 계산할 수 있다.</li>
+        <li>주근·온도철근, <strong>주열대·중간대</strong>의 위치와 정·부모멘트에 따른 상·하부 배근을 설명할 수 있다.</li>
+        <li>큰보·작은보, 보춤·보폭의 비율과 <strong>단면2차모멘트</strong>가 휨에 미치는 영향을 계산할 수 있다.</li>
+        <li>철근의 <strong>정착길이·이음·스터럽</strong>의 원리와 “응력이 작은 곳에서 잇는다”는 원칙을 안다.</li>
+      </ul>
+
+      <h2>1. 라멘구조 vs 벽식구조 <span class="en">Rahmen vs Wall-bearing</span></h2>
+      <p><span class="term">벽식구조</span>는 <strong>내력벽</strong>이 하중을 받는 구조(아파트에 많이 쓰임)이고,
+         <span class="term">라멘구조</span>는 <strong>기둥-보</strong>가 하중을 받는 골조다. 라멘은 벽이 하중에서 자유롭기 때문에
+         <strong>평면을 자율적으로</strong> 구성할 수 있고, 더 큰 <strong>층고</strong>를 확보하기 쉽다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 720 220" role="img" aria-label="벽식구조와 라멘구조 비교">
+          <text x="160" y="20" text-anchor="middle" class="dg-text" font-size="13" font-weight="800">벽식구조</text>
+          <!-- wall structure: solid walls -->
+          <rect x="60" y="34" width="200" height="150" rx="3" class="dg-box"/>
+          <rect x="60" y="34" width="14" height="150" fill="var(--ku)" opacity="0.5"/>
+          <rect x="246" y="34" width="14" height="150" fill="var(--ku)" opacity="0.5"/>
+          <rect x="150" y="34" width="14" height="150" fill="var(--ku)" opacity="0.5"/>
+          <rect x="60" y="34" width="200" height="14" fill="var(--ku)" opacity="0.5"/>
+          <rect x="60" y="104" width="200" height="12" fill="var(--ku)" opacity="0.5"/>
+          <text x="110" y="80" text-anchor="middle" class="dg-text" font-size="10">방</text>
+          <text x="210" y="80" text-anchor="middle" class="dg-text" font-size="10">방</text>
+          <text x="160" y="205" text-anchor="middle" class="dg-text" font-size="10">벽이 하중을 받음 → 평면 변경 어려움</text>
+
+          <text x="540" y="20" text-anchor="middle" class="dg-text" font-size="13" font-weight="800">라멘(기둥-보)구조</text>
+          <rect x="440" y="34" width="200" height="150" rx="3" class="dg-box"/>
+          <!-- columns -->
+          <rect x="448" y="42" width="16" height="134" fill="var(--ku)" opacity="0.7"/>
+          <rect x="616" y="42" width="16" height="134" fill="var(--ku)" opacity="0.7"/>
+          <rect x="532" y="42" width="16" height="134" fill="var(--ku)" opacity="0.7"/>
+          <!-- beams -->
+          <rect x="448" y="42" width="184" height="12" fill="var(--ku)" opacity="0.45"/>
+          <rect x="448" y="104" width="184" height="10" fill="var(--ku)" opacity="0.45"/>
+          <text x="495" y="90" text-anchor="middle" class="dg-text" font-size="10">자유 평면</text>
+          <text x="585" y="150" text-anchor="middle" class="dg-text" font-size="10">자유 평면</text>
+          <text x="540" y="205" text-anchor="middle" class="dg-text" font-size="10">기둥-보가 받음 → 평면 자율 · 층고↑</text>
+        </svg>
+        <figcaption>그림 1. 벽식은 벽이, 라멘은 기둥-보가 하중을 받는다. 라멘은 비내력벽으로 공간을 자유롭게 나눌 수 있다.</figcaption>
+      </figure>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th>벽식구조</th><th>라멘(기둥-보)구조</th></tr></thead>
+          <tbody>
+            <tr><td>하중을 받는 부재</td><td>내력벽</td><td>기둥 + 보</td></tr>
+            <tr><td>평면 자율성</td><td>낮음(벽으로 구획 고정)</td><td><strong>높음</strong>(비내력벽으로 자유 구획)</td></tr>
+            <tr><td>층고 확보</td><td>불리</td><td><strong>유리</strong></td></tr>
+            <tr><td>대표 용도</td><td>아파트(주거)</td><td>사무소·상가·필로티</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>2. 하중의 흐름 <span class="en">Load Path</span></h2>
+      <p>라멘구조에서 하중은 <strong>선형 부재</strong>를 타고 한 방향으로 모여 내려간다.
+         <span class="term">슬래브</span>의 면하중이 <span class="term">작은보</span>·<span class="term">큰보</span>로,
+         보의 하중이 <span class="term">기둥</span>의 <strong>축력</strong>으로, 기둥의 하중이 <span class="term">기초</span>를 거쳐 지반으로 전달되고, 지반은 <strong>반력</strong>으로 되받는다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 700 250" role="img" aria-label="하중의 흐름: 슬래브에서 보, 기둥, 기초, 지반으로">
+          <rect x="120" y="30" width="380" height="22" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <text x="310" y="45" text-anchor="middle" class="dg-text" font-size="12">① 슬래브 (면하중)</text>
+          <line x1="310" y1="52" x2="310" y2="78" class="dg-line" stroke-width="2" marker-end="url(#a9)"/>
+          <rect x="160" y="80" width="300" height="18" fill="var(--ku)" opacity="0.4" stroke="var(--border-strong)"/>
+          <text x="310" y="93" text-anchor="middle" class="dg-text" font-size="12">② 보 (휨·전단)</text>
+          <line x1="190" y1="98" x2="190" y2="150" class="dg-line" stroke-width="2" marker-end="url(#a9)"/>
+          <line x1="430" y1="98" x2="430" y2="150" class="dg-line" stroke-width="2" marker-end="url(#a9)"/>
+          <rect x="176" y="100" width="26" height="60" fill="var(--ku)" opacity="0.7"/>
+          <rect x="418" y="100" width="26" height="60" fill="var(--ku)" opacity="0.7"/>
+          <text x="310" y="135" text-anchor="middle" class="dg-text" font-size="12">③ 기둥 (축력)</text>
+          <rect x="150" y="162" width="120" height="20" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <rect x="350" y="162" width="120" height="20" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <text x="310" y="177" text-anchor="middle" class="dg-text" font-size="12">④ 기초 (하중 분산)</text>
+          <rect x="60" y="196" width="580" height="30" fill="none" stroke="var(--text-soft)" stroke-dasharray="4 3"/>
+          <text x="350" y="215" text-anchor="middle" class="dg-text" font-size="11">⑤ 지반 — 반력으로 되받침 ↑↑↑</text>
+          <defs><marker id="a9" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 2. 하중은 면(슬래브)→선(보·기둥)→면(기초)→지반으로 모였다 퍼진다. “하중의 크기와 흐름”을 항상 먼저 그려라.</figcaption>
+      </figure>
+
+      <h2>3. 철근콘크리트의 역학 <span class="en">Why Steel + Concrete</span></h2>
+      <p>콘크리트는 <strong>압축에 강하고 인장에 약하다</strong>. 그래서 <strong>인장이 생기는 곳에 철근</strong>을 넣는다.
+         보가 아래로 처지면 <strong>하부가 늘어나(인장)</strong> 하부철근이, <strong>상부는 눌려(압축)</strong> 콘크리트와 상부철근이 담당한다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 680 200" role="img" aria-label="단순보의 처짐과 상부 압축·하부 인장">
+          <rect x="90" y="60" width="460" height="40" rx="3" class="dg-box"/>
+          <path d="M90,80 Q320,128 550,80" fill="none" stroke="var(--ku)" stroke-width="2" stroke-dasharray="5 4"/>
+          <polygon points="80,100 100,100 90,118" fill="var(--text-soft)"/>
+          <polygon points="540,100 560,100 550,118" fill="var(--text-soft)"/>
+          <line x1="320" y1="20" x2="320" y2="58" class="dg-line" stroke-width="2" marker-end="url(#b9)"/>
+          <text x="320" y="16" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">하중</text>
+          <text x="600" y="68" class="dg-text" font-size="12" fill="var(--warn)" font-weight="700">압축(상부)</text>
+          <text x="600" y="98" class="dg-text" font-size="12" fill="var(--note)" font-weight="700">인장(하부)</text>
+          <rect x="120" y="66" width="400" height="6" fill="var(--warn)" opacity="0.6"/>
+          <rect x="120" y="88" width="400" height="6" fill="var(--note)" opacity="0.7"/>
+          <text x="320" y="150" text-anchor="middle" class="dg-text" font-size="12">압축 = 콘크리트 + 상부철근 · 인장 = 하부철근</text>
+          <defs><marker id="b9" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 3. 처지는 보의 상부는 압축, 하부는 인장. 인장에 약한 콘크리트를 하부철근이 보완한다(이것이 “철근”콘크리트의 이유).</figcaption>
+      </figure>
+      <div class="callout exam"><span class="h">시험 포인트</span> “압축은 누가, 인장은 누가?”는 단골이다. <strong>압축 = 콘크리트 + 상부철근</strong>, <strong>인장 = 하부철근</strong>. 12강 철골보에서도 같은 논리(압축=상부플랜지, 인장=하부플랜지, 전단=웨브)로 확장된다.</div>
+
+      <h3>3.1 모멘트접합과 핀접합 <span class="en">Moment vs Pin</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">모멘트접합 <small>강접합</small></div>부재가 <strong>일체화</strong>되어 회전을 구속하고 <strong>휨모멘트를 전달</strong>한다. 책상과 다리를 못·접착으로 단단히 붙인 것. <strong>콘크리트 구조는 기본적으로 모멘트접합</strong>이다.</div>
+        <div class="concept"><div class="t">핀접합 <small>전단접합</small></div>회전이 자유로워 <strong>모멘트를 전달하지 않고 전단력만</strong> 전달한다. 경첩으로 연결한 것. 철골에서는 설계자가 모멘트/핀을 선택할 수 있다(→12강).</div>
+      </div>
+
+      <h2>4. 1방향 · 2방향 슬래브와 변장비 <span class="en">One-way / Two-way Slab</span></h2>
+      <p>네 변이 지지된 슬래브에 하중 P가 작용하면, <strong>처짐량이 같아야</strong> 하므로 더 많이 휘려는(=더 짧아서 뻣뻣한) <strong>단변(Lx) 방향</strong>으로 더 큰 하중이 흐른다.
+         <span class="term">변장비</span> λ = 장변(Ly)/단변(Lx)로 단변 방향 분담률을 정한다.</p>
+      <div class="callout note"><span class="h">하중분담 공식</span> 단변 방향 분담 <code>Wx = λ⁴ / (1 + λ⁴) · w</code>, 장변 방향 <code>Wy = w − Wx</code>.
+        λ=1이면 Wx=0.5w(완전 2방향), λ=2이면 Wx≈0.94w(사실상 1방향). 즉 <strong>변장비 2가 1방향/2방향의 경계</strong>다.</div>
+
+      <div class="sim" id="vr-sim">
+        <div class="sim-title">변장비 하중분담 계산기 (Two-way Slab Load Share)</div>
+        <div class="sim-sub">단변(Lx)·장변(Ly)을 넣으면 λ와 단변/장변 방향 하중분담률을 계산합니다. λ가 커질수록 단변으로 하중이 쏠립니다.</div>
+        <div class="controls">
+          <label class="range-row">단변 Lx (m):&nbsp;<input type="number" id="vr-lx" value="5" min="1" max="20" step="0.5" style="width:70px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)"></label>
+          <label class="range-row">장변 Ly (m):&nbsp;<input type="number" id="vr-ly" value="5" min="1" max="40" step="0.5" style="width:70px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)"></label>
+        </div>
+        <div id="vr-bars" style="margin:6px 0 4px"></div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="vr-lam">1.00</div><div class="l">변장비 λ = Ly/Lx</div></div>
+          <div class="stat"><div class="v" id="vr-wx" style="color:var(--ku)">0.50w</div><div class="l">단변(Lx)방향 Wx</div></div>
+          <div class="stat"><div class="v" id="vr-wy" style="color:var(--note)">0.50w</div><div class="l">장변(Ly)방향 Wy</div></div>
+          <div class="stat"><div class="v" id="vr-kind" style="color:var(--tip)">2방향</div><div class="l">거동</div></div>
+        </div>
+        <div class="log" id="vr-log">Lx=Ly=5m → 변장비 1 → 완전한 2방향 슬래브(각 방향 0.5w).</div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> “Lx=5, Ly=10일 때 단변 분담률은?” → λ=2 → Wx=2⁴/(1+2⁴)=16/17≈<strong>0.94w</strong>. 변장비 2 이상이면 <strong>사실상 1방향 슬래브</strong>로 보고 단변 방향으로 주근을 집중한다.</div>
+
+      <h3>4.1 주근과 온도철근 <span class="en">Main bar &amp; Temperature bar</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">주근 <small>main rebar</small></div>휨모멘트에 저항하는 주된 철근. 하중이 흐르는 <strong>단변 방향</strong>에 배치해 슬래브 하중을 보로 전달한다.</div>
+        <div class="concept"><div class="t">온도철근(부근) <small>temperature bar</small></div><strong>장변 방향</strong>에 배치. 건조수축·온도변화로 인한 균열을 최소화하고, 주근 간격을 유지하며 구조를 일체화해 응력을 분산한다.</div>
+      </div>
+
+      <h2>5. 주열대와 중간대 <span class="en">Column Strip &amp; Middle Strip</span></h2>
+      <p>슬래브를 구역으로 나누면 배근이 보인다. <span class="term">주열대</span>는 기둥·보가 구속해 변형이 적고
+         <strong>부모멘트(상부에서 인장)</strong>가 큰 구역(단변 폭의 약 1/4)이고, <span class="term">중간대</span>는 처짐이 발생해
+         <strong>정모멘트(하부에서 인장)</strong>가 작용하는 구역이다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 560 230" role="img" aria-label="주열대와 중간대, 정·부모멘트">
+          <rect x="80" y="30" width="400" height="150" class="dg-box"/>
+          <!-- column strips top/bottom -->
+          <rect x="80" y="30" width="400" height="38" fill="var(--ku)" opacity="0.18"/>
+          <rect x="80" y="142" width="400" height="38" fill="var(--ku)" opacity="0.18"/>
+          <rect x="80" y="68" width="400" height="74" fill="var(--note)" opacity="0.12"/>
+          <text x="280" y="52" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">주열대 (부모멘트 · 상부 인장)</text>
+          <text x="280" y="108" text-anchor="middle" class="dg-text" font-size="12" font-weight="700" fill="var(--note)">중간대 (정모멘트 · 하부 인장)</text>
+          <text x="280" y="165" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">주열대 (부모멘트 · 상부 인장)</text>
+          <!-- columns at corners -->
+          <rect x="74" y="24" width="16" height="16" fill="var(--ku)"/><rect x="470" y="24" width="16" height="16" fill="var(--ku)"/>
+          <rect x="74" y="170" width="16" height="16" fill="var(--ku)"/><rect x="470" y="170" width="16" height="16" fill="var(--ku)"/>
+          <text x="280" y="208" text-anchor="middle" class="dg-text" font-size="11">연속일 때 M=0 지점은 대략 경간의 0.2~0.25 / 단순지지는 0.1~0.15</text>
+        </svg>
+        <figcaption>그림 4. 기둥선(주열대)은 위에서 당겨져(부모멘트) 상부근이, 중앙(중간대)은 아래에서 당겨져(정모멘트) 하부근이 주가 된다.</figcaption>
+      </figure>
+      <div class="callout tip"><span class="h">배근 직관</span> “<strong>당겨지는(인장) 쪽에 철근</strong>”만 기억하면 된다. 중앙은 아래로 처지니 <strong>하부근</strong>, 기둥 위는 위로 들리듯 당겨지니 <strong>상부근</strong>. 캔틸레버는 끝이 처지며 상부가 인장 → <strong>주근을 상부에</strong>.</div>
+
+      <h2>6. 피복두께 <span class="en">Concrete Cover</span></h2>
+      <p><span class="term">피복두께</span>는 철근 표면에서 콘크리트 외면까지의 거리다. <strong>적절하지 못하면</strong> 문제가 생긴다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">너무 얇으면</div>콘크리트가 <strong>탈락</strong>하고 철근이 <strong>부식</strong>되어 강도가 저하된다(중성화·염해에 취약).</div>
+        <div class="concept"><div class="t">너무 두꺼우면</div>철근이 단면 중심에 가까워져 <strong>구조체의 응력(휨저항)이 저하</strong>된다.</div>
+      </div>
+      <div class="callout note"><span class="h">기준값</span> 슬래브 피복 <strong>20mm</strong>, 보 피복 <strong>40mm</strong>로 서로 다르다. 보와 슬래브가 만나는 곳은 이 차이를 흡수하는 <strong>높이조정철근</strong>이 필요하다. (보 피복은 콘크리트강도 40MPa 이상 30mm / 미만 40mm)</div>
+
+      <h2>7. 큰보 · 작은보와 단면2차모멘트 <span class="en">Girder, Beam &amp; Moment of Inertia</span></h2>
+      <p><span class="term">큰보</span>(Girder)는 <strong>기둥과 기둥</strong>을 잇고, <span class="term">작은보</span>(Beam)는 <strong>큰보와 큰보</strong>를 이어 슬래브 하중을 분산한다.
+         보의 크기는 <span class="term">보춤</span>(H, 경간의 1/12~1/16)과 <span class="term">보폭</span>(보춤의 1/2~2/3)으로 정한다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 680 220" role="img" aria-label="보 단면: 보춤, 보폭, 상·하부 주근, 스터럽">
+          <rect x="270" y="20" width="140" height="170" class="dg-box"/>
+          <line x1="270" y1="205" x2="410" y2="205" class="dg-line"/><text x="340" y="218" text-anchor="middle" class="dg-text" font-size="11">보폭 W</text>
+          <line x1="430" y1="20" x2="430" y2="190" class="dg-line"/><text x="450" y="110" class="dg-text" font-size="11">보춤 H</text>
+          <circle cx="288" cy="38" r="6" fill="var(--warn)"/><circle cx="392" cy="38" r="6" fill="var(--warn)"/>
+          <text x="180" y="42" class="dg-text" font-size="11" fill="var(--warn)">상부(압축)철근</text>
+          <circle cx="288" cy="172" r="6" fill="var(--note)"/><circle cx="340" cy="172" r="6" fill="var(--note)"/><circle cx="392" cy="172" r="6" fill="var(--note)"/>
+          <text x="180" y="176" class="dg-text" font-size="11" fill="var(--note)">하부(인장)철근</text>
+          <rect x="280" y="30" width="120" height="150" fill="none" stroke="var(--ku)" stroke-width="2"/>
+          <text x="470" y="160" class="dg-text" font-size="11" fill="var(--ku)">스터럽(전단철근)</text>
+          <text x="340" y="110" text-anchor="middle" class="dg-text" font-size="12">콘크리트</text>
+        </svg>
+        <figcaption>그림 5. 보 단면. 상부=압축철근, 하부=인장철근, 둘레=스터럽(전단). 보춤 H가 휨에 가장 큰 영향을 준다.</figcaption>
+      </figure>
+      <p>휨에 저항하는 능력은 <span class="term">단면2차모멘트</span> <code>I = bh³/12</code>로 정해진다.
+         <strong>보폭 b에는 1제곱, 보춤 h에는 3제곱</strong>으로 비례하므로, 같은 재료를 쓸 거라면 <strong>춤을 키우는 편이 압도적으로 효율적</strong>이다.</p>
+
+      <div class="sim" id="mi-sim">
+        <div class="sim-title">단면2차모멘트 비교기 (I = b·h³/12)</div>
+        <div class="sim-sub">보폭 b와 보춤 h를 바꿔 I를 비교하세요. 기준 보(400×600)에 대한 배수도 함께 표시합니다.</div>
+        <div class="controls">
+          <label class="range-row">보폭 b:&nbsp;<input type="range" id="mi-b" min="200" max="500" step="10" value="400"><span id="mi-bv" style="font-family:var(--mono)">400</span>mm</label>
+          <label class="range-row">보춤 h:&nbsp;<input type="range" id="mi-h" min="300" max="1000" step="10" value="600"><span id="mi-hv" style="font-family:var(--mono)">600</span>mm</label>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="mi-i">7.20</div><div class="l">I (×10⁹ mm⁴)</div></div>
+          <div class="stat"><div class="v" id="mi-ratio" style="color:var(--ku)">1.00×</div><div class="l">기준(400×600) 대비</div></div>
+          <div class="stat"><div class="v" id="mi-hcontrib" style="color:var(--note)">1.00×</div><div class="l">춤만의 효과(h/600)³</div></div>
+        </div>
+        <div class="log" id="mi-log">기준 보 400×600 → I = 400·600³/12 = 7.2×10⁹ mm⁴.</div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> A=400×400, B=400×600, C=400×800일 때 <code>Ib=2·Ia</code>, <code>Ic=8·Ia=4·Ib</code>. 즉 춤을 2배(400→800)로 키우면 I는 <strong>2³=8배</strong>. “휨응력 <code>σ=My/I</code>, 처짐 ∝ 1/I”까지 연결해 풀 것.</div>
+
+      <h3>7.1 작은보는 어느 방향으로? <span class="en">Beam Direction</span></h3>
+      <p>큰 하중이 흐르는 <strong>큰보의 춤을 줄이려면</strong>, 작은보로 슬래브를 잘게 나눠 하중을 분산해야 한다.
+         일반적으로 <strong>비슷한 보춤으로 최적화</strong>하려 작은보를 배치하지만, <strong>한쪽 천장고 확보</strong>가 목적이라면 예외적으로 한 방향만 얕게 가져갈 수도 있다.</p>
+
+      <h2>8. 정착길이와 이음 <span class="en">Development Length &amp; Splice</span></h2>
+      <p>철근이 콘크리트에서 <strong>빠지지 않도록 묻히는 길이</strong>가 <span class="term">정착길이</span>다.
+         철근의 <strong>지름·항복강도에 비례</strong>하고, <strong>콘크리트 압축강도의 제곱근에 반비례</strong>한다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 660 120" role="img" aria-label="정착길이 공식">
+          <rect x="30" y="35" width="280" height="50" rx="10" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <text x="170" y="58" text-anchor="middle" class="dg-text" font-size="14" font-family="var(--mono)">l_hd = 0.24 · β · d_b · f_y</text>
+          <text x="170" y="76" text-anchor="middle" class="dg-text" font-size="14" font-family="var(--mono)">───────────────  </text>
+          <text x="170" y="78" text-anchor="middle" class="dg-text" font-size="13" font-family="var(--mono)" dy="14">λ · √f_ck</text>
+          <text x="360" y="48" class="dg-text" font-size="12">d_b(지름)·f_y(항복강도)에 <tspan font-weight="700">비례</tspan></text>
+          <text x="360" y="72" class="dg-text" font-size="12">√f_ck(압축강도)에 <tspan font-weight="700" fill="var(--warn)">반비례</tspan></text>
+          <text x="360" y="96" class="dg-text" font-size="11" fill="var(--text-faint)">콘크리트가 강할수록 짧게 정착해도 됨</text>
+        </svg>
+        <figcaption>그림 6. 정착길이. 콘크리트 압축강도 240kg/cm², 철근 인장강도 4000kg/cm² 수준의 차이를 견디게 충분히 묻는다.</figcaption>
+      </figure>
+      <div class="callout exam"><span class="h">시험 포인트</span> <strong>이음은 인장력이 작은 곳에서</strong> 한다. 기초=상부근 단부·하부근 중앙, 기둥=중앙부, 보·슬래브=상부근 중앙·하부근 단부. <strong>이음길이 ≈ 정착길이의 1.3배</strong>.</div>
+
+      <h2>9. 스터럽(전단철근) <span class="en">Stirrup</span></h2>
+      <p>보에는 휨 외에 <strong>전단력</strong>이 작용해 <span class="term">사인장균열</span>(45° 방향)이 생긴다. 이를 막는 띠철근이 <span class="term">스터럽</span>(늑근)이다.
+         전단력이 큰 <strong>단부(보 순길이의 1/4)</strong>에 촘촘히, 중앙부는 넓게 배근한다(슬래브 주열대 위치와 비교해 보라).</p>
+      <div class="callout note"><span class="h">스터럽 순간격</span> 다음 중 <strong>최소값</strong>: ① 보춤의 1/4 ② 주철근 직경의 8배 ③ 스터럽 직경의 24배 ④ 300mm. 예: 보춤 300·주근 HD20·스터럽 HD10 → 75 / 160 / 240 / 300 중 <strong>75mm</strong>.</div>
+
+      <h2>10. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
+      <div class="callout">
+        <ul>
+          <li>철근콘크리트에서 압축은 콘크리트와 <span class="blank" data-a="상부철근"></span>이, 인장은 <span class="blank" data-a="하부철근"></span>이 담당한다.</li>
+          <li>변장비 λ = <span class="blank" data-a="장변/단변(Ly/Lx)"></span> 이고, λ가 <span class="blank" data-a="2"></span> 이상이면 사실상 1방향 슬래브로 본다.</li>
+          <li>슬래브 주근은 <span class="blank" data-a="단변"></span> 방향, 온도철근은 <span class="blank" data-a="장변"></span> 방향에 배치한다.</li>
+          <li>단면2차모멘트 I = <span class="blank" data-a="bh³/12"></span> 이고, 보춤 h에 <span class="blank" data-a="3제곱(세제곱)"></span> 비례한다.</li>
+          <li>전단력에 저항하는 보의 띠철근을 <span class="blank" data-a="스터럽(늑근)"></span> 이라 하고, 단부에 촘촘히 배근한다.</li>
+        </ul>
+      </div>
+
+      <h2>11. 확인 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>슬래브 평면이 Lx=5m(단변), Ly=10m(장변)일 때 단변 방향 하중분담률 Wx는?</div>
+        <button class="opt">0.50w</button>
+        <button class="opt">0.75w</button>
+        <button class="opt" data-correct="1">0.94w</button>
+        <button class="opt">0.06w</button>
+        <div class="explain"><span class="h">해설</span> λ=Ly/Lx=2. Wx=λ⁴/(1+λ⁴)=16/17≈0.94w. 변장비 2이므로 사실상 1방향 슬래브로 거동하며, 단변 방향으로 하중이 쏠린다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>보 단면을 400×400(A)에서 400×800(C)으로 키우면 단면2차모멘트는 몇 배가 되는가?</div>
+        <button class="opt">2배</button>
+        <button class="opt">4배</button>
+        <button class="opt" data-correct="1">8배</button>
+        <button class="opt">16배</button>
+        <div class="explain"><span class="h">해설</span> I=bh³/12에서 b는 그대로, h가 2배 → h³은 2³=8배. 그래서 Ic=8·Ia. 보춤이 휨강성에 세제곱으로 기여한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>연속보의 기둥(지점) 위에서 주가 되는 철근은?</div>
+        <button class="opt" data-correct="1">상부철근 (부모멘트 · 위에서 인장)</button>
+        <button class="opt">하부철근 (정모멘트 · 아래에서 인장)</button>
+        <button class="opt">스터럽만 있으면 됨</button>
+        <button class="opt">온도철근</button>
+        <div class="explain"><span class="h">해설</span> 지점부는 부모멘트가 작용해 <strong>상부가 인장</strong>이므로 상부철근이 주가 된다. 반대로 경간 중앙은 정모멘트로 하부가 인장 → 하부철근.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>철근의 이음(겹침이음)은 어디서 하는 것이 좋은가?</div>
+        <button class="opt">인장력이 가장 큰 곳</button>
+        <button class="opt" data-correct="1">인장력이 작은 곳(응력이 작은 부위)</button>
+        <button class="opt">아무 곳이나 무관</button>
+        <button class="opt">반드시 기둥 한가운데만</button>
+        <div class="explain"><span class="h">해설</span> 이음은 인장에 약하므로 <strong>응력(인장)이 작은 부위</strong>에서 한다. 보·슬래브 하부근은 단부, 상부근은 중앙에서 잇는다. 이음길이는 정착길이의 약 1.3배.</div>
+      </div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>라멘 vs 벽식</td><td>기둥-보가 받음(자유 평면·층고↑) vs 내력벽이 받음(아파트)</td></tr>
+            <tr><td>하중 흐름</td><td>슬래브 → 보 → 기둥(축력) → 기초 → 지반(반력)</td></tr>
+            <tr><td>RC 역학</td><td>압축=콘크리트+상부철근, 인장=하부철근</td></tr>
+            <tr><td>변장비</td><td>λ=Ly/Lx, Wx=λ⁴/(1+λ⁴)·w, λ≥2면 1방향</td></tr>
+            <tr><td>주근/온도철근</td><td>주근=단변(힘), 온도철근=장변(균열 방지)</td></tr>
+            <tr><td>주열대/중간대</td><td>주열대=부모멘트(상부근), 중간대=정모멘트(하부근)</td></tr>
+            <tr><td>피복두께</td><td>슬래브 20·보 40mm. 얇으면 부식, 두꺼우면 응력↓</td></tr>
+            <tr><td>단면2차모멘트</td><td>I=bh³/12, 보춤 세제곱 비례 → 춤이 효율적</td></tr>
+            <tr><td>정착/이음</td><td>지름·f_y 비례, √f_ck 반비례. 이음은 응력 작은 곳, 정착의 1.3배</td></tr>
+            <tr><td>스터럽</td><td>전단(사인장균열) 저항, 단부에 촘촘(순길이 1/4)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: 같은 콘크리트 양으로 보를 만들 때 “보폭보다 보춤을 더 크게” 잡는 이유를 설명하라.</summary>
+        <div class="ans">휨에 대한 저항(단면2차모멘트) <code>I=bh³/12</code>는 <strong>보폭 b에는 1제곱</strong>, <strong>보춤 h에는 3제곱</strong>으로 비례한다. 따라서 같은 단면적(=같은 콘크리트 양)을 쓸 거라면 폭을 늘리는 것보다 <strong>춤을 늘리는 편이 휨강성과 처짐 억제에 훨씬 효율적</strong>이다. 그래서 보춤은 보통 경간의 1/12~1/16, 보폭은 보춤의 1/2~2/3로 “세로로 긴” 단면을 쓴다.
+          <div class="pts"><b>채점 포인트:</b> ① I=bh³/12 ② b는 1제곱·h는 3제곱 ③ 같은 단면적 가정 ④ 춤을 키우는 것이 효율적 ⑤ 보춤/보폭 비율</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>워크드 예제: Lx=10m, Ly=10m 슬래브와 Lx=5m, Ly=10m 슬래브의 단변 분담률을 각각 구하라.</summary>
+        <div class="ans">① Lx=Ly=10 → λ=1 → Wx=1/(1+1)=<strong>0.5w</strong>(완전 2방향, 양방향 균등). ② Lx=5, Ly=10 → λ=2 → Wx=16/17≈<strong>0.94w</strong>(사실상 1방향, 단변으로 쏠림). 변장비가 커질수록 단변 방향 분담이 급격히 증가한다(λ⁴ 항 때문).
+          <div class="pts"><b>채점 포인트:</b> ① λ 계산 ② 공식 대입 ③ 0.5w / 0.94w ④ 1방향/2방향 판정</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=1"></script>
+<script>
+/* ---- 변장비 하중분담 계산기 ---- */
+(function(){
+  var lx=document.getElementById("vr-lx"), ly=document.getElementById("vr-ly");
+  if(!lx||!ly) return;
+  var elLam=document.getElementById("vr-lam"), elWx=document.getElementById("vr-wx"),
+      elWy=document.getElementById("vr-wy"), elKind=document.getElementById("vr-kind"),
+      bars=document.getElementById("vr-bars"), log=document.getElementById("vr-log");
+  function upd(){
+    var a=parseFloat(lx.value)||1, b=parseFloat(ly.value)||1;
+    var lo=Math.min(a,b), hi=Math.max(a,b);
+    var lam=hi/lo;
+    var l4=Math.pow(lam,4);
+    var wx=l4/(1+l4);        // 단변 방향 분담
+    var wy=1-wx;             // 장변 방향 분담
+    elLam.textContent=lam.toFixed(2);
+    elWx.textContent=wx.toFixed(2)+"w";
+    elWy.textContent=wy.toFixed(2)+"w";
+    var oneway = lam>=2;
+    elKind.textContent = oneway ? "1방향" : "2방향";
+    elKind.style.color = oneway ? "var(--warn)" : "var(--tip)";
+    bars.innerHTML =
+      '<div style="font-size:12px;color:var(--text-soft);margin-bottom:3px">단변(Lx) 방향</div>'+
+      '<div style="background:var(--bg-sunken);border:1px solid var(--border);border-radius:6px;height:22px;overflow:hidden;margin-bottom:8px"><div style="height:100%;width:'+(wx*100)+'%;background:var(--ku);"></div></div>'+
+      '<div style="font-size:12px;color:var(--text-soft);margin-bottom:3px">장변(Ly) 방향</div>'+
+      '<div style="background:var(--bg-sunken);border:1px solid var(--border);border-radius:6px;height:22px;overflow:hidden"><div style="height:100%;width:'+(wy*100)+'%;background:var(--note);"></div></div>';
+    log.textContent = "변장비 λ="+lam.toFixed(2)+" → 단변 "+wx.toFixed(2)+"w / 장변 "+wy.toFixed(2)+"w. "+
+      (oneway ? "λ≥2 이므로 사실상 1방향 슬래브(단변으로 하중 집중)." : "λ<2 이므로 2방향 슬래브(양방향 전달).");
+  }
+  lx.addEventListener("input",upd); ly.addEventListener("input",upd); upd();
+})();
+/* ---- 단면2차모멘트 비교기 ---- */
+(function(){
+  var b=document.getElementById("mi-b"), h=document.getElementById("mi-h");
+  if(!b||!h) return;
+  var bv=document.getElementById("mi-bv"), hv=document.getElementById("mi-hv"),
+      ei=document.getElementById("mi-i"), er=document.getElementById("mi-ratio"),
+      ehc=document.getElementById("mi-hcontrib"), log=document.getElementById("mi-log");
+  var REF=400*Math.pow(600,3)/12;
+  function upd(){
+    var B=+b.value, H=+h.value;
+    bv.textContent=B; hv.textContent=H;
+    var I=B*Math.pow(H,3)/12;
+    ei.textContent=(I/1e9).toFixed(2);
+    er.textContent=(I/REF).toFixed(2)+"×";
+    ehc.textContent=Math.pow(H/600,3).toFixed(2)+"×";
+    log.textContent="보 "+B+"×"+H+" → I = "+B+"·"+H+"³/12 = "+(I/1e9).toFixed(2)+"×10⁹ mm⁴ (기준 400×600의 "+(I/REF).toFixed(2)+"배).";
+  }
+  b.addEventListener("input",upd); h.addEventListener("input",upd); upd();
+})();
+</script>
+</body>
+</html>

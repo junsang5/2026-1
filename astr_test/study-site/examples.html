@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계산 예제 · 계산기 · 건축시공학 | Building Construction</title>
+<link rel="stylesheet" href="assets/style.css?v=1">
+<script>(function(){try{var t=localStorage.getItem("arch-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="examples">
+<div id="progress-bar"></div>
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">BC</span><span>건축시공학 <small>· 계산 예제</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">WORKED EXAMPLES + CALCULATORS</div>
+        <h1>계산 예제 · 계산기</h1>
+        <div class="ko">시험 계산 유형별 풀이 예제 + 숫자를 직접 바꿔보는 계산기. 공식은 <a href="formulas.html" style="color:#fff;text-decoration:underline">🧮 수식 사전</a> 참고.</div>
+      </section>
+
+      <div class="callout exam"><span class="h">쓰는 법</span> 각 주제마다 <b>예제(풀이 펼치기)</b>로 방법을 익히고, 아래 <b>계산기</b>에 본인 숫자를 넣어 손계산을 검산하세요. 네트워크 공정(CP/EST/LST) 라이브 계산기는 <a href="lectures/13-interior-cost.html">13강</a>에 있습니다.</div>
+
+      <!-- 1. 변장비 -->
+      <h2>① 2방향 슬래브 하중분담 <span class="en">Load Share</span></h2>
+      <details class="reveal"><summary>예제: Lx=5m(단변), Ly=10m(장변) — 단변 방향 분담률 Wx는?</summary>
+        <div class="ans">λ = Ly/Lx = 10/5 = <b>2</b>. Wx = λ⁴/(1+λ⁴) = 16/17 ≈ <b>0.94w</b>, Wy ≈ 0.06w. 변장비 2이므로 <b>사실상 1방향</b> 거동 → 단변 방향으로 하중이 쏠린다. (Lx=Ly면 λ=1 → 0.5w 균등)</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">변장비 하중분담 계산기</div>
+        <div class="sim-sub">단변 Lx·장변 Ly 입력. w는 1로 정규화해 분담률(×w)로 표시.</div>
+        <div class="calc-row"><label>단변 Lx(m) <input class="calc-in" id="vr-lx" value="5"></label>
+          <label>장변 Ly(m) <input class="calc-in" id="vr-ly" value="10"></label>
+          <button class="btn" id="vr-go">계산</button></div>
+        <div class="calc-out" id="vr-out"></div>
+      </div>
+
+      <!-- 2. 단면2차모멘트 -->
+      <h2>② 단면2차모멘트 <span class="en">Moment of Inertia</span></h2>
+      <details class="reveal"><summary>예제: 400×400(A) vs 400×800(C) — I는 몇 배 차이?</summary>
+        <div class="ans">I=bh³/12. b 동일, h가 2배 → h³은 2³=<b>8배</b>. 즉 Ic = 8·Ia. 보춤을 2배로 키우면 휨강성이 8배가 된다(처짐은 1/8). 단면적은 2배인데 효과는 8배 → 춤이 효율적.</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">단면2차모멘트 계산기 (I = b·h³/12)</div>
+        <div class="calc-row"><label>보폭 b(mm) <input class="calc-in" id="mi-b" value="400"></label>
+          <label>보춤 h(mm) <input class="calc-in" id="mi-h" value="600"></label>
+          <button class="btn" id="mi-go">계산</button></div>
+        <div class="calc-out" id="mi-out"></div>
+      </div>
+
+      <!-- 3. 굵은골재 최대치수 -->
+      <h2>③ 굵은골재 최대치수 <span class="en">Max Aggregate Size</span></h2>
+      <details class="reveal"><summary>예제: 거푸집 폭 250mm, 슬래브 두께 120mm, 철근 순간격 40mm → 최대치수?</summary>
+        <div class="ans">① 250/5 = 50 ② 120/3 = 40 ③ 40×3/4 = 30. 세 값 중 <b>최소값 30mm</b>가 상한이다(철근 순간격이 지배). 더 크면 철근 사이를 못 통과해 곰보·재료분리.</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">굵은골재 최대치수 계산기</div>
+        <div class="calc-row"><label>거푸집 폭(mm) <input class="calc-in" id="ag-form" value="250"></label>
+          <label>슬래브 두께(mm) <input class="calc-in" id="ag-slab" value="120"></label>
+          <label>철근 순간격(mm) <input class="calc-in" id="ag-bar" value="40"></label>
+          <button class="btn" id="ag-go">계산</button></div>
+        <div class="calc-out" id="ag-out"></div>
+      </div>
+
+      <!-- 4. 고장력볼트 -->
+      <h2>④ 고장력볼트 공칭인장강도 <span class="en">HTB Tension</span></h2>
+      <details class="reveal"><summary>예제: M20·F10T (단면적 314㎟) — 볼트 하나의 공칭인장강도?</summary>
+        <div class="ans">공칭인장강도 = 인장강도 × 0.75 × 단면적 = 1000 × 0.75 × 314 = 235,500N ≈ <b>235kN</b>. 1톤≈10kN으로 어림하면 <b>23.5톤</b>. 볼트 N개면 ×N 만큼 전달.</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">고장력볼트 계산기</div>
+        <div class="sim-sub">단면적 A(M16=201, M20=314, M22=380, M24=459) · 등급(F8T=800, F10T=1000, F13T=1300).</div>
+        <div class="calc-row"><label>단면적 A(㎟) <input class="calc-in" id="bo-a" value="314"></label>
+          <label>인장강도(N/㎟) <input class="calc-in" id="bo-g" value="1000"></label>
+          <button class="btn" id="bo-go">계산</button></div>
+        <div class="calc-out" id="bo-out"></div>
+      </div>
+
+      <!-- 5. 공사원가 -->
+      <h2>⑤ 공사원가 → 도급금액 <span class="en">Cost Statement</span></h2>
+      <details class="reveal"><summary>예제: 재료비 5억, 노무비 3억, 경비 0.5억 — 도급금액 흐름은?</summary>
+        <div class="ans">순공사원가 = 5+3+0.5 = <b>8.5억</b>. 일반관리비 = 8.5×5% = 0.425억. 이윤 = (3+0.5+0.425)×9.5% ≈ 0.373억. 총원가 ≈ 9.298억. 부가세(10%) ≈ 0.93억 → 도급금액 ≈ <b>10.23억</b>. (실제 내역은 보험료 등 간접비가 추가됨)</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">공사원가 계산기 (단순화 모델)</div>
+        <div class="sim-sub">일반관리비 5% · 이윤 9.5% · 부가세 10%. (보험료 등 간접비는 단순화)</div>
+        <div class="calc-row"><label>재료비(원) <input class="calc-in wide" id="co-mat" value="500000000"></label>
+          <label>노무비(원) <input class="calc-in wide" id="co-lab" value="300000000"></label></div>
+        <div class="calc-row"><label>경비(원) <input class="calc-in wide" id="co-exp" value="50000000"></label>
+          <button class="btn" id="co-go">계산</button></div>
+        <div class="calc-out" id="co-out"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<script src="assets/app.js?v=1"></script>
+<script>
+function won(n){return Math.round(n).toLocaleString()+" 원";}
+/* 1. 변장비 */
+(function(){
+  var go=document.getElementById("vr-go"); if(!go) return;
+  go.onclick=function(){
+    var a=parseFloat(document.getElementById("vr-lx").value)||1, b=parseFloat(document.getElementById("vr-ly").value)||1;
+    var lam=Math.max(a,b)/Math.min(a,b), l4=Math.pow(lam,4), wx=l4/(1+l4), wy=1-wx;
+    var k=lam>=2?"사실상 1방향(단변 집중)":"2방향(양방향 전달)";
+    document.getElementById("vr-out").innerHTML="변장비 λ = <b>"+lam.toFixed(2)+"</b> · 단변 Wx = <b>"+wx.toFixed(2)+"w</b> · 장변 Wy = "+wy.toFixed(2)+"w → "+k;
+  };
+})();
+/* 2. 단면2차모멘트 */
+(function(){
+  var go=document.getElementById("mi-go"); if(!go) return;
+  var REF=400*Math.pow(600,3)/12;
+  go.onclick=function(){
+    var B=+document.getElementById("mi-b").value, H=+document.getElementById("mi-h").value;
+    var I=B*Math.pow(H,3)/12;
+    document.getElementById("mi-out").innerHTML="I = "+B+"·"+H+"³/12 = <b>"+(I/1e9).toFixed(2)+"×10⁹ mm⁴</b> · 기준(400×600)의 <b>"+(I/REF).toFixed(2)+"배</b> · 춤만의 효과(h/600)³ = "+Math.pow(H/600,3).toFixed(2)+"배";
+  };
+})();
+/* 3. 굵은골재 */
+(function(){
+  var go=document.getElementById("ag-go"); if(!go) return;
+  go.onclick=function(){
+    var vf=(+document.getElementById("ag-form").value)/5, vs=(+document.getElementById("ag-slab").value)/3, vb=(+document.getElementById("ag-bar").value)*3/4;
+    var m=Math.min(vf,vs,vb), who=(m===vf)?"거푸집 1/5":(m===vs)?"슬래브 1/3":"철근 순간격 3/4";
+    document.getElementById("ag-out").innerHTML="① "+vf.toFixed(1)+" ② "+vs.toFixed(1)+" ③ "+vb.toFixed(1)+" → 최대치수 = <b>"+m.toFixed(1)+"mm</b> ("+who+"이 지배)";
+  };
+})();
+/* 4. 고장력볼트 */
+(function(){
+  var go=document.getElementById("bo-go"); if(!go) return;
+  go.onclick=function(){
+    var A=+document.getElementById("bo-a").value, g=+document.getElementById("bo-g").value;
+    var N=g*0.75*A, kn=N/1000;
+    document.getElementById("bo-out").innerHTML=g+"×0.75×"+A+" = "+N.toLocaleString()+"N ≈ <b>"+kn.toFixed(0)+"kN</b> ("+(kn/9.8).toFixed(1)+"톤, 1톤≈10kN 어림 시 "+(kn/10).toFixed(1)+"톤)";
+  };
+})();
+/* 5. 공사원가 */
+(function(){
+  var go=document.getElementById("co-go"); if(!go) return;
+  go.onclick=function(){
+    var mat=+document.getElementById("co-mat").value, lab=+document.getElementById("co-lab").value, exp=+document.getElementById("co-exp").value;
+    var net=mat+lab+exp, gm=net*0.05, profit=(lab+exp+gm)*0.095, total=net+gm+profit, vat=total*0.10, contract=total+vat;
+    document.getElementById("co-out").innerHTML=
+      "순공사원가 = <b>"+won(net)+"</b><br>일반관리비(5%) = "+won(gm)+"<br>이윤(9.5%) = "+won(profit)+
+      "<br>총원가 = <b>"+won(total)+"</b><br>부가세(10%) = "+won(vat)+"<br><b style='color:var(--ku)'>도급금액 = "+won(contract)+"</b>";
+  };
+})();
+</script>
+</body>
+</html>

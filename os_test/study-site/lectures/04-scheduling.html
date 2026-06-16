@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. Scheduling: Introduction | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="04-scheduling">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 4</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../04_Scheduling-Introdcution.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 4 · Virtualization · CPU</div>
+        <h1>Scheduling: Introduction</h1>
+        <div class="ko">스케줄링 입문 — 어떤 프로세스를 다음에 실행할까?</div>
+        <div class="meta">
+          <span class="chip">FIFO · SJF · STCF · RR</span>
+          <span class="chip">turnaround time</span>
+          <span class="chip">response time</span>
+          <span class="chip">convoy effect</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        <span class="term">CPU 스케줄링(scheduling)</span>은 실행 가능한 프로세스들 중 <strong>다음에 무엇을 실행할지</strong> 결정하는 <strong>정책(policy)</strong>이다.
+        측정 기준은 두 가지가 핵심: <strong>turnaround time</strong>(완료까지의 시간)과 <strong>response time</strong>(첫 실행까지의 시간).
+        가정을 하나씩 풀어가며 <span class="term">FIFO</span> → <span class="term">SJF</span> → <span class="term">STCF</span> → <span class="term">Round Robin</span>으로 발전시키면,
+        turnaround와 response는 서로 <strong>트레이드오프(trade-off)</strong> 관계라는 것이 드러난다.
+      </div>
+
+      <ul class="objectives">
+        <li><span class="term">mechanism</span>과 <span class="term">policy</span>의 차이, 그리고 스케줄링이 왜 policy인지 설명할 수 있다.</li>
+        <li>turnaround time과 response time을 공식으로 정확히 계산할 수 있다.</li>
+        <li>FIFO·SJF·STCF·RR의 동작을 간트 차트로 그리고 평균 지표를 직접 구할 수 있다.</li>
+        <li>convoy effect, SJF의 한계, STCF·RR이 푸는 문제를 단계별로 설명할 수 있다.</li>
+        <li>time slice 길이의 트레이드오프와 I/O를 고려한 스케줄링(overlap)을 설명할 수 있다.</li>
+      </ul>
+
+      <h2>1. Mechanism vs Policy <span class="en">정책과 메커니즘</span></h2>
+      <p>운영체제 설계의 핵심 분리 원칙이다. 같은 <strong>메커니즘</strong> 위에 <strong>다른 정책</strong>을 얹을 수 있어야 한다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Mechanism <small>메커니즘</small></div>
+          <strong>저수준 기능(low-level functionality)</strong>. "어떻게(how)" 동작하는가.
+          예: <span class="term">context switch</span>(문맥 교환) — 한 프로세스(P1)를 멈추고 다른 프로세스(P2)로 CPU를 넘기는 하드웨어/OS 기능.</div>
+        <div class="concept"><div class="t">Policy <small>정책</small></div>
+          <strong>고수준 의사결정(high-level decision making)</strong>. "무엇을(what)" 할지 결정.
+          예: <span class="term">scheduling</span> — 여러 프로세스 중 <strong>다음에 누구를 실행할지</strong> 고르는 규칙.</div>
+      </div>
+      <div class="callout note"><span class="h">레고 비유</span> 슬라이드의 비유: <strong>레고 블록(Lego bricks) = mechanism</strong>, <strong>그 블록으로 만든 성(castle) = policy</strong>.
+        같은 블록(context switch)으로 전혀 다른 결과물(FIFO 성, RR 성)을 지을 수 있다. 이번 강의는 전부 "정책(policy)" 이야기다.</div>
+
+      <h2>2. CPU 스케줄링과 프로세스 상태 <span class="en">CPU Scheduling</span></h2>
+      <p><span class="term">CPU scheduling</span>은 <strong>실행 가능한(runnable) 프로세스 집합이 주어졌을 때 다음에 어느 프로세스를 실행할지 정하는 정책</strong>이다.
+         스케줄링은 <mark>매우 자주 일어나므로 빨라야(fast) 한다</mark>.</p>
+
+      <figure class="diagram">
+        <svg id="anim4d1" viewBox="0 0 640 320" role="img" aria-label="프로세스 상태 전이 다이어그램 Ready Running Blocked">
+          <defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+          <!-- Ready -->
+          <circle id="anim4d1_ready" cx="130" cy="90" r="60" class="dg-box"/>
+          <text id="anim4d1_readyT" x="130" y="96" text-anchor="middle" class="dg-text" font-weight="800" font-size="16">Ready</text>
+          <!-- Running -->
+          <circle id="anim4d1_run" cx="510" cy="90" r="60" class="dg-accent" opacity="0.9"/>
+          <text id="anim4d1_runT" x="510" y="96" text-anchor="middle" fill="#fff" font-weight="800" font-size="16">Running</text>
+          <!-- Blocked -->
+          <circle id="anim4d1_blk" cx="320" cy="250" r="58" class="dg-box"/>
+          <text id="anim4d1_blkT" x="320" y="256" text-anchor="middle" class="dg-text" font-weight="800" font-size="16">Blocked</text>
+          <!-- Ready -> Running : Scheduled -->
+          <line id="anim4d1_arrSched" x1="192" y1="74" x2="448" y2="74" class="dg-line" stroke-width="2.5" marker-end="url(#ar)"/>
+          <text id="anim4d1_lblSched" x="320" y="62" text-anchor="middle" class="dg-text" font-size="13" font-style="italic" fill="var(--ku)">Scheduled</text>
+          <!-- Running -> Ready : Time slice exhausted -->
+          <line id="anim4d1_arrSlice" x1="448" y1="108" x2="192" y2="108" class="dg-line" stroke-width="2.5" marker-end="url(#ar)"/>
+          <text id="anim4d1_lblSlice" x="320" y="128" text-anchor="middle" class="dg-text" font-size="13" font-style="italic">Time slice exhausted</text>
+          <!-- Running -> Blocked : I/O or event wait -->
+          <line id="anim4d1_arrWait" x1="470" y1="142" x2="365" y2="208" class="dg-line" stroke-width="2.5" marker-end="url(#ar)"/>
+          <text id="anim4d1_lblWait" x="470" y="200" text-anchor="middle" class="dg-text" font-size="12" font-style="italic">I/O or event wait</text>
+          <!-- Blocked -> Ready : I/O or event completion -->
+          <line id="anim4d1_arrDone" x1="272" y1="208" x2="168" y2="142" class="dg-line" stroke-width="2.5" marker-end="url(#ar)"/>
+          <text id="anim4d1_lblDone" x="150" y="200" text-anchor="middle" class="dg-text" font-size="12" font-style="italic">I/O or event completion</text>
+        </svg>
+        <figcaption>그림 1. 프로세스 상태 전이. <strong>Ready→Running</strong>(Scheduled), <strong>Running→Ready</strong>(time slice 소진), <strong>Running→Blocked</strong>(I/O 대기), <strong>Blocked→Ready</strong>(I/O 완료).</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim4d1P">▶ 동작 보기</button><button class="btn ghost" id="anim4d1R">↺</button></div>
+      <div class="dg-cap" id="anim4d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim4d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim4d1_ready","anim4d1_readyT"], cap:"실행 준비를 마친 프로세스가 Ready 상태에서 CPU 할당을 기다린다."},
+          {ids:["anim4d1_arrSched","anim4d1_lblSched","anim4d1_run","anim4d1_runT"], cap:"스케줄러(scheduler)가 선택 → Ready→Running, 프로세스가 CPU에서 실행된다 (Scheduled)."},
+          {ids:["anim4d1_run","anim4d1_runT","anim4d1_arrSlice","anim4d1_lblSlice","anim4d1_ready","anim4d1_readyT"], cap:"time slice를 다 쓰면 강제로 선점(preempt)되어 Running→Ready로 돌아가 다시 대기한다."},
+          {ids:["anim4d1_run","anim4d1_runT","anim4d1_arrWait","anim4d1_lblWait","anim4d1_blk","anim4d1_blkT"], cap:"실행 중 I/O를 요청하면 Running→Blocked, I/O 완료를 기다리며 CPU를 양보한다."},
+          {ids:["anim4d1_blk","anim4d1_blkT","anim4d1_arrDone","anim4d1_lblDone","anim4d1_ready","anim4d1_readyT"], cap:"I/O 완료 인터럽트(interrupt)가 발생 → Blocked→Ready, 다시 스케줄 대상이 된다."}
+        ];
+        var cap=document.getElementById("anim4d1C"), play=document.getElementById("anim4d1P"), rst=document.getElementById("anim4d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>2.1 두 가지 기본 접근 <span class="en">Basic Approaches</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Non-preemptive <small>비선점</small></div>
+          스케줄러는 실행 중인 프로세스가 <strong>자발적으로 CPU를 양보(voluntarily yield)</strong>할 때까지 기다린다.
+          프로세스들이 <strong>협조적(cooperative)</strong>이어야 한다. (FIFO, SJF가 이 부류)</div>
+        <div class="concept"><div class="t">Preemptive <small>선점</small></div>
+          스케줄러가 프로세스를 <strong>강제로 중단(interrupt)</strong>시키고 context switch를 일으킬 수 있다.
+          <mark>사실상 모든 현대 스케줄러는 preemptive</mark>다. (STCF, RR이 이 부류)</div>
+      </div>
+
+      <h2>3. 핵심 용어 <span class="en">Terminologies</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>용어</th><th>의미</th><th>예시</th></tr></thead>
+          <tbody>
+            <tr><td><span class="term">Workload</span><br>워크로드</td><td>시스템이 실행해야 할 <strong>작업(job)의 집합</strong>. 각 job의 기술(description)을 포함.</td><td>arrival time(도착 시간), run time(실행 시간) 등</td></tr>
+            <tr><td><span class="term">Scheduler</span><br>스케줄러</td><td>job을 <strong>언제 실행할지 결정하는 로직</strong>.</td><td>FIFO, SJF, STCF, RR …</td></tr>
+            <tr><td><span class="term">Metric</span><br>지표</td><td>스케줄링 <strong>품질을 측정</strong>하는 척도.</td><td>turnaround time, response time, fairness</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>3.1 워크로드 가정 <span class="en">Workload Assumptions</span></h3>
+      <p>처음엔 비현실적이지만 단순한 가정에서 출발한다. 이후 가정을 <strong>하나씩 풀어가며(relax)</strong> 스케줄러를 발전시킨다 — 이것이 이 강의의 뼈대다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">#</th><th>가정</th><th>나중에 푸는 곳</th></tr></thead>
+          <tbody>
+            <tr><td class="c">1</td><td>각 job은 <strong>같은 시간(same amount of time)</strong> 동안 실행된다.</td><td>Convoy effect (§5)</td></tr>
+            <tr><td class="c">2</td><td>모든 job은 <strong>동시에 도착(arrive at the same time)</strong>한다.</td><td>SJF 늦은 도착 (§6), STCF (§7)</td></tr>
+            <tr><td class="c">3</td><td>한 번 시작하면 <strong>완료까지 실행(runs to completion)</strong>된다.</td><td>STCF (§7)</td></tr>
+            <tr><td class="c">4</td><td>모든 job은 <strong>CPU만 사용(no I/O)</strong>한다.</td><td>Incorporating I/O (§10)</td></tr>
+            <tr><td class="c">5</td><td>각 job의 <strong>run-time을 미리 안다(known)</strong>.</td><td>(다음 강의 MLFQ에서)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>4. 스케줄링 지표 <span class="en">Scheduling Metrics</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Turnaround time <small>반환 시간</small></div>
+          job이 <strong>완료된 시각</strong>에서 <strong>도착한 시각</strong>을 뺀 값. <em>성능(performance)</em> 지표.
+          <div style="margin-top:8px;text-align:center;font-style:italic;color:var(--ku);font-weight:700">T<sub>turnaround</sub> = T<sub>completion</sub> − T<sub>arrival</sub></div></div>
+        <div class="concept"><div class="t">Fairness <small>공정성</small></div>
+          모든 job이 <strong>고르게 CPU를 받는가</strong>. <mark>성능과 공정성은 종종 상충(at odds)</mark>한다.
+          (예: SJF는 성능엔 좋지만 긴 job에 불공정할 수 있다.)</div>
+      </div>
+      <div class="callout note"><span class="h">미리 보기</span> §8에서 세 번째 지표 <strong>response time</strong>(첫 실행까지의 시간)이 등장한다. turnaround만 보면 RR이 나쁘지만, response를 보면 RR이 좋다 — 지표가 바뀌면 "좋은 스케줄러"도 바뀐다.</div>
+
+      <h2>5. FIFO와 Convoy Effect <span class="en">First In, First Out</span></h2>
+      <p><span class="term">FIFO</span>(First In, First Out) = <span class="term">FCFS</span>(First Come, First Served). 줄 선 순서대로 처리.</p>
+      <ul>
+        <li>매우 단순하고 구현하기 쉽다(very simple, easy to implement).</li>
+        <li>현실 세계의 줄서기(마트, 은행 창구, 맥도날드)와 같다.</li>
+        <li><strong>Non-preemptive</strong>(비선점).</li>
+        <li>모든 job을 동등하게 취급 → <strong>기아(starvation) 없음</strong>.</li>
+      </ul>
+      <div class="callout note"><span class="h">Starvation(기아)이란?</span> 한 프로세스가 <strong>무한정 기다리며 CPU를 영영 못 받는</strong> 상황. 다른 고우선순위 프로세스들이 계속 먼저 스케줄되기 때문. FIFO는 도착 순서대로만 처리하므로 기아가 없다.</div>
+
+      <h3>5.1 좋은 경우: 같은 길이 job</h3>
+      <p>A → B → C 순서로 도착, 각각 <strong>10초</strong> 실행 (모두 t=0 도착).</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Job</th><th class="c">실행 구간</th><th class="c">완료 시각</th><th class="c">turnaround</th></tr></thead>
+          <tbody>
+            <tr><td class="c">A</td><td class="c">0 → 10</td><td class="c">10</td><td class="c">10</td></tr>
+            <tr><td class="c">B</td><td class="c">10 → 20</td><td class="c">20</td><td class="c">20</td></tr>
+            <tr><td class="c">C</td><td class="c">20 → 30</td><td class="c">30</td><td class="c">30</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="center" style="font-style:italic;color:var(--ku);font-weight:700">평균 turnaround = (10 + 20 + 30) / 3 = <strong>20초</strong></p>
+
+      <h3>5.2 나쁜 경우: Convoy Effect (가정 1 풀기)</h3>
+      <p>이제 가정 1을 푼다 — job 길이가 다를 수 있다. <strong>A=100초, B=10초, C=10초</strong> (A→B→C 순 도착).</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 150" role="img" aria-label="FIFO 간트 차트, 긴 A가 짧은 B C를 막는 convoy effect">
+          <!-- axis -->
+          <line x1="40" y1="90" x2="600" y2="90" class="dg-line" stroke-width="1.5"/>
+          <!-- A: 0-100 -> width scaled: 120 time units => 460px, so 1 unit ~3.83px; start at 40 -->
+          <rect x="40" y="50" width="383" height="36" class="dg-accent"/>
+          <text x="231" y="42" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">A (100s)</text>
+          <rect x="423" y="50" width="38" height="36" class="dg-box"/>
+          <text x="442" y="42" text-anchor="middle" class="dg-text" font-size="12">B</text>
+          <rect x="461" y="50" width="38" height="36" class="dg-box" opacity="0.7"/>
+          <text x="480" y="42" text-anchor="middle" class="dg-text" font-size="12">C</text>
+          <!-- ticks -->
+          <text x="40" y="108" text-anchor="middle" class="dg-text" font-size="11">0</text>
+          <text x="423" y="108" text-anchor="middle" class="dg-text" font-size="11">100</text>
+          <text x="461" y="108" text-anchor="middle" class="dg-text" font-size="11">110</text>
+          <text x="499" y="108" text-anchor="middle" class="dg-text" font-size="11">120</text>
+          <text x="320" y="135" text-anchor="middle" class="dg-text" font-size="12" font-style="italic">Time (Second)</text>
+        </svg>
+        <figcaption>그림 2. FIFO에서 짧은 B·C가 긴 A 뒤에 갇힌다 — <strong>convoy effect</strong>.</figcaption>
+      </figure>
+      <p class="center" style="font-style:italic;color:var(--ku);font-weight:700">평균 turnaround = (100 + 110 + 120) / 3 = <strong>110초</strong> 😱</p>
+      <div class="callout warn"><span class="h">Convoy Effect(호위 효과)</span> 짧은 job들이 <strong>긴 job 뒤에서 줄줄이 대기</strong>하면 평균 turnaround가 폭발한다.
+        마트에서 카트 가득 채운 손님 뒤에 음료수 하나 든 사람들이 줄서는 상황. FIFO의 치명적 약점이다.</div>
+
+      <h2>6. SJF — Shortest Job First <span class="en">최단 작업 우선</span></h2>
+      <p><span class="term">SJF</span>: <strong>가장 짧은 job을 먼저</strong> 실행, 그다음 짧은 것, … <strong>Non-preemptive</strong> 스케줄러.</p>
+      <h3>6.1 동시 도착 — convoy 해결</h3>
+      <p>같은 워크로드(A=100, B=10, C=10, 모두 t=0 도착)에 SJF를 적용하면 <strong>B → C → A</strong> 순으로 실행.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 150" role="img" aria-label="SJF 간트 차트 B C A 순서">
+          <line x1="40" y1="90" x2="600" y2="90" class="dg-line" stroke-width="1.5"/>
+          <rect x="40" y="50" width="38" height="36" class="dg-box"/>
+          <text x="59" y="42" text-anchor="middle" class="dg-text" font-size="12">B</text>
+          <rect x="78" y="50" width="38" height="36" class="dg-box" opacity="0.7"/>
+          <text x="97" y="42" text-anchor="middle" class="dg-text" font-size="12">C</text>
+          <rect x="116" y="50" width="383" height="36" class="dg-accent"/>
+          <text x="307" y="42" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">A (100s)</text>
+          <text x="40" y="108" text-anchor="middle" class="dg-text" font-size="11">0</text>
+          <text x="78" y="108" text-anchor="middle" class="dg-text" font-size="11">10</text>
+          <text x="116" y="108" text-anchor="middle" class="dg-text" font-size="11">20</text>
+          <text x="499" y="108" text-anchor="middle" class="dg-text" font-size="11">120</text>
+          <text x="320" y="135" text-anchor="middle" class="dg-text" font-size="12" font-style="italic">Time (Second)</text>
+        </svg>
+        <figcaption>그림 3. SJF: 짧은 B(0→10), C(10→20)를 먼저, 긴 A(20→120)를 마지막에.</figcaption>
+      </figure>
+      <p class="center" style="font-style:italic;color:var(--ku);font-weight:700">평균 turnaround = (10 + 20 + 120) / 3 = <strong>50초</strong> (110 → 50으로 대폭 개선!)</p>
+      <div class="callout tip"><span class="h">왜 SJF가 최적인가</span> 모든 job이 동시에 도착하는 경우, SJF는 평균 turnaround time을 <strong>최소화하는 최적(optimal) 스케줄</strong>이다. 짧은 일을 먼저 끝내면 "기다리는 사람 수 × 대기 시간"이 줄기 때문.</div>
+
+      <h3>6.2 늦은 도착의 함정 (가정 2 풀기)</h3>
+      <p>가정 2를 푼다 — job이 아무 때나 도착 가능. <strong>A: t=0 도착, 100초</strong> / <strong>B, C: t=10 도착, 각 10초</strong>.
+         SJF는 <strong>non-preemptive</strong>이므로, A가 이미 시작했으면 B·C가 t=10에 와도 <mark>A를 멈출 수 없다</mark>. B·C는 A가 끝나는 t=100까지 기다려야 한다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 160" role="img" aria-label="SJF 늦은 도착, A가 100초 다 돌고 나서야 B C 실행">
+          <line x1="40" y1="100" x2="600" y2="100" class="dg-line" stroke-width="1.5"/>
+          <!-- arrival marker at t=10 -->
+          <line x1="78" y1="35" x2="78" y2="60" class="dg-line" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <text x="78" y="30" text-anchor="middle" class="dg-text" font-size="10" font-weight="700">[B,C arrive]</text>
+          <rect x="40" y="60" width="383" height="36" class="dg-accent"/>
+          <text x="231" y="52" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">A (100s)</text>
+          <rect x="423" y="60" width="38" height="36" class="dg-box"/>
+          <text x="442" y="52" text-anchor="middle" class="dg-text" font-size="12">B</text>
+          <rect x="461" y="60" width="38" height="36" class="dg-box" opacity="0.7"/>
+          <text x="480" y="52" text-anchor="middle" class="dg-text" font-size="12">C</text>
+          <text x="40" y="118" text-anchor="middle" class="dg-text" font-size="11">0</text>
+          <text x="78" y="118" text-anchor="middle" class="dg-text" font-size="11">10</text>
+          <text x="423" y="118" text-anchor="middle" class="dg-text" font-size="11">100</text>
+          <text x="499" y="118" text-anchor="middle" class="dg-text" font-size="11">120</text>
+          <text x="320" y="145" text-anchor="middle" class="dg-text" font-size="12" font-style="italic">Time (Second)</text>
+        </svg>
+        <figcaption>그림 4. non-preemptive SJF는 늦게 온 짧은 job을 살려주지 못한다 → convoy 재발.</figcaption>
+      </figure>
+      <p class="center" style="font-style:italic;color:var(--ku);font-weight:700">평균 turnaround = (100 + (110−10) + (120−10)) / 3 = (100 + 100 + 110)/3 = <strong>103.33초</strong></p>
+      <div class="callout warn"><span class="h">함정</span> turnaround는 <strong>완료 − 도착</strong>이다. B·C는 t=10에 도착했으므로 110−10, 120−10으로 계산. non-preemptive라서 SJF의 장점이 사라졌다 → <strong>선점(preemption)이 필요</strong>하다.</div>
+
+      <h2>7. STCF — Shortest Time-to-Completion First <span class="en">최단 잔여시간 우선</span></h2>
+      <p><span class="term">STCF</span>는 SJF에 <strong>preemption(선점)</strong>을 더한 것. 가정 2와 3을 동시에 푼다. 다른 이름:</p>
+      <ul>
+        <li><span class="term">PSJF</span> (Preemptive Shortest Job First)</li>
+        <li><span class="term">SRTF</span> (Shortest Remaining Time First)</li>
+      </ul>
+      <p><strong>규칙:</strong> 새 job이 도착할 때마다 → 현재 실행 중인 job과 새 job을 포함한 모든 job의 <strong>남은 시간(time left)</strong>을 비교 → <mark>남은 시간이 가장 적은 job을 실행</mark>. (실행 중이던 job도 더 짧은 게 오면 preempt 당함)</p>
+      <figure class="diagram">
+        <svg id="anim4d2" viewBox="0 0 640 160" role="img" aria-label="STCF 간트 차트 A 일부 후 B C 선점 후 A 재개">
+          <line x1="40" y1="100" x2="600" y2="100" class="dg-line" stroke-width="1.5"/>
+          <line id="anim4d2_arrLine" x1="78" y1="35" x2="78" y2="60" class="dg-line" stroke-width="1.5" stroke-dasharray="3 2"/>
+          <text id="anim4d2_arrLbl" x="78" y="30" text-anchor="middle" class="dg-text" font-size="10" font-weight="700">[B,C arrive]</text>
+          <!-- A 0-10 -->
+          <rect id="anim4d2_a1" x="40" y="60" width="38" height="36" class="dg-accent"/>
+          <text id="anim4d2_a1T" x="59" y="52" text-anchor="middle" class="dg-text" font-size="11">A</text>
+          <!-- B 10-20 -->
+          <rect id="anim4d2_b" x="78" y="60" width="38" height="36" class="dg-box"/>
+          <text id="anim4d2_bT" x="97" y="52" text-anchor="middle" class="dg-text" font-size="11">B</text>
+          <!-- C 20-30 -->
+          <rect id="anim4d2_c" x="116" y="60" width="38" height="36" class="dg-box" opacity="0.7"/>
+          <text id="anim4d2_cT" x="135" y="52" text-anchor="middle" class="dg-text" font-size="11">C</text>
+          <!-- A resumes 30-120 -->
+          <rect id="anim4d2_a2" x="154" y="60" width="345" height="36" class="dg-accent"/>
+          <text id="anim4d2_a2T" x="326" y="52" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">A (resumes)</text>
+          <text x="40" y="118" text-anchor="middle" class="dg-text" font-size="11">0</text>
+          <text x="78" y="118" text-anchor="middle" class="dg-text" font-size="11">10</text>
+          <text x="116" y="118" text-anchor="middle" class="dg-text" font-size="11">20</text>
+          <text x="154" y="118" text-anchor="middle" class="dg-text" font-size="11">30</text>
+          <text x="499" y="118" text-anchor="middle" class="dg-text" font-size="11">120</text>
+          <text x="320" y="145" text-anchor="middle" class="dg-text" font-size="12" font-style="italic">Time (Second)</text>
+        </svg>
+        <figcaption>그림 5. STCF: t=10에 B·C가 오자 A(잔여 90)를 멈추고 B(10)·C(10)를 먼저 끝낸 뒤 A 재개.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim4d2P">▶ 동작 보기</button><button class="btn ghost" id="anim4d2R">↺</button></div>
+      <div class="dg-cap" id="anim4d2C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim4d2"); if(!svg) return;
+        var steps=[
+          {ids:["anim4d2_a1","anim4d2_a1T"], cap:"t=0: A만 ready 상태 → A가 CPU에서 실행을 시작한다 (잔여 100)."},
+          {ids:["anim4d2_arrLine","anim4d2_arrLbl"], cap:"t=10: 짧은 B·C가 도착(arrive). 스케줄러가 잔여 시간을 재비교한다."},
+          {ids:["anim4d2_b","anim4d2_bT"], cap:"비교 결과 A(잔여 90) > B(10) → A를 선점(preempt)하고 B를 먼저 실행해 t=20에 끝낸다."},
+          {ids:["anim4d2_c","anim4d2_cT"], cap:"다음으로 가장 짧은 C(10)를 실행 → t=30에 완료. 짧은 job들을 먼저 처리했다."},
+          {ids:["anim4d2_a2","anim4d2_a2T"], cap:"B·C 완료 후 A를 재개(resume) → 남은 90을 마저 돌려 t=120에 종료. 평균 turnaround=50초."}
+        ];
+        var cap=document.getElementById("anim4d2C"), play=document.getElementById("anim4d2P"), rst=document.getElementById("anim4d2R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+      <p class="center" style="font-style:italic;color:var(--ku);font-weight:700">평균 turnaround = ((120−0) + (20−10) + (30−10)) / 3 = (120 + 10 + 20)/3 = <strong>50초</strong></p>
+      <div class="callout tip"><span class="h">결과</span> 같은 워크로드인데 SJF(non-preemptive)는 103.33초, STCF(preemptive)는 <strong>50초</strong>. 선점 덕분에 짧은 B·C를 즉시 처리해서 turnaround가 절반 이하로. STCF는 turnaround 측면에서 매우 좋다.</div>
+
+      <h2>8. 새 지표: Response Time <span class="en">응답 시간</span></h2>
+      <p>대화형(interactive) 시스템에서는 "얼마나 빨리 <strong>처음</strong> 반응하느냐"가 중요하다. 그래서 새 지표 <span class="term">response time</span>:</p>
+      <div class="card center" style="font-style:italic;color:var(--ku);font-weight:700;font-size:17px">
+        T<sub>response</sub> = T<sub>firstrun</sub> − T<sub>arrival</sub>
+      </div>
+      <p>job이 <strong>도착한 시각</strong>부터 <strong>처음으로 스케줄된(first run) 시각</strong>까지의 시간이다.</p>
+      <div class="callout warn"><span class="h">STCF의 약점</span> STCF(및 SJF류)는 <strong>response time에는 좋지 않다</strong>. 긴 job이 먼저 돌면, 나중 job은 한참을 기다려야 처음 실행되기 때문. 그래서 질문: <strong>"response time에 민감한 스케줄러를 어떻게 만들까?"</strong> → 답은 Round Robin.</div>
+
+      <h2>9. Round Robin (RR) <span class="en">라운드 로빈</span></h2>
+      <p><span class="term">Round Robin</span> = <strong>time slicing</strong>(시간 분할) 스케줄링.</p>
+      <ul>
+        <li>한 job을 <strong>time slice</strong>(시간 조각) 동안만 실행하고, ready queue(run queue)의 <strong>다음 job으로 전환</strong>. job들이 끝날 때까지 반복.</li>
+        <li>ready queue는 <strong>순환 FIFO 큐(circular FIFO queue)</strong>로 취급된다.</li>
+        <li>time slice는 <span class="term">scheduling quantum</span>(스케줄링 퀀텀)이라고도 부른다.</li>
+        <li>time slice 길이는 반드시 <strong>timer-interrupt 주기의 배수(a multiple of)</strong>여야 한다.</li>
+        <li><strong>Preemptive(선점)</strong>, <strong>기아(starvation) 없음</strong>.</li>
+      </ul>
+      <div class="callout note"><span class="h">핵심 한 줄</span> <strong>RR is fair, but performs poorly on metrics such as turnaround time.</strong> RR은 공정하지만 turnaround 같은 지표에선 나쁘다.</div>
+
+      <h3>9.1 SJF vs RR 비교 예제</h3>
+      <p>A, B, C가 <strong>동시(t=0) 도착</strong>, 각각 <strong>5초</strong> 실행. RR의 time slice는 <strong>1초</strong>.</p>
+      <div class="two-col">
+        <div class="card">
+          <h4>SJF (response time에 나쁨)</h4>
+          <p>A(0→5) → B(5→10) → C(10→15) 순.</p>
+          <p style="font-style:italic;color:var(--ku)">avg response = (0+5+10)/3 = <strong>5초</strong><br>
+             avg turnaround = (5+10+15)/3 = <strong>10초</strong></p>
+        </div>
+        <div class="card">
+          <h4>RR, slice=1초 (response time에 좋음)</h4>
+          <p>A B C A B C … 1초씩 번갈아.</p>
+          <p style="font-style:italic;color:var(--ku)">avg response = (0+1+2)/3 = <strong>1초</strong> 🎉<br>
+             avg turnaround = (13+14+15)/3 = <strong>14초</strong></p>
+        </div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트 — 트레이드오프</span>
+        같은 워크로드에서 <strong>RR은 response time이 5초→1초로 크게 좋아지지만, turnaround는 10초→14초로 나빠진다</strong>.
+        ⇒ <mark>response time ↑(좋아짐) ⇔ turnaround time ↓(나빠짐)</mark>의 트레이드오프. "RR = 응답 좋음/반환 나쁨, SJF·STCF = 반환 좋음/응답 나쁨"을 표로 외워두자.</div>
+
+      <h3>9.2 Time Slice 길이의 트레이드오프 <span class="en">Critical</span></h3>
+      <div class="two-col">
+        <div class="card">
+          <h4>짧은 time slice</h4>
+          <ul>
+            <li>✅ 더 좋은 response time(자주 번갈아 → 빨리 첫 반응)</li>
+            <li>❌ <strong>context switch 비용이 전체 성능을 지배(dominate)</strong></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>긴 time slice</h4>
+          <ul>
+            <li>✅ switch 비용을 <strong>분산(amortize)</strong> → 오버헤드 비율↓</li>
+            <li>❌ 더 나쁜 response time</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout note"><span class="h">결론</span> time slice 길이 결정은 <strong>시스템 설계자에게 trade-off</strong>다. 너무 짧으면 switch 오버헤드, 너무 길면 응답 지연. 적절한 균형(보통 timer-interrupt 주기의 적당한 배수)이 필요하다.</div>
+
+      <h2>10. 인터랙티브 스케줄러 시뮬레이터 <span class="en">Interactive Simulator</span></h2>
+      <p>아래에서 job들의 <strong>도착시간(arrival)·실행시간(run)</strong>을 입력하고 알고리즘을 고르면, <strong>간트 차트</strong>와 <strong>평균 turnaround·response</strong>를 계산해 비교해 준다.
+         프리셋 버튼으로 <em>convoy effect</em>나 <em>RR의 트레이드오프</em>를 직접 재현해 보자.</p>
+
+      <div class="sim" id="sched-sim">
+        <div class="sim-title">CPU Scheduling Simulator — FIFO · SJF · STCF · RR</div>
+        <div class="sim-sub">arrival/run을 콤마/공백으로 입력. STCF·SJF의 동점은 도착 빠른 job, 그다음 알파벳 순으로 처리.</div>
+
+        <div class="range-row" style="flex-wrap:wrap;gap:14px;margin-bottom:10px">
+          <label>도착시간 (Arrival): <input id="in-arr" value="0, 10, 10" style="width:140px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text);font-family:var(--mono)"></label>
+          <label>실행시간 (Run): <input id="in-run" value="100, 10, 10" style="width:140px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text);font-family:var(--mono)"></label>
+          <label>RR slice: <input id="in-slice" value="1" type="number" min="1" style="width:64px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text);font-family:var(--mono)"></label>
+        </div>
+
+        <div class="controls">
+          <button class="btn" data-algo="FIFO">FIFO</button>
+          <button class="btn" data-algo="SJF">SJF</button>
+          <button class="btn" data-algo="STCF">STCF</button>
+          <button class="btn" data-algo="RR">RR</button>
+          <button class="btn ghost" id="sim-all">⚖ 4개 모두 비교</button>
+        </div>
+        <div class="controls" style="margin-top:0">
+          <span class="muted" style="font-size:12.5px">프리셋:</span>
+          <button class="btn ghost" data-preset="convoy">Convoy (A=100,B=10,C=10)</button>
+          <button class="btn ghost" data-preset="rr">RR 트레이드오프 (5,5,5)</button>
+          <button class="btn ghost" data-preset="equal">같은 길이 (10,10,10)</button>
+        </div>
+
+        <div id="sim-out" style="margin-top:14px"></div>
+      </div>
+
+      <h2>11. I/O를 고려한 스케줄링 <span class="en">Incorporating I/O</span></h2>
+      <p>마지막으로 가정 4를 푼다 — job이 <strong>I/O를 수행</strong>한다. job이 I/O를 시작하면 CPU에서 <strong>blocked</strong> 상태로 빠지므로, 그동안 CPU는 놀게 된다.</p>
+      <div class="card">
+        <h4>예제 워크로드</h4>
+        <ul>
+          <li>A와 B는 각각 <strong>50ms의 CPU 시간</strong>이 필요.</li>
+          <li>A는 <strong>10ms 실행 후 I/O 요청</strong> (CPU 10ms 조각 5개 = 50ms). 각 I/O는 <strong>10ms</strong> 소요.</li>
+          <li>B는 <strong>I/O 없이 CPU만 50ms</strong> 사용.</li>
+          <li>스케줄러는 STCF로 A를 먼저, 그다음 B를 실행한다.</li>
+        </ul>
+      </div>
+
+      <h3>11.1 Poor Use of Resources (overlap 안 함)</h3>
+      <p>A가 I/O로 blocked될 때마다 CPU를 놀리면 — A의 10ms CPU + 10ms I/O가 번갈아 반복되어 A가 t=90에야 끝나고, 그 뒤 B가 50ms 돌아 <strong>t=140</strong>에 완료. 디스크가 노는 동안 CPU도, CPU 도는 동안 디스크도 비효율.</p>
+
+      <h3>11.2 Overlap으로 자원 활용 극대화 (I/O-aware STCF)</h3>
+      <figure class="diagram">
+        <svg viewBox="0 0 660 220" role="img" aria-label="I/O overlap 간트 차트, A가 I/O하는 동안 B가 CPU 사용">
+          <!-- CPU row -->
+          <text x="30" y="55" class="dg-text" font-size="12" font-weight="700">CPU</text>
+          <text x="30" y="150" class="dg-text" font-size="12" font-weight="700">Disk</text>
+          <line x1="80" y1="80" x2="620" y2="80" class="dg-line" stroke-width="1.2"/>
+          <line x1="80" y1="175" x2="620" y2="175" class="dg-line" stroke-width="1.2"/>
+          <!-- pattern: A B A B A B A B A B, each 10ms, total 100ms over 540px => 5.4px/ms, block=54px -->
+          <!-- CPU blocks -->
+          <rect x="80"  y="40" width="54" height="36" class="dg-accent"/><text x="107" y="34" text-anchor="middle" class="dg-text" font-size="11">A</text>
+          <rect x="134" y="40" width="54" height="36" class="dg-box"/><text x="161" y="34" text-anchor="middle" class="dg-text" font-size="11">B</text>
+          <rect x="188" y="40" width="54" height="36" class="dg-accent"/><text x="215" y="34" text-anchor="middle" class="dg-text" font-size="11">A</text>
+          <rect x="242" y="40" width="54" height="36" class="dg-box"/><text x="269" y="34" text-anchor="middle" class="dg-text" font-size="11">B</text>
+          <rect x="296" y="40" width="54" height="36" class="dg-accent"/><text x="323" y="34" text-anchor="middle" class="dg-text" font-size="11">A</text>
+          <rect x="350" y="40" width="54" height="36" class="dg-box"/><text x="377" y="34" text-anchor="middle" class="dg-text" font-size="11">B</text>
+          <rect x="404" y="40" width="54" height="36" class="dg-accent"/><text x="431" y="34" text-anchor="middle" class="dg-text" font-size="11">A</text>
+          <rect x="458" y="40" width="54" height="36" class="dg-box"/><text x="485" y="34" text-anchor="middle" class="dg-text" font-size="11">B</text>
+          <rect x="512" y="40" width="54" height="36" class="dg-accent"/><text x="539" y="34" text-anchor="middle" class="dg-text" font-size="11">A</text>
+          <rect x="566" y="40" width="54" height="36" class="dg-box"/><text x="593" y="34" text-anchor="middle" class="dg-text" font-size="11">B</text>
+          <!-- Disk blocks: while B runs, A's I/O -->
+          <rect x="134" y="135" width="54" height="36" class="dg-box" opacity="0.6"/>
+          <rect x="242" y="135" width="54" height="36" class="dg-box" opacity="0.6"/>
+          <rect x="350" y="135" width="54" height="36" class="dg-box" opacity="0.6"/>
+          <rect x="458" y="135" width="54" height="36" class="dg-box" opacity="0.6"/>
+          <text x="80"  y="195" text-anchor="middle" class="dg-text" font-size="10">0</text>
+          <text x="188" y="195" text-anchor="middle" class="dg-text" font-size="10">20</text>
+          <text x="296" y="195" text-anchor="middle" class="dg-text" font-size="10">40</text>
+          <text x="404" y="195" text-anchor="middle" class="dg-text" font-size="10">60</text>
+          <text x="512" y="195" text-anchor="middle" class="dg-text" font-size="10">80</text>
+          <text x="620" y="195" text-anchor="middle" class="dg-text" font-size="10">100</text>
+          <text x="350" y="212" text-anchor="middle" class="dg-text" font-size="11" font-style="italic">Time (msec) — Overlap allows better use (I/O-aware STCF)</text>
+        </svg>
+        <figcaption>그림 6. A가 I/O(디스크)로 blocked된 그 10ms 동안 B를 CPU에 올려 <strong>overlap</strong>. CPU와 디스크를 동시에 바쁘게 → 더 빨리 완료.</figcaption>
+      </figure>
+      <div class="callout tip"><span class="h">핵심 아이디어</span> A를 <strong>여러 개의 짧은 sub-job</strong>(각 10ms)으로 보고, A가 I/O로 blocked인 동안 B를 실행한다. 이렇게 <strong>overlap(겹침)</strong>하면 <mark>CPU utilization(이용률)을 극대화(maximize)</mark>한다.</div>
+
+      <h3>11.3 I/O 처리 시 OS의 동작</h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">I/O 요청 시작 시</div>
+          job이 I/O를 요청하면 → <strong>I/O 완료를 기다리며 blocked</strong> 상태가 된다. → 스케줄러는 <strong>CPU에 다른 job을 올려야</strong> 한다.</div>
+        <div class="concept"><div class="t">I/O 완료 시</div>
+          <strong>인터럽트(interrupt)가 발생</strong> → OS가 그 프로세스를 <strong>blocked → ready</strong> 상태로 되돌린다 → 다시 스케줄 대상이 된다.</div>
+      </div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>스케줄러</th><th class="c">선점</th><th>turnaround</th><th>response</th><th>약점</th></tr></thead>
+          <tbody>
+            <tr><td><strong>FIFO</strong> (FCFS)</td><td class="c">✗</td><td>경우에 따라 나쁨</td><td>나쁨</td><td>convoy effect</td></tr>
+            <tr><td><strong>SJF</strong></td><td class="c">✗</td><td>동시 도착 시 <strong>최적</strong></td><td>나쁨</td><td>늦은 도착 시 convoy 재발</td></tr>
+            <tr><td><strong>STCF</strong> (SRTF/PSJF)</td><td class="c">✓</td><td><strong>매우 좋음</strong></td><td>나쁨</td><td>response 안 좋음, run-time을 알아야 함</td></tr>
+            <tr><td><strong>RR</strong></td><td class="c">✓</td><td><strong>나쁨</strong></td><td><strong>매우 좋음</strong></td><td>turnaround 나쁨 (fair하지만)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트 — 반드시 외울 것</span>
+        ① <strong>turnaround = 완료 − 도착</strong>, <strong>response = 첫 실행 − 도착</strong> (도착 시각 빼는 것 잊지 말기!).
+        ② <strong>SJF는 동시 도착 시 평균 turnaround 최적</strong>이지만 non-preemptive라 늦은 도착엔 약함 → STCF가 보완.
+        ③ <strong>response↔turnaround 트레이드오프</strong>: RR은 response 좋고 turnaround 나쁨. ④ I/O는 <strong>overlap</strong>으로 CPU 이용률 극대화.</div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>turnaround time의 정의로 올바른 것은?</div>
+        <button class="opt">T<sub>firstrun</sub> − T<sub>arrival</sub></button>
+        <button class="opt" data-correct="1">T<sub>completion</sub> − T<sub>arrival</sub></button>
+        <button class="opt">T<sub>completion</sub> − T<sub>firstrun</sub></button>
+        <button class="opt">T<sub>arrival</sub> − T<sub>completion</sub></button>
+        <div class="explain"><span class="h">해설</span> turnaround time = 완료 시각 − 도착 시각. 첫 실행 시각을 쓰는 것은 response time이다(T<sub>firstrun</sub> − T<sub>arrival</sub>).</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>A(100s), B(10s), C(10s)가 t=0에 A→B→C 순으로 도착했다. FIFO의 평균 turnaround time은?</div>
+        <button class="opt">50초</button>
+        <button class="opt">20초</button>
+        <button class="opt" data-correct="1">110초</button>
+        <button class="opt">103.33초</button>
+        <div class="explain"><span class="h">해설</span> A 완료=100, B=110, C=120 → (100+110+120)/3 = 110초. 긴 A 뒤에 짧은 B·C가 갇히는 <strong>convoy effect</strong>다. (50초는 같은 워크로드에 SJF/STCF를 쓴 경우)</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>A(t=0,100s), B·C(t=10,각 10s)일 때 turnaround가 가장 작은 스케줄러는?</div>
+        <button class="opt">FIFO</button>
+        <button class="opt">non-preemptive SJF</button>
+        <button class="opt" data-correct="1">STCF (preemptive)</button>
+        <button class="opt">셋 다 동일</button>
+        <div class="explain"><span class="h">해설</span> non-preemptive SJF는 A가 이미 돌고 있어 멈추지 못해 103.33초. STCF는 t=10에 A를 선점하고 B·C를 먼저 끝내 평균 50초로 최소. 선점(preemption)의 힘이다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>A·B·C가 t=0 동시 도착, 각 5초. RR(slice=1)에서 평균 response time은?</div>
+        <button class="opt">5초</button>
+        <button class="opt" data-correct="1">1초</button>
+        <button class="opt">10초</button>
+        <button class="opt">14초</button>
+        <div class="explain"><span class="h">해설</span> RR은 A(0)·B(1)·C(2)에 곧바로 한 번씩 돌려주므로 (0+1+2)/3 = 1초. 단, turnaround는 (13+14+15)/3 = 14초로 SJF(10초)보다 나쁘다 — response↔turnaround 트레이드오프.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>Round Robin에서 time slice를 아주 짧게 잡으면 생기는 주된 문제는?</div>
+        <button class="opt">response time이 나빠진다</button>
+        <button class="opt">기아(starvation)가 발생한다</button>
+        <button class="opt" data-correct="1">context switch 비용이 전체 성능을 지배한다</button>
+        <button class="opt">스케줄러가 non-preemptive가 된다</button>
+        <div class="explain"><span class="h">해설</span> 짧은 slice는 response를 좋게 하지만 전환이 너무 잦아 <strong>context switch 오버헤드가 성능을 지배(dominate)</strong>한다. RR은 기아가 없고 항상 preemptive다. slice 길이는 설계자의 trade-off.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: "I/O-aware 스케줄링에서 overlap이 왜 자원 활용을 높이는지"를 3문장으로 설명해 보세요.</summary>
+        <div class="ans">job이 I/O를 요청하면 그 job은 blocked 상태가 되어 CPU를 쓰지 않으므로, 그동안 CPU를 놀리면 낭비다. 스케줄러가 I/O로 blocked된 job(A)의 빈 시간에 다른 job(B)을 CPU에 올리면, CPU와 디스크가 <strong>동시에</strong> 일하게 된다(overlap). 그 결과 CPU utilization이 올라가고 전체 작업이 더 빨리 끝난다 — 이것이 I/O-aware STCF의 핵심이다.</div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>Scheduling is a <em>policy</em>, while the context switch is a <em>mechanism</em>.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> mechanism은 "어떻게(how)" 동작하는지(예: context switch), policy는 "무엇을(what)" 할지 결정하는 규칙(예: 다음에 어느 프로세스를 실행할지)이다. 스케줄링은 policy다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>FIFO (FCFS) is non-preemptive and can suffer from the convoy effect.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> FIFO는 비선점(non-preemptive)이며, 긴 job 뒤에 짧은 job들이 줄줄이 갇히면 평균 turnaround가 폭발하는 <strong>convoy effect</strong>가 생긴다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>SJF minimizes average turnaround time even when jobs arrive at different times.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> SJF가 평균 turnaround를 최소화(optimal)하는 것은 <strong>모든 job이 동시에 도착</strong>하는 경우뿐이다. SJF는 non-preemptive라서 늦게 도착한 짧은 job을 살리지 못해 convoy가 재발한다 → 선점(STCF)이 필요하다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>Round Robin generally achieves better response time but worse turnaround time than STCF.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> RR은 time slice로 자주 번갈아 돌려 response time이 좋지만, 모든 job을 늦게 끝내므로 turnaround는 나쁘다. response↔turnaround 트레이드오프의 핵심.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>Using a very short time slice in Round Robin improves response time with no downside.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 짧은 slice는 response를 좋게 하지만, 전환이 너무 잦아져 <strong>context switch 비용이 전체 성능을 지배(dominate)</strong>한다. slice 길이는 설계자의 trade-off다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>Turnaround time is defined as T<sub>completion</sub> − <span class="blank" data-a="T_arrival (arrival time)"></span>, and response time is defined as <span class="blank" data-a="T_firstrun (first run time)"></span> − T<sub>arrival</sub>.</li>
+          <li>FIFO is also known as <span class="blank" data-a="FCFS"></span> (First Come, First Served).</li>
+          <li>Adding preemption to SJF gives <span class="blank" data-a="STCF"></span>, also called SRTF or PSJF.</li>
+          <li>Round Robin treats the ready queue as a circular <span class="blank" data-a="FIFO"></span> queue, and a time slice is also called a scheduling <span class="blank" data-a="quantum"></span>.</li>
+          <li>A scheduler that forcibly interrupts a running process is called <span class="blank" data-a="preemptive"></span>, whereas one that waits for the process to voluntarily yield is <span class="blank" data-a="non-preemptive"></span>.</li>
+          <li>When a job that performs I/O is blocked, running another job on the CPU during that idle time is called <span class="blank" data-a="overlap"></span>, which maximizes CPU utilization.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Explain the convoy effect in FIFO scheduling, and describe how SJF addresses it when all jobs arrive at the same time.</summary>
+        <div class="ans"><strong>모범답안.</strong> FIFO는 도착 순서대로 비선점(non-preemptive) 처리하므로, 긴 job(예: A=100s)이 먼저 도착하면 그 뒤의 짧은 job들(B=10s, C=10s)이 모두 A가 끝날 때까지 기다려야 한다. 이때 평균 turnaround가 (100+110+120)/3 = 110초로 폭발하는데, 이를 <strong>convoy effect</strong>라 한다. SJF(Shortest Job First)는 <strong>가장 짧은 job을 먼저</strong> 실행하므로 B→C→A 순서가 되어 평균 turnaround가 (10+20+120)/3 = 50초로 줄어든다. 모든 job이 동시에 도착할 때 SJF는 평균 turnaround를 최소화하는 <strong>최적(optimal)</strong> 스케줄이다.
+          <div class="pts"><b>채점 포인트:</b> ① convoy effect 정의(긴 job 뒤에 짧은 job들이 갇힘) ② FIFO가 비선점이라 발생 ③ SJF는 짧은 job 우선 ④ 동시 도착 시 SJF가 평균 turnaround 최적</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Why is STCF better than non-preemptive SJF when a long job arrives before short jobs? Use the workload A(arrival=0, 100s), B and C(arrival=10, 10s each).</summary>
+        <div class="ans"><strong>모범답안.</strong> non-preemptive SJF는 A가 이미 실행을 시작한 뒤라 t=10에 짧은 B·C가 도착해도 A를 멈출 수 없다. 그래서 B·C는 A가 끝나는 t=100까지 기다려야 하고 평균 turnaround는 (100+100+110)/3 ≈ 103.33초가 된다. 반면 <strong>STCF</strong>(Shortest Time-to-Completion First)는 <strong>선점(preemption)</strong>이 가능해, 새 job이 도착할 때마다 남은 시간(time left)이 가장 적은 job을 실행한다. 따라서 t=10에 A(잔여 90)를 멈추고 B(10)·C(10)를 먼저 끝낸 뒤 A를 재개하여 평균 turnaround가 (120+10+20)/3 = 50초로 절반 이하가 된다.
+          <div class="pts"><b>채점 포인트:</b> ① SJF는 비선점이라 A를 못 멈춤(≈103.33초) ② STCF는 선점 가능 ③ 남은 시간 최소 job 실행 규칙 ④ STCF 결과 50초로 개선</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Describe the trade-off involved in choosing the length of a time slice in Round Robin.</summary>
+        <div class="ans"><strong>모범답안.</strong> <strong>짧은 time slice</strong>는 job들을 자주 번갈아 실행하므로 response time이 좋아지지만, context switch가 너무 잦아져 그 <strong>전환 비용이 전체 성능을 지배(dominate)</strong>하게 된다. <strong>긴 time slice</strong>는 전환 비용을 여러 실행에 분산(amortize)시켜 오버헤드 비율을 낮추지만, 각 job이 자기 차례를 오래 기다려야 해 response time이 나빠진다. 따라서 time slice 길이 결정은 시스템 설계자가 응답성과 오버헤드 사이에서 균형을 잡아야 하는 <strong>trade-off</strong>이며, 보통 timer-interrupt 주기의 적당한 배수로 정한다.
+          <div class="pts"><b>채점 포인트:</b> ① 짧은 slice: response↑, switch 오버헤드↑ ② 긴 slice: 오버헤드 분산(amortize), response↓ ③ 설계자의 trade-off ④ timer-interrupt 배수 언급(가점)</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: CPU Scheduling simulator (FIFO/SJF/STCF/RR) ---- */
+(function () {
+  var root = document.getElementById("sched-sim");
+  if (!root) return;
+  var out = document.getElementById("sim-out");
+  var inArr = document.getElementById("in-arr");
+  var inRun = document.getElementById("in-run");
+  var inSlice = document.getElementById("in-slice");
+  var NAMES = "ABCDEFGH";
+
+  function parseJobs() {
+    var a = (inArr.value.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+    var r = (inRun.value.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+    var n = Math.min(a.length, r.length);
+    var jobs = [];
+    for (var i = 0; i < n && i < 8; i++) {
+      if (r[i] <= 0) continue;
+      jobs.push({ id: NAMES[jobs.length], arr: Math.max(0, a[i]), run: r[i] });
+    }
+    return jobs;
+  }
+
+  // Each scheduler returns a list of segments {id, start, end} (merged-adjacent allowed)
+  function simNonPreempt(jobs, pickShortest) {
+    var js = jobs.map(function (j) { return { id: j.id, arr: j.arr, run: j.run }; });
+    var done = 0, t = 0, segs = [], finished = {};
+    while (done < js.length) {
+      // ready jobs (arrived, not finished)
+      var ready = js.filter(function (j) { return !finished[j.id] && j.arr <= t; });
+      if (!ready.length) {
+        // jump to next arrival
+        var next = Math.min.apply(null, js.filter(function (j) { return !finished[j.id]; }).map(function (j) { return j.arr; }));
+        t = next; continue;
+      }
+      ready.sort(function (x, y) {
+        if (pickShortest && x.run !== y.run) return x.run - y.run;
+        if (x.arr !== y.arr) return x.arr - y.arr;
+        return x.id < y.id ? -1 : 1;
+      });
+      var job = ready[0];
+      segs.push({ id: job.id, start: t, end: t + job.run });
+      t += job.run; finished[job.id] = t; done++;
+    }
+    return { segs: segs, finish: finished };
+  }
+
+  function simSTCF(jobs) {
+    var js = jobs.map(function (j) { return { id: j.id, arr: j.arr, run: j.run, rem: j.run }; });
+    var t = 0, done = 0, segs = [], finished = {}, cur = null;
+    var total = js.reduce(function (s, j) { return s + j.run; }, 0);
+    var guard = 0, maxT = (Math.max.apply(null, js.map(function (j) { return j.arr; })) + total) + 5;
+    while (done < js.length && guard++ < 100000) {
+      var ready = js.filter(function (j) { return j.rem > 1e-9 && j.arr <= t; });
+      if (!ready.length) { t += 1; continue; } // idle tick (small step)
+      ready.sort(function (x, y) {
+        if (x.rem !== y.rem) return x.rem - y.rem;
+        if (x.arr !== y.arr) return x.arr - y.arr;
+        return x.id < y.id ? -1 : 1;
+      });
+      var job = ready[0];
+      // run until next arrival or completion (1-unit granularity is fine; coalesce)
+      // figure next event: next arrival of an unfinished job after t
+      var nextArr = Infinity;
+      js.forEach(function (j) { if (j.rem > 1e-9 && j.arr > t && j.arr < nextArr) nextArr = j.arr; });
+      var slice = Math.min(job.rem, (nextArr === Infinity ? job.rem : nextArr - t));
+      if (slice <= 0) slice = job.rem;
+      if (cur && cur.id === job.id && cur.end === t) { cur.end = t + slice; }
+      else { cur = { id: job.id, start: t, end: t + slice }; segs.push(cur); }
+      job.rem -= slice; t += slice;
+      if (job.rem <= 1e-9) { finished[job.id] = t; done++; }
+    }
+    return { segs: segs, finish: finished };
+  }
+
+  function simRR(jobs, slice) {
+    var js = jobs.map(function (j) { return { id: j.id, arr: j.arr, run: j.run, rem: j.run }; });
+    var byId = {}; js.forEach(function (j) { byId[j.id] = j; });
+    var t = 0, done = 0, segs = [], finished = {}, q = [], arrived = {}, cur = null;
+    // enqueue any job that has arrived (arr<=upto) and was never enqueued yet, in arrival order
+    function takeArrivals(upto) {
+      js.slice().sort(function (x, y) { return x.arr - y.arr || (x.id < y.id ? -1 : 1); }).forEach(function (j) {
+        if (!arrived[j.id] && j.arr <= upto) { q.push(j.id); arrived[j.id] = true; }
+      });
+    }
+    takeArrivals(t);
+    var guard = 0;
+    while (done < js.length && guard++ < 200000) {
+      if (!q.length) {
+        // jump CPU forward to the next unarrived job
+        var pend = js.filter(function (j) { return !arrived[j.id]; });
+        if (!pend.length) break;
+        t = Math.max(t, Math.min.apply(null, pend.map(function (j) { return j.arr; })));
+        takeArrivals(t); continue;
+      }
+      var id = q.shift();
+      var job = byId[id];
+      var d = Math.min(slice, job.rem);
+      if (cur && cur.id === id && cur.end === t) cur.end = t + d;
+      else { cur = { id: id, start: t, end: t + d }; segs.push(cur); }
+      job.rem -= d; t += d;
+      takeArrivals(t);                 // jobs that arrive during this slice join the tail first
+      if (job.rem > 1e-9) q.push(id);  // then the just-run job is requeued behind them
+      else { finished[id] = t; done++; }
+    }
+    return { segs: segs, finish: finished };
+  }
+
+  function metrics(jobs, res) {
+    var segs = res.segs, finish = res.finish;
+    var firstrun = {};
+    segs.forEach(function (s) { if (firstrun[s.id] === undefined) firstrun[s.id] = s.start; });
+    var sumT = 0, sumR = 0, rows = [];
+    jobs.forEach(function (j) {
+      var ta = finish[j.id] - j.arr;
+      var rt = firstrun[j.id] - j.arr;
+      sumT += ta; sumR += rt;
+      rows.push({ id: j.id, arr: j.arr, run: j.run, comp: finish[j.id], ta: ta, rt: rt });
+    });
+    return { rows: rows, avgT: sumT / jobs.length, avgR: sumR / jobs.length };
+  }
+
+  var ALGO = {
+    FIFO: function (jobs) { return simNonPreempt(jobs, false); },
+    SJF: function (jobs) { return simNonPreempt(jobs, true); },
+    STCF: function (jobs) { return simSTCF(jobs); },
+    RR: function (jobs) { return simRR(jobs, Math.max(1, parseFloat(inSlice.value) || 1)); }
+  };
+
+  var COLORS = ["var(--ku)", "var(--note)", "var(--tip)", "var(--warn)", "var(--ku-bright)", "var(--text-soft)", "var(--border-strong)", "var(--exam)"];
+  function colorOf(jobs, id) {
+    for (var i = 0; i < jobs.length; i++) if (jobs[i].id === id) return COLORS[i % COLORS.length];
+    return "var(--ku)";
+  }
+
+  function gantt(jobs, res) {
+    var segs = res.segs;
+    if (!segs.length) return "";
+    var maxEnd = Math.max.apply(null, segs.map(function (s) { return s.end; }));
+    var w = 540, x0 = 0, scale = w / maxEnd;
+    var html = '<div style="overflow-x:auto"><svg viewBox="0 0 ' + (w + 20) + ' 70" style="width:100%;max-width:640px;height:auto">';
+    segs.forEach(function (s) {
+      var x = x0 + s.start * scale, ww = (s.end - s.start) * scale;
+      html += '<rect x="' + x.toFixed(1) + '" y="14" width="' + Math.max(1, ww).toFixed(1) + '" height="30" rx="2" fill="' + colorOf(jobs, s.id) + '" stroke="var(--bg-elev)" stroke-width="1"/>';
+      if (ww > 14) html += '<text x="' + (x + ww / 2).toFixed(1) + '" y="33" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" font-family="var(--mono)">' + s.id + '</text>';
+    });
+    // axis
+    html += '<line x1="0" y1="46" x2="' + w + '" y2="46" stroke="var(--text-soft)" stroke-width="1"/>';
+    html += '<text x="0" y="60" font-size="10" fill="var(--text-faint)" font-family="var(--mono)">0</text>';
+    html += '<text x="' + w + '" y="60" text-anchor="end" font-size="10" fill="var(--text-faint)" font-family="var(--mono)">' + (Math.round(maxEnd * 100) / 100) + '</text>';
+    html += '</svg></div>';
+    return html;
+  }
+
+  function fmt(x) { return (Math.round(x * 100) / 100).toString(); }
+
+  function renderOne(jobs, algo) {
+    var res = ALGO[algo](jobs);
+    var m = metrics(jobs, res);
+    var html = '<div class="card" style="margin:12px 0">';
+    html += '<h4 style="margin-top:0;color:var(--ku)">' + algo + (algo === "RR" ? " (slice=" + (parseFloat(inSlice.value) || 1) + ")" : "") + '</h4>';
+    html += gantt(jobs, res);
+    html += '<div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>Job</th><th class="c">arrival</th><th class="c">run</th><th class="c">완료</th><th class="c">turnaround</th><th class="c">response</th></tr></thead><tbody>';
+    m.rows.forEach(function (r) {
+      html += '<tr><td class="c mono">' + r.id + '</td><td class="c mono">' + fmt(r.arr) + '</td><td class="c mono">' + fmt(r.run) + '</td><td class="c mono">' + fmt(r.comp) + '</td><td class="c mono">' + fmt(r.ta) + '</td><td class="c mono">' + fmt(r.rt) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    html += '<div class="stats" style="margin-top:10px"><div class="stat"><div class="v">' + fmt(m.avgT) + '</div><div class="l">평균 turnaround</div></div><div class="stat"><div class="v">' + fmt(m.avgR) + '</div><div class="l">평균 response</div></div></div>';
+    html += '</div>';
+    return html;
+  }
+
+  function renderAll(jobs) {
+    var html = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>알고리즘</th><th class="c">평균 turnaround</th><th class="c">평균 response</th></tr></thead><tbody>';
+    ["FIFO", "SJF", "STCF", "RR"].forEach(function (a) {
+      var m = metrics(jobs, ALGO[a](jobs));
+      html += '<tr><td><strong>' + a + '</strong>' + (a === "RR" ? ' <span class="muted">(slice=' + (parseFloat(inSlice.value) || 1) + ')</span>' : '') + '</td><td class="c mono">' + fmt(m.avgT) + '</td><td class="c mono">' + fmt(m.avgR) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    html += '<div class="callout note"><span class="h">읽는 법</span> turnaround가 작을수록 빨리 끝나고(성능↑), response가 작을수록 빨리 첫 반응한다(대화형↑). RR의 response가 작고 turnaround가 큰 패턴이 보이면 트레이드오프가 재현된 것!</div>';
+    return html;
+  }
+
+  function run(algo) {
+    var jobs = parseJobs();
+    if (!jobs.length) { out.innerHTML = '<div class="callout warn"><span class="h">입력 오류</span> arrival과 run을 같은 개수로, run은 양수로 입력하세요.</div>'; return; }
+    out.innerHTML = renderOne(jobs, algo);
+  }
+  function runAll() {
+    var jobs = parseJobs();
+    if (!jobs.length) { out.innerHTML = '<div class="callout warn"><span class="h">입력 오류</span> arrival과 run을 같은 개수로, run은 양수로 입력하세요.</div>'; return; }
+    out.innerHTML = renderAll(jobs);
+  }
+
+  root.querySelectorAll("button[data-algo]").forEach(function (b) {
+    b.onclick = function () { run(b.getAttribute("data-algo")); };
+  });
+  document.getElementById("sim-all").onclick = runAll;
+
+  var PRESETS = {
+    convoy: { arr: "0, 0, 0", run: "100, 10, 10", slice: "1" },
+    rr: { arr: "0, 0, 0", run: "5, 5, 5", slice: "1" },
+    equal: { arr: "0, 0, 0", run: "10, 10, 10", slice: "2" }
+  };
+  root.querySelectorAll("button[data-preset]").forEach(function (b) {
+    b.onclick = function () {
+      var p = PRESETS[b.getAttribute("data-preset")];
+      inArr.value = p.arr; inRun.value = p.run; inSlice.value = p.slice;
+      runAll();
+    };
+  });
+
+  // initial view: compare all with default (convoy-with-arrivals workload)
+  runAll();
+})();
+</script>
+</body>
+</html>

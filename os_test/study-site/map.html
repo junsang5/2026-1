@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전체 구조 한눈에 · 운영체제 | OSTEP</title>
+<link rel="stylesheet" href="assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="map">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">OS</span><span>운영체제 <small>· 전체 구조</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main mapwide">
+
+      <section class="lec-hero">
+        <div class="kicker">SYSTEM MAP · 운영체제 한 장 요약</div>
+        <h1>전체 구조 한눈에 보기</h1>
+        <div class="ko">응용 → 커널 → 하드웨어(CPU·메모리·디스크)가 어떻게 맞물리는지 한 화면에서. 구성요소를 클릭하면 설명·강의 링크가 뜨고, 아래 시나리오로 동작 흐름을 단계별로 따라가 보세요.</div>
+      </section>
+
+      <div class="callout note"><span class="h">사용법</span> ① 지도의 <strong>박스를 클릭</strong> → 아래 패널에 설명·관련 강의. ② <strong>시나리오 버튼</strong> → 동작 흐름이 단계별로 강조됩니다(다음/이전/자동). ③ 설명 속 <span class="term">밑줄 용어</span>는 클릭하면 정의가 뜹니다.</div>
+
+      <div class="section-label" style="margin:18px 0 6px">동작 시나리오 · 강의 순서대로 따라가는 가이드 투어 (각 단계의 <span style="color:var(--ku)">N강</span> 칩을 누르면 해당 강의로 이동)</div>
+      <div class="map-scenarios" id="map-scenarios">
+        <button class="scn" data-scn="fork">프로세스 생성 fork/exec · 2강</button>
+        <button class="scn" data-scn="sys">시스템 콜 &amp; 보호 · 1·3강</button>
+        <button class="scn" data-scn="ctx">컨텍스트 스위치 · 3강</button>
+        <button class="scn" data-scn="sched">스케줄링 결정 · 4–6강</button>
+        <button class="scn" data-scn="seg">세그먼테이션 변환 · 8강</button>
+        <button class="scn" data-scn="mem">페이징 주소 변환 (TLB) · 10–11강</button>
+        <button class="scn" data-scn="multilevel">멀티레벨 페이지 워크 · 12강</button>
+        <button class="scn" data-scn="pf">페이지 폴트 &amp; 스와핑 · 13강</button>
+        <button class="scn" data-scn="diskio">디스크 I/O &amp; DMA · 14강</button>
+        <button class="scn" data-scn="file">파일 읽기 · 15–16강</button>
+        <button class="scn" data-scn="lock">락 획득 (test-and-set) · 18강</button>
+        <button class="scn" data-scn="prodcons">생산자-소비자 · 19–20강</button>
+        <button class="scn" id="scn-reset">↺ 전체 보기</button>
+      </div>
+
+      <div class="map-legend">
+        <span><i style="background:color-mix(in srgb,#7c3aed 20%,transparent);border-color:#7c3aed"></i>응용/프로세스</span>
+        <span><i style="background:color-mix(in srgb,#c2410c 20%,transparent);border-color:#c2410c"></i>커널</span>
+        <span><i style="background:color-mix(in srgb,#2563c9 20%,transparent);border-color:#2563c9"></i>CPU</span>
+        <span><i style="background:color-mix(in srgb,var(--ku) 20%,transparent);border-color:var(--ku)"></i>메모리</span>
+        <span><i style="background:color-mix(in srgb,#1f8a5b 20%,transparent);border-color:#1f8a5b"></i>저장장치</span>
+      </div>
+
+      <div class="osmap-stage">
+        <svg class="osmap" id="osmap" viewBox="0 0 1000 692" role="img" aria-label="운영체제 전체 구조 인터랙티브 지도">
+          <defs>
+            <marker id="ah" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker>
+            <marker id="ahs" markerWidth="10" markerHeight="10" refX="0" refY="3" orient="auto"><path d="M7,0 L0,3 L7,6 Z" fill="var(--text-soft)"/></marker>
+          </defs>
+
+          <!-- band labels -->
+          <text class="band" x="16" y="22">응용 프로그램 · APPLICATIONS</text>
+          <text class="band" x="16" y="176">운영체제 커널 · OS KERNEL</text>
+          <text class="band" x="16" y="306">하드웨어 · HARDWARE</text>
+
+          <!-- faded extra processes -->
+          <rect class="grp-app" x="84" y="34" width="400" height="108" rx="12" opacity="0.18"/>
+          <rect class="grp-app" x="72" y="40" width="400" height="108" rx="12" opacity="0.3"/>
+
+          <!-- PROCESS -->
+          <g class="comp" data-key="process" data-pillar="v">
+            <rect class="hit grp-app" x="60" y="46" width="400" height="108" rx="12"/>
+            <text class="title" x="76" y="70">프로세스 (Process)</text>
+            <rect class="box" x="76" y="82" width="116" height="58" rx="6"/>
+            <text class="sub" x="134" y="106" text-anchor="middle">Code</text>
+            <text class="sub" x="134" y="120" text-anchor="middle">코드</text>
+            <rect class="box" x="200" y="82" width="116" height="58" rx="6"/>
+            <text class="sub" x="258" y="106" text-anchor="middle">Heap ↓↑</text>
+            <text class="sub" x="258" y="120" text-anchor="middle">힙</text>
+            <rect class="box" x="324" y="82" width="120" height="58" rx="6"/>
+            <text class="sub" x="384" y="106" text-anchor="middle">Stack</text>
+            <text class="sub" x="384" y="120" text-anchor="middle">스택</text>
+          </g>
+
+          <!-- THREADS -->
+          <g class="comp" data-key="thread" data-pillar="c">
+            <rect class="hit box" x="478" y="60" width="176" height="80" rx="8"/>
+            <text class="lbl" x="566" y="92" text-anchor="middle">스레드 ×N</text>
+            <text class="sub" x="566" y="110" text-anchor="middle">Threads</text>
+            <text class="sub" x="566" y="126" text-anchor="middle">(주소공간 공유)</text>
+          </g>
+          <text class="sub" x="676" y="92">여러 프로세스·스레드가</text>
+          <text class="sub" x="676" y="108">한 CPU·메모리를 공유</text>
+          <text class="sub" x="676" y="124">→ 가상화 + 동시성</text>
+
+          <!-- KERNEL -->
+          <g class="comp" data-key="kernel" data-pillar="v">
+            <rect class="hit grp-kernel" x="60" y="184" width="880" height="96" rx="12"/>
+            <text class="title" x="76" y="206">운영체제 커널 (OS Kernel)</text>
+          </g>
+          <g class="comp" data-key="sched" data-pillar="v">
+            <rect class="hit box" x="80" y="214" width="200" height="56" rx="8"/>
+            <text class="lbl" x="180" y="238" text-anchor="middle">스케줄러</text>
+            <text class="sub" x="180" y="256" text-anchor="middle">Scheduler</text>
+          </g>
+          <g class="comp" data-key="vm" data-pillar="v">
+            <rect class="hit box" x="296" y="214" width="200" height="56" rx="8"/>
+            <text class="lbl" x="396" y="238" text-anchor="middle">메모리 관리</text>
+            <text class="sub" x="396" y="256" text-anchor="middle">Virtual Memory</text>
+          </g>
+          <g class="comp" data-key="fs" data-pillar="p">
+            <rect class="hit box" x="512" y="214" width="200" height="56" rx="8"/>
+            <text class="lbl" x="612" y="238" text-anchor="middle">파일 시스템</text>
+            <text class="sub" x="612" y="256" text-anchor="middle">File System</text>
+          </g>
+          <g class="comp" data-key="sync" data-pillar="c">
+            <rect class="hit box" x="728" y="214" width="200" height="56" rx="8"/>
+            <text class="lbl" x="828" y="238" text-anchor="middle">동기화</text>
+            <text class="sub" x="828" y="256" text-anchor="middle">Lock·CV·Semaphore</text>
+          </g>
+
+          <!-- CPU -->
+          <g class="comp" data-key="cpu" data-pillar="v">
+            <rect class="hit grp-cpu" x="60" y="320" width="280" height="332" rx="12"/>
+            <text class="title" x="78" y="346">CPU</text>
+          </g>
+          <g class="comp" data-key="registers" data-pillar="v">
+            <rect class="hit box" x="80" y="356" width="240" height="52" rx="8"/>
+            <text class="lbl" x="200" y="380" text-anchor="middle">레지스터 · Registers</text>
+            <text class="sub" x="200" y="398" text-anchor="middle">PC · SP · 범용 레지스터</text>
+          </g>
+          <g class="comp" data-key="mmu" data-pillar="v">
+            <rect class="hit box" x="80" y="424" width="240" height="210" rx="8"/>
+            <text class="lbl" x="200" y="447" text-anchor="middle">MMU (주소 변환)</text>
+          </g>
+          <g class="comp" data-key="tlb" data-pillar="v">
+            <rect class="hit box" x="100" y="460" width="200" height="80" rx="8"/>
+            <text class="lbl" x="200" y="490" text-anchor="middle">TLB</text>
+            <text class="sub" x="200" y="508" text-anchor="middle">VA→PA 변환 캐시</text>
+            <text class="sub" x="200" y="524" text-anchor="middle">(hit / miss)</text>
+          </g>
+          <text class="sub" x="200" y="566" text-anchor="middle">miss → 페이지 테이블 walk</text>
+          <text class="sub" x="200" y="600" text-anchor="middle">user ↔ kernel 모드 전환</text>
+
+          <!-- MEMORY -->
+          <g class="comp" data-key="ram" data-pillar="v">
+            <rect class="hit grp-mem" x="372" y="320" width="268" height="332" rx="12"/>
+            <text class="title" x="388" y="346">메인 메모리 · RAM</text>
+          </g>
+          <rect class="box" x="388" y="356" width="236" height="42" rx="6"/>
+          <text class="sub" x="506" y="382" text-anchor="middle">커널 코드 · 데이터</text>
+          <g class="comp" data-key="pagetable" data-pillar="v">
+            <rect class="hit box" x="388" y="408" width="236" height="64" rx="8"/>
+            <text class="lbl" x="506" y="434" text-anchor="middle">페이지 테이블</text>
+            <text class="sub" x="506" y="452" text-anchor="middle">Page Tables (VPN→PFN)</text>
+          </g>
+          <g class="comp" data-key="frames" data-pillar="v">
+            <rect class="hit box" x="388" y="484" width="236" height="152" rx="8"/>
+            <text class="lbl" x="506" y="506" text-anchor="middle">물리 프레임 · Frames</text>
+            <rect class="box" x="402" y="520" width="48" height="40" rx="4"/><rect class="box" x="458" y="520" width="48" height="40" rx="4"/>
+            <rect class="box" x="514" y="520" width="48" height="40" rx="4"/><rect class="box" x="570" y="520" width="40" height="40" rx="4"/>
+            <rect class="box" x="402" y="568" width="48" height="40" rx="4"/><rect class="box" x="458" y="568" width="48" height="40" rx="4"/>
+            <rect class="box" x="514" y="568" width="48" height="40" rx="4"/><rect class="box" x="570" y="568" width="40" height="40" rx="4"/>
+            <text class="sub" x="506" y="628" text-anchor="middle">프로세스 페이지들이 흩어져 적재</text>
+          </g>
+
+          <!-- DISK -->
+          <g class="comp" data-key="disk" data-pillar="p">
+            <rect class="hit grp-disk" x="672" y="320" width="268" height="332" rx="12"/>
+            <text class="title" x="688" y="346">저장장치 · HDD / SSD</text>
+          </g>
+          <g class="comp" data-key="filesystem" data-pillar="p">
+            <rect class="hit box" x="688" y="356" width="236" height="118" rx="8"/>
+            <text class="lbl" x="806" y="392" text-anchor="middle">파일 시스템 구조</text>
+            <text class="sub" x="806" y="412" text-anchor="middle">superblock · inode bitmap</text>
+            <text class="sub" x="806" y="428" text-anchor="middle">inode 테이블 · data block</text>
+            <text class="sub" x="806" y="450" text-anchor="middle">경로 탐색으로 파일 찾기</text>
+          </g>
+          <g class="comp" data-key="swap" data-pillar="v">
+            <rect class="hit box" x="688" y="488" width="236" height="72" rx="8"/>
+            <text class="lbl" x="806" y="518" text-anchor="middle">스왑 공간 (Swap)</text>
+            <text class="sub" x="806" y="536" text-anchor="middle">쫓겨난 페이지 보관</text>
+          </g>
+          <text class="sub" x="806" y="600" text-anchor="middle">전원 꺼져도 유지 · 영속성</text>
+
+          <!-- FLOWS -->
+          <path id="arrow-syscall" class="flow" d="M410,154 L410,182" marker-start="url(#ahs)" marker-end="url(#ah)"/>
+          <text class="flow-lbl" x="422" y="172">시스템 콜 · trap (user↔kernel)</text>
+
+          <path id="arrow-mem" class="flow" d="M340,476 L372,476" marker-start="url(#ahs)" marker-end="url(#ah)"/>
+          <text class="flow-lbl" x="318" y="466">load/store</text>
+          <text class="flow-lbl" x="316" y="498">가상→물리</text>
+
+          <path id="arrow-disk" class="flow" d="M640,476 L672,476" marker-start="url(#ahs)" marker-end="url(#ah)"/>
+          <text class="flow-lbl" x="628" y="466">page fault·swap</text>
+          <text class="flow-lbl" x="630" y="498">파일 I/O (DMA)</text>
+
+          <path id="arrow-io" class="flow" d="M150,672 L862,672" marker-start="url(#ahs)" marker-end="url(#ah)"/>
+          <text class="flow-lbl" x="420" y="688">I/O 요청 · 인터럽트 · DMA (CPU ↔ 장치)</text>
+        </svg>
+      </div>
+
+      <div class="map-caption" id="map-caption"><span class="step-n" id="map-stepn">1/4</span><span id="map-captext"></span></div>
+      <div class="map-ctrl" id="map-ctrl">
+        <button class="btn ghost" id="map-prev">← 이전</button>
+        <button class="btn" id="map-next">다음 →</button>
+        <button class="btn ghost" id="map-auto">⏩ 자동</button>
+      </div>
+
+      <div class="map-panel" id="map-panel">
+        <h3>지도를 클릭해 보세요</h3>
+        <div class="mp-en">Interactive system map</div>
+        <div class="mp-desc">위 지도의 박스(프로세스·CPU·MMU·TLB·RAM·페이지 테이블·디스크 등)를 클릭하면 여기에서 설명과 관련 강의를 볼 수 있습니다. 또는 위 <strong>시나리오 버튼</strong>으로 동작 흐름을 단계별로 확인하세요.</div>
+      </div>
+
+      <div id="map-sim"></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="assets/app.js?v=10"></script>
+<script>
+(function () {
+  var svg = document.getElementById("osmap");
+  if (!svg) return;
+  var LEC = window.OS_LECTURES || [];
+  function lecHref(n) { var L = LEC.find(function (x) { return x.num === n; }); return L ? "lectures/" + L.file : "#"; }
+
+  var INFO = {
+    process: { t:"프로세스 (Process)", en:"Running program", lecs:[1,2,3],
+      d:'실행 중인 프로그램. 자신만의 <span class="term">address space</span>(code·heap·stack)와 레지스터·열린 파일을 가진다. OS는 한 <span class="term">CPU</span>를 시분할해 여러 프로세스를 동시에 도는 것처럼 가상화한다. 상태는 Running/Ready/Blocked로 바뀐다.' },
+    thread: { t:"스레드 (Threads)", en:"Concurrency", lecs:[17,18,19,20,21],
+      d:'한 프로세스 안에서 <span class="term">address space</span>(특히 heap)를 공유하며 동시에 실행되는 흐름. 각자 스택·레지스터를 갖는다. 공유 데이터 동시 접근 시 <span class="term">race condition</span>이 생겨 <span class="term">lock</span>·<span class="term">condition variable</span>·<span class="term">semaphore</span>로 보호한다.' },
+    kernel: { t:"운영체제 커널 (OS Kernel)", en:"The OS core", lecs:[1,3],
+      d:'하드웨어를 추상화·관리하고 <span class="term">system call</span>로 서비스를 제공한다. <span class="term">kernel mode</span>에서 특권 명령을 수행하며, 프로그램은 <span class="term">user mode</span>에서 돌다가 trap으로 진입한다.' },
+    sched: { t:"스케줄러 (Scheduler)", en:"CPU virtualization", lecs:[4,5,6],
+      d:'어떤 프로세스를 언제 실행할지 결정. <span class="term">FIFO</span>/<span class="term">SJF</span>/<span class="term">STCF</span>/<span class="term">Round Robin</span>, <span class="term">MLFQ</span>, 비례 배분(<span class="term">lottery scheduling</span>·<span class="term">stride scheduling</span>), 멀티프로세서(<span class="term">SQMS</span>/<span class="term">MQMS</span>) 스케줄링을 다룬다.' },
+    vm: { t:"메모리 관리 (Virtual Memory)", en:"Memory virtualization", lecs:[7,8,9,10,11,12,13],
+      d:'가상 주소를 물리 주소로 변환·보호한다. <span class="term">segmentation</span>·<span class="term">paging</span>·<span class="term">page table</span>·<span class="term">TLB</span>·<span class="term">swap space</span>·<span class="term">page replacement</span>를 관리한다.' },
+    fs: { t:"파일 시스템 (File System)", en:"Persistence", lecs:[15,16],
+      d:'파일·디렉터리를 <span class="term">inode</span>·data block·<span class="term">bitmap</span>으로 디스크에 구현한다. <span class="term">file descriptor</span>를 통해 open/read/write를 처리하고 <span class="term">path lookup</span>으로 파일을 찾는다.' },
+    sync: { t:"동기화 (Synchronization)", en:"Concurrency control", lecs:[18,19,20,21],
+      d:'임계 영역을 보호하는 도구. <span class="term">lock</span>(<span class="term">test-and-set</span>·<span class="term">CAS</span>·<span class="term">ticket lock</span>), <span class="term">condition variable</span>(wait/signal), <span class="term">semaphore</span>(P/V). 잘못 쓰면 <span class="term">deadlock</span>이 생긴다.' },
+    cpu: { t:"CPU", en:"Central Processing Unit", lecs:[3,6,11],
+      d:'명령을 실행하는 중앙처리장치. <span class="term">PC</span>·<span class="term">SP</span> 등 레지스터와 user/kernel 모드 비트를 가지며, <span class="term">MMU</span>를 통해 메모리에 접근한다. 타이머 인터럽트로 OS가 제어를 되찾는다.' },
+    registers: { t:"레지스터 (Registers)", en:"PC, SP, general", lecs:[2,3],
+      d:'<span class="term">PC</span>(다음 명령 주소)·<span class="term">SP</span>(스택 top) 등. <span class="term">context switch</span>·trap 시 <span class="term">PCB</span>/커널 스택에 저장·복원된다.' },
+    mmu: { t:"MMU", en:"Memory-Management Unit", lecs:[7,8,10],
+      d:'가상 주소를 물리 주소로 변환하는 하드웨어. <span class="term">dynamic relocation</span>(base/bound), <span class="term">segmentation</span>, <span class="term">page table</span> walk를 수행하고 보호 위반을 검사한다.' },
+    tlb: { t:"TLB", en:"Translation Lookaside Buffer", lecs:[11],
+      d:'최근 <span class="term">VA</span>→<span class="term">PA</span> 변환을 캐시하는 작은 하드웨어 캐시. hit이면 <span class="term">page table</span> 없이 즉시 변환(빠름). 성능은 <span class="term">locality</span>에 의존하고, 컨텍스트 스위치 시 flush 또는 <span class="term">ASID</span>로 구분한다.' },
+    ram: { t:"메인 메모리 (RAM)", en:"Physical memory / DRAM", lecs:[7,10,13],
+      d:'커널·<span class="term">page table</span>·프로세스의 물리 페이지(frame)가 올라가는 휘발성 메모리(<span class="term">DRAM</span>). 부족하면 일부 페이지를 디스크의 <span class="term">swap space</span>로 내보낸다.' },
+    pagetable: { t:"페이지 테이블 (Page Tables)", en:"VPN→PFN map", lecs:[10,12],
+      d:'각 프로세스의 가상 페이지(<span class="term">VPN</span>)를 물리 프레임(<span class="term">PFN</span>)으로 사상한다. <span class="term">multi-level page table</span>·<span class="term">inverted page table</span>로 크기를 줄이고, <span class="term">PTBR</span>가 위치를 가리킨다.' },
+    frames: { t:"물리 프레임 (Frames)", en:"Physical pages", lecs:[10,13],
+      d:'메모리를 고정 크기로 나눈 단위. 여러 프로세스의 페이지가 흩어져 적재되며, 꽉 차면 <span class="term">page replacement</span>(<span class="term">LRU</span>·<span class="term">Clock algorithm</span>)로 교체된다.' },
+    disk: { t:"저장장치 (HDD / SSD)", en:"Persistent storage", lecs:[14],
+      d:'전원이 꺼져도 유지되는 저장장치. <span class="term">HDD</span>는 seek+회전 지연, <span class="term">SSD</span>는 플래시+<span class="term">FTL</span>. CPU와는 <span class="term">DMA</span>·<span class="term">interrupt</span>로 통신하며, <span class="term">disk scheduling</span>으로 요청을 최적화한다.' },
+    filesystem: { t:"파일 시스템 구조", en:"On-disk structures", lecs:[15,16],
+      d:'<span class="term">superblock</span>·inode <span class="term">bitmap</span>·data bitmap·<span class="term">inode</span> 테이블·data block으로 구성. <span class="term">indirect pointer</span>로 큰 파일을 표현하고, <span class="term">hard link</span>/<span class="term">reference count</span>로 이름을 관리한다.' },
+    swap: { t:"스왑 공간 (Swap space)", en:"Beyond physical memory", lecs:[13],
+      d:'물리 메모리에서 쫓겨난 페이지를 보관하는 디스크 영역. <span class="term">present bit</span>가 0인 페이지에 접근하면 <span class="term">page fault</span>가 나고 여기서 다시 읽어온다. 과하면 <span class="term">thrashing</span>.' }
+  };
+
+  // ---- detailed internal diagrams per component (drill-down) ----
+  var DETAIL = {
+    process: '<div class="mp-detail"><h5>가상 주소 공간 레이아웃 (Virtual Address Space)</h5>'
+      + '<svg viewBox="0 0 380 250"><defs><marker id="dp" markerWidth="8" markerHeight="8" refX="4" refY="6" orient="auto"><path d="M0,0 L4,6 L8,0 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<text class="s" x="6" y="16">높은 주소 (max)</text><text class="s" x="6" y="246">0 (낮은 주소)</text>'
+      + '<rect class="b no" x="120" y="14" width="160" height="36"/><text x="200" y="33" text-anchor="middle">Stack 스택</text><text class="s" x="200" y="46" text-anchor="middle">함수호출·지역변수 (아래로 ↓)</text>'
+      + '<line class="ln" x1="200" y1="52" x2="200" y2="92" marker-end="url(#dp)"/>'
+      + '<rect class="b" x="120" y="96" width="160" height="46" stroke-dasharray="4 3"/><text class="s" x="200" y="123" text-anchor="middle">(free · 미사용)</text>'
+      + '<line class="ln" x1="200" y1="188" x2="200" y2="148" marker-end="url(#dp)"/>'
+      + '<rect class="b ok" x="120" y="146" width="160" height="38"/><text x="200" y="166" text-anchor="middle">Heap 힙</text><text class="s" x="200" y="179" text-anchor="middle">malloc (위로 ↑)</text>'
+      + '<rect class="b va" x="120" y="188" width="160" height="26"/><text x="200" y="205" text-anchor="middle">Data (정적 변수)</text>'
+      + '<rect class="b bk" x="120" y="216" width="160" height="28"/><text x="200" y="234" text-anchor="middle">Code/Text 코드</text></svg>'
+      + '<div class="d-note">프로세스가 보는 메모리는 0부터의 연속 공간 같지만 실제로는 <b>가상 주소</b>다. Stack과 Heap이 서로 마주보며 자라 그 사이 빈 공간으로 둘 다 성장한다. 이 가상 주소는 <code>MMU</code>가 페이지 테이블로 물리 주소로 변환한다.</div></div>',
+
+    cpu: '<div class="mp-detail"><h5>CPU 실행 사이클</h5><div class="d-note">매 사이클: <code>PC</code>가 가리키는 명령을 <b>fetch → decode → execute</b>. 메모리 접근은 <code>MMU</code>를 거쳐 가상→물리로 변환된다. <code>user/kernel</code> 모드 비트로 특권을 구분하고, <b>타이머 인터럽트</b>가 주기적으로 제어를 OS로 넘겨 멀티태스킹(LDE)을 가능하게 한다.</div></div>',
+
+    registers: '<div class="mp-detail"><h5>주요 레지스터</h5><div class="tbl-wrap"><table class="tbl"><tbody>'
+      + '<tr><td class="mono">PC</td><td>다음에 실행할 명령의 주소</td></tr>'
+      + '<tr><td class="mono">SP</td><td>현재 스택의 top</td></tr>'
+      + '<tr><td class="mono">범용 레지스터</td><td>연산 중간값 (eax, ebx …)</td></tr>'
+      + '<tr><td class="mono">mode bit</td><td>user(1) / kernel(0) — 특권 명령 허용 여부</td></tr>'
+      + '<tr><td class="mono">PTBR / CR3</td><td>현재 프로세스 페이지 테이블의 물리 시작 주소</td></tr>'
+      + '</tbody></table></div><div class="d-note">컨텍스트 스위치 때 이 값들을 현재 프로세스의 <b>PCB</b>(또는 커널 스택)에 저장하고 다음 프로세스 것을 복원 → 멈췄던 지점부터 정확히 이어 실행.</div></div>',
+
+    mmu: '<div class="mp-detail"><h5>주소 변환 (VA → PA)</h5>'
+      + '<svg viewBox="0 0 470 152"><defs><marker id="dm" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<text class="s" x="8" y="14">가상 주소 (VA)</text><rect class="b va" x="8" y="20" width="150" height="40"/><line x1="112" y1="20" x2="112" y2="60" class="ln"/><text x="58" y="44" text-anchor="middle">VPN</text><text x="135" y="44" text-anchor="middle">offset</text>'
+      + '<rect class="b" x="190" y="14" width="120" height="52"/><text x="250" y="36" text-anchor="middle" class="s">페이지 테이블</text><text x="250" y="52" text-anchor="middle" class="s">(PTBR 기준)</text>'
+      + '<path class="ln" d="M158,40 L188,40" marker-end="url(#dm)"/>'
+      + '<text class="s" x="320" y="84">물리 주소 (PA)</text><rect class="b pa" x="320" y="90" width="142" height="40"/><line x1="424" y1="90" x2="424" y2="130" class="ln"/><text x="372" y="114" text-anchor="middle">PFN</text><text x="445" y="114" text-anchor="middle">offset</text>'
+      + '<path class="ln" d="M250,66 L250,110 L318,110" marker-end="url(#dm)"/><text class="s" x="256" y="92">PFN 획득</text>'
+      + '<path class="ln" d="M112,60 L112,142 L372,142 L372,132" marker-end="url(#dm)"/><text class="s" x="150" y="138">offset는 그대로 복사</text></svg>'
+      + '<div class="d-note"><b>VPN</b>으로 페이지 테이블에서 <b>PFN</b>을 찾고, <b>offset</b>은 변환 없이 붙여 물리 주소를 만든다. 페이징 이전 단순 기법은 <code>base + 가상주소</code>(동적 재배치)에 <code>bound</code> 검사. 위반·miss 시 예외.</div></div>',
+
+    tlb: '<div class="mp-detail"><h5>TLB 엔트리 구성 (fully associative)</h5><div class="tbl-wrap"><table class="tbl">'
+      + '<thead><tr><th>Valid</th><th>ASID</th><th>VPN (tag)</th><th>PFN</th><th>Prot</th><th>Dirty</th></tr></thead><tbody>'
+      + '<tr><td class="c">1</td><td class="c">1</td><td class="mono">0x0000</td><td class="mono">0x10</td><td class="c">r-x</td><td class="c">0</td></tr>'
+      + '<tr><td class="c">1</td><td class="c">1</td><td class="mono">0x000F</td><td class="mono">0x08</td><td class="c">rw-</td><td class="c">1</td></tr>'
+      + '<tr><td class="c">1</td><td class="c">2</td><td class="mono">0x0000</td><td class="mono">0x55</td><td class="c">r-x</td><td class="c">0</td></tr>'
+      + '<tr><td class="c">0</td><td class="c">–</td><td class="mono">–</td><td class="mono">–</td><td class="c">–</td><td class="c">–</td></tr>'
+      + '</tbody></table></div><div class="d-note">모든 엔트리를 <b>병렬</b> 검색. <code>VPN</code>이 tag, 일치 시 <code>PFN</code>으로 즉시 변환(hit). <code>ASID</code>로 프로세스를 구분해 flush 없이 공존 — 같은 VPN 0x0000도 ASID 1·2가 서로 다른 PFN(0x10·0x55)을 가리킨다. 가득 차면 보통 <code>LRU</code> 교체.</div></div>',
+
+    ram: '<div class="mp-detail"><h5>RAM 안에는 무엇이 들어 있나</h5>'
+      + '<svg viewBox="0 0 460 64"><rect class="b bk" x="4" y="14" width="120" height="40"/><text x="64" y="38" text-anchor="middle" class="s">커널 코드·데이터</text>'
+      + '<rect class="b va" x="128" y="14" width="120" height="40"/><text x="188" y="38" text-anchor="middle" class="s">페이지 테이블들</text>'
+      + '<rect class="b ok" x="252" y="14" width="204" height="40"/><text x="354" y="38" text-anchor="middle" class="s">프로세스 페이지 (frames)</text></svg>'
+      + '<div class="d-note">RAM(DRAM)에는 커널, 각 프로세스의 <b>페이지 테이블</b>, 실제 프로세스 페이지가 함께 올라간다. 페이지 테이블도 메모리에 있어 변환 시 메모리 접근이 더 필요 → <code>TLB</code>가 이를 줄여준다.</div></div>',
+
+    pagetable: '<div class="mp-detail"><h5>① 선형 페이지 테이블 — 각 항목(PTE)의 구성</h5>'
+      + '<div class="bits"><div class="bit" style="width:62%;background:color-mix(in srgb,#2563c9 14%,var(--bg-elev))">VPN (가상 페이지 번호)<small>테이블 인덱스</small></div><div class="bit" style="width:38%;background:color-mix(in srgb,var(--ku) 14%,var(--bg-elev))">offset<small>페이지 내 위치</small></div></div>'
+      + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>VPN</th><th>Valid</th><th>Present</th><th>Prot</th><th>Dirty</th><th>PFN</th></tr></thead><tbody>'
+      + '<tr><td class="mono c">0</td><td class="c">1</td><td class="c">1</td><td class="c">r-x</td><td class="c">0</td><td class="mono">0x10 (code)</td></tr>'
+      + '<tr><td class="mono c">1</td><td class="c">1</td><td class="c">1</td><td class="c">rw-</td><td class="c">1</td><td class="mono">0x23 (heap)</td></tr>'
+      + '<tr><td class="mono c">2</td><td class="c">0</td><td class="c">–</td><td class="c">–</td><td class="c">–</td><td class="mono">— (미사용)</td></tr>'
+      + '<tr><td class="mono c">14</td><td class="c">1</td><td class="c">0</td><td class="c">rw-</td><td class="c">1</td><td class="mono">swap에 있음</td></tr>'
+      + '<tr><td class="mono c">15</td><td class="c">1</td><td class="c">1</td><td class="c">rw-</td><td class="c">0</td><td class="mono">0x08 (stack)</td></tr>'
+      + '</tbody></table></div><div class="d-note"><b>VPN으로 인덱싱</b>해 PTE를 찾는다. PTE = <code>Valid</code>(매핑 존재)·<code>Present</code>(메모리에 있나, 0이면 page fault)·<code>Prot</code>(rwx)·<code>Dirty</code>(수정됨)·<code>PFN</code>. 선형 테이블 크기 = 항목 수 × PTE 크기 → 예: 32-bit·4KB page·4B PTE = 2²⁰×4B = <b>4MB/프로세스</b> (대부분 invalid라도 자리 차지!).</div></div>'
+      + '<div class="mp-detail"><h5>② 멀티레벨 페이지 테이블 — 낭비를 줄임 (12강)</h5>'
+      + '<svg viewBox="0 0 460 178"><defs><marker id="dpt" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<rect class="b va" x="8" y="62" width="110" height="56"/><text x="63" y="86" text-anchor="middle">Page Directory</text><text x="63" y="102" text-anchor="middle" class="s">PDE[0..3]</text>'
+      + '<rect class="b ok" x="200" y="14" width="110" height="38"/><text x="255" y="38" text-anchor="middle" class="s">Page Table A</text>'
+      + '<rect class="b no" x="200" y="70" width="110" height="38" stroke-dasharray="4 3"/><text x="255" y="93" text-anchor="middle" class="s">없음 (invalid)</text>'
+      + '<rect class="b ok" x="200" y="126" width="110" height="38"/><text x="255" y="150" text-anchor="middle" class="s">Page Table B</text>'
+      + '<rect class="b pa" x="372" y="14" width="80" height="38"/><text x="412" y="38" text-anchor="middle" class="s">페이지</text>'
+      + '<rect class="b pa" x="372" y="126" width="80" height="38"/><text x="412" y="150" text-anchor="middle" class="s">페이지</text>'
+      + '<path class="ln" d="M118,80 L200,34" marker-end="url(#dpt)"/><path class="ln" d="M118,98 L200,145" marker-end="url(#dpt)"/>'
+      + '<path class="ln" d="M310,33 L372,33" marker-end="url(#dpt)"/><path class="ln" d="M310,145 L372,145" marker-end="url(#dpt)"/></svg>'
+      + '<div class="bits"><div class="bit" style="width:30%">PD index</div><div class="bit" style="width:30%">PT index</div><div class="bit" style="width:40%;background:color-mix(in srgb,var(--ku) 14%,var(--bg-elev))">offset</div></div>'
+      + '<div class="d-note">주소 공간 대부분이 비어 있으면 <b>그 영역의 페이지 테이블을 아예 만들지 않는다</b>(PDE invalid) → 선형 테이블의 낭비를 크게 줄인다. 대신 변환에 메모리 접근이 한 번 더 필요(→ TLB로 보완).</div></div>',
+
+    frames: '<div class="mp-detail"><h5>물리 메모리 = 고정 크기 프레임의 배열</h5>'
+      + '<svg viewBox="0 0 464 84">'
+      + '<rect class="b bk" x="4" y="14" width="54" height="46"/><text x="31" y="34" text-anchor="middle" class="s">frame0</text><text x="31" y="50" text-anchor="middle" class="s">kernel</text>'
+      + '<rect class="b ok" x="61" y="14" width="54" height="46"/><text x="88" y="34" text-anchor="middle" class="s">frame1</text><text x="88" y="50" text-anchor="middle" class="s">P1:VPN0</text>'
+      + '<rect class="b va" x="118" y="14" width="54" height="46"/><text x="145" y="34" text-anchor="middle" class="s">frame2</text><text x="145" y="50" text-anchor="middle" class="s">P2:VPN3</text>'
+      + '<rect class="b" x="175" y="14" width="54" height="46" stroke-dasharray="4 3"/><text x="202" y="40" text-anchor="middle" class="s">free</text>'
+      + '<rect class="b ok" x="232" y="14" width="54" height="46"/><text x="259" y="34" text-anchor="middle" class="s">frame4</text><text x="259" y="50" text-anchor="middle" class="s">P1:VPN1</text>'
+      + '<rect class="b va" x="289" y="14" width="54" height="46"/><text x="316" y="34" text-anchor="middle" class="s">frame5</text><text x="316" y="50" text-anchor="middle" class="s">P2:VPN0</text>'
+      + '<rect class="b" x="346" y="14" width="54" height="46" stroke-dasharray="4 3"/><text x="373" y="40" text-anchor="middle" class="s">free</text>'
+      + '<rect class="b ok" x="403" y="14" width="54" height="46"/><text x="430" y="34" text-anchor="middle" class="s">frame7</text><text x="430" y="50" text-anchor="middle" class="s">P1:stack</text></svg>'
+      + '<div class="lgd"><span><i style="background:color-mix(in srgb,var(--tip) 18%,var(--bg-elev));border-color:var(--tip)"></i>프로세스1</span><span><i style="background:color-mix(in srgb,#2563c9 16%,var(--bg-elev));border-color:#2563c9"></i>프로세스2</span><span><i style="background:color-mix(in srgb,#c2410c 16%,var(--bg-elev));border-color:#c2410c"></i>커널</span></div>'
+      + '<div class="d-note">물리 메모리는 페이지와 같은 크기의 <b>프레임</b>으로 나뉜다. 여러 프로세스의 페이지가 <b>비연속적으로 흩어져</b> 적재(외부 단편화 없음)되고, 각 프로세스의 페이지 테이블이 자기 VPN→PFN을 기억한다. 꽉 차면 LRU/Clock으로 교체해 swap으로 내보낸다.</div></div>',
+
+    swap: '<div class="mp-detail"><h5>present 비트와 page fault</h5>'
+      + '<svg viewBox="0 0 440 120"><defs><marker id="dsw" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<rect class="b va" x="8" y="10" width="130" height="30"/><text x="73" y="30" text-anchor="middle" class="s">PTE: present=1</text>'
+      + '<rect class="b ok" x="190" y="6" width="120" height="38"/><text x="250" y="30" text-anchor="middle" class="s">RAM 프레임</text>'
+      + '<path class="ln" d="M138,25 L188,25" marker-end="url(#dsw)"/><text class="s" x="143" y="18">바로 접근</text>'
+      + '<rect class="b va" x="8" y="74" width="130" height="30"/><text x="73" y="94" text-anchor="middle" class="s">PTE: present=0</text>'
+      + '<rect class="b no" x="190" y="70" width="120" height="38"/><text x="250" y="86" text-anchor="middle" class="s">디스크 swap</text><text x="250" y="100" text-anchor="middle" class="s">→ page fault!</text>'
+      + '<rect class="b ok" x="330" y="70" width="104" height="38"/><text x="382" y="93" text-anchor="middle" class="s">RAM에 적재</text>'
+      + '<path class="ln" d="M138,89 L188,89" marker-end="url(#dsw)"/><path class="ln" d="M310,89 L330,89" marker-end="url(#dsw)"/></svg>'
+      + '<div class="d-note"><code>present=1</code>이면 RAM에서 바로 접근. <code>present=0</code>이면 페이지가 swap(디스크)에 있다는 뜻 → <b>page fault</b> → OS가 디스크에서 읽어 빈 프레임에 적재(필요시 LRU 교체) → PTE 갱신 후 명령 재실행. 너무 잦으면 <code>thrashing</code>.</div></div>',
+
+    sched: '<div class="mp-detail"><h5>MLFQ — 우선순위 큐 구조 (5강)</h5>'
+      + '<svg viewBox="0 0 440 152"><defs><marker id="dsc" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<text class="s" x="6" y="26">높은↑</text>'
+      + '<rect class="b ok" x="110" y="10" width="270" height="30"/><text x="124" y="30">Q2</text><rect class="b" x="168" y="16" width="32" height="18"/><rect class="b" x="206" y="16" width="32" height="18"/>'
+      + '<rect class="b va" x="110" y="56" width="270" height="30"/><text x="124" y="76">Q1</text><rect class="b" x="168" y="62" width="32" height="18"/>'
+      + '<rect class="b" x="110" y="102" width="270" height="30"/><text x="124" y="122">Q0</text><rect class="b" x="168" y="108" width="32" height="18"/><rect class="b" x="206" y="108" width="32" height="18"/>'
+      + '<text class="s" x="6" y="122">낮은↓</text>'
+      + '<path class="ln" d="M384,25 C414,50 414,90 384,116" marker-end="url(#dsc)"/><text class="s" x="392" y="60">타임슬라이스</text><text class="s" x="392" y="74">소진→강등</text>'
+      + '<path class="ln" d="M104,117 C70,85 70,42 104,26" marker-end="url(#dsc)"/><text class="s" x="22" y="74">주기적</text><text class="s" x="26" y="88">boost↑</text></svg>'
+      + '<div class="d-note">새 작업은 최상위 큐에서 시작. 타임슬라이스를 다 쓰면 <b>강등(↓)</b>, I/O로 양보하면 우선순위 유지 → 짧은·상호작용 작업이 빨라짐(좋은 response). starvation 방지로 주기적 <b>boost(↑)</b>. 지표: <code>turnaround</code>·<code>response</code> time.</div></div>',
+
+    sync: '<div class="mp-detail"><h5>세마포어 = 정수 값 + 대기 큐</h5>'
+      + '<svg viewBox="0 0 440 110"><defs><marker id="dsy" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<rect class="b pa" x="8" y="34" width="72" height="44"/><text x="44" y="52" text-anchor="middle" class="s">value</text><text x="44" y="70" text-anchor="middle">= -2</text>'
+      + '<rect class="b no" x="150" y="16" width="90" height="26"/><text x="195" y="34" text-anchor="middle" class="s">Thread C (wait)</text>'
+      + '<rect class="b no" x="150" y="48" width="90" height="26"/><text x="195" y="66" text-anchor="middle" class="s">Thread D (wait)</text>'
+      + '<text class="s" x="150" y="92">대기 큐 · |value| = 잠든 스레드 수</text>'
+      + '<path class="ln" d="M80,52 L150,32" marker-end="url(#dsy)"/>'
+      + '<text class="s" x="262" y="36">P(wait): value-- · &lt;0이면 잠듦</text><text class="s" x="262" y="58">V(post): value++ · 큐에서 깨움</text></svg>'
+      + '<div class="d-note">초기값에 따라: <b>1</b>=락(상호 배제), <b>0</b>=순서 맞추기, <b>N</b>=자원 N개 카운팅. 음수 값의 절댓값 = 대기 중 스레드 수. <code>condition variable</code>도 wait 큐를 갖되 항상 락과 함께 <b>while</b>로 조건 재검사.</div></div>',
+
+    thread: '<div class="mp-detail"><h5>공유 데이터 경쟁 — counter++ 는 원자적이지 않다</h5><div class="tbl-wrap"><table class="tbl">'
+      + '<thead><tr><th>시간</th><th>Thread 1</th><th>Thread 2</th><th>counter</th></tr></thead><tbody>'
+      + '<tr><td class="c">1</td><td>load (eax=50)</td><td></td><td class="mono c">50</td></tr>'
+      + '<tr><td class="c">2</td><td>add (eax=51)</td><td></td><td class="mono c">50</td></tr>'
+      + '<tr><td class="c">3</td><td>—인터럽트→</td><td>load (eax=50)</td><td class="mono c">50</td></tr>'
+      + '<tr><td class="c">4</td><td></td><td>add (eax=51)</td><td class="mono c">50</td></tr>'
+      + '<tr><td class="c">5</td><td>store</td><td></td><td class="mono c">51</td></tr>'
+      + '<tr><td class="c">6</td><td></td><td>store</td><td class="mono c">51 ❌</td></tr>'
+      + '</tbody></table></div><div class="d-note">두 스레드가 같은 주소 공간(heap)의 <code>counter</code>를 공유. <code>counter++</code>는 load→add→store 3단계라 인터리빙되면 한 번의 증가가 사라진다(기대 52, 결과 51 = <b>lost update</b>). 이 <code>race condition</code>을 막으려 임계 영역을 <code>lock</code>으로 보호한다.</div></div>',
+
+    kernel: '<div class="mp-detail"><h5>시스템 콜 = user→kernel 모드 전환 (trap)</h5>'
+      + '<svg viewBox="0 0 440 120"><defs><marker id="dk" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<text class="s" x="8" y="14">① trap (syscall 번호)</text><rect class="b va" x="8" y="18" width="120" height="36"/><text x="68" y="40" text-anchor="middle" class="s">User program</text>'
+      + '<rect class="b bk" x="290" y="18" width="140" height="36"/><text x="360" y="40" text-anchor="middle" class="s">Kernel handler</text>'
+      + '<rect class="b" x="150" y="62" width="140" height="30"/><text x="220" y="82" text-anchor="middle" class="s">trap table (번호→핸들러)</text>'
+      + '<path class="ln" d="M128,30 L150,30 L150,62" marker-end="url(#dk)"/>'
+      + '<path class="ln" d="M290,77 L360,77 L360,54" marker-end="url(#dk)"/><text class="s" x="298" y="108">② 핸들러 실행</text>'
+      + '<path class="ln" d="M290,36 L130,36" marker-end="url(#dk)" opacity=".55"/><text class="s" x="150" y="50">③ return-from-trap</text></svg>'
+      + '<div class="d-note">프로그램은 <code>user mode</code>에서 돌다 <b>trap</b>으로 커널 진입(<code>kernel mode</code>). 하드웨어가 trap table에서 번호에 맞는 핸들러를 실행, 끝나면 <b>return-from-trap</b>으로 복귀. 모드 비트로 특권을 보호한다.</div></div>',
+
+    vm: '<div class="mp-detail"><h5>메모리 가상화: 가상 → 물리 매핑</h5>'
+      + '<svg viewBox="0 0 440 104"><defs><marker id="dv" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<text x="63" y="16" class="s">가상 주소공간</text><rect class="b va" x="8" y="22" width="110" height="64"/><text x="63" y="58" text-anchor="middle" class="s">VPN 0..N</text>'
+      + '<rect class="b" x="175" y="36" width="90" height="40"/><text x="220" y="60" text-anchor="middle" class="s">페이지 테이블</text>'
+      + '<text x="375" y="16" class="s">물리 메모리</text><rect class="b pa" x="320" y="22" width="110" height="64"/><text x="375" y="58" text-anchor="middle" class="s">frames</text>'
+      + '<path class="ln" d="M118,56 L173,56" marker-end="url(#dv)"/><path class="ln" d="M265,56 L318,56" marker-end="url(#dv)"/></svg>'
+      + '<div class="d-note">OS는 프로세스마다 <code>page table</code>로 가상 페이지를 물리 프레임에 매핑하고 <code>MMU</code>/<code>TLB</code>로 변환한다. 부족하면 <code>swap</code>으로 확장. 세그먼테이션·페이징·빈 공간 관리가 모두 여기 속한다.</div></div>',
+
+    fs: '<div class="mp-detail"><h5>파일 읽기에 필요한 디스크 접근</h5><div class="d-note"><code>open("/a/b")</code>: 루트 inode → 디렉터리 데이터 → a inode → a 데이터 → b inode … <b>경로를 한 단계씩</b> 따라간다(path lookup). 이후 <code>read</code>는 inode에서 데이터 블록 위치를 찾아 읽고 접근시간을 갱신한다. 경로가 깊을수록 I/O가 많아져 <b>캐싱</b>이 중요하다.</div></div>',
+
+    filesystem: '<div class="mp-detail"><h5>① 디스크 위 파일 시스템 배치 (블록 단위)</h5>'
+      + '<svg viewBox="0 0 464 64">'
+      + '<rect class="b bk" x="4" y="16" width="34" height="40"/><text x="21" y="40" text-anchor="middle" class="s">S</text>'
+      + '<rect class="b no" x="40" y="16" width="42" height="40"/><text x="61" y="36" text-anchor="middle" class="s">inode</text><text x="61" y="48" text-anchor="middle" class="s">bmap</text>'
+      + '<rect class="b no" x="84" y="16" width="42" height="40"/><text x="105" y="36" text-anchor="middle" class="s">data</text><text x="105" y="48" text-anchor="middle" class="s">bmap</text>'
+      + '<rect class="b va" x="128" y="16" width="118" height="40"/><text x="187" y="40" text-anchor="middle" class="s">inode 테이블</text>'
+      + '<rect class="b ok" x="248" y="16" width="212" height="40"/><text x="354" y="40" text-anchor="middle" class="s">data region (데이터 블록들)</text></svg>'
+      + '<div class="d-note"><code>S</code>=superblock(전체 정보) · <b>inode/data bitmap</b>(빈 자원 추적) · <b>inode 테이블</b>(파일 메타데이터) · <b>data region</b>(실제 내용). 보통 한 블록 4KB.</div></div>'
+      + '<div class="mp-detail"><h5>② inode 구조 — 다중 레벨 인덱스 (16강)</h5>'
+      + '<svg viewBox="0 0 470 196"><defs><marker id="dfs" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<rect class="b va" x="8" y="18" width="150" height="170"/><text x="83" y="36" text-anchor="middle">inode</text>'
+      + '<text class="s" x="16" y="54">type·size·perm</text><text class="s" x="16" y="68">link count·시간</text>'
+      + '<rect class="b" x="16" y="78" width="134" height="18"/><text class="s" x="22" y="91">direct ptr ×12</text>'
+      + '<rect class="b" x="16" y="100" width="134" height="18"/><text class="s" x="22" y="113">single indirect</text>'
+      + '<rect class="b" x="16" y="122" width="134" height="18"/><text class="s" x="22" y="135">double indirect</text>'
+      + '<rect class="b" x="16" y="144" width="134" height="18"/><text class="s" x="22" y="157">triple indirect</text>'
+      + '<rect class="b ok" x="330" y="18" width="120" height="48"/><text x="390" y="46" text-anchor="middle" class="s">데이터 블록 ×12</text>'
+      + '<rect class="b" x="222" y="100" width="86" height="34"/><text x="265" y="120" text-anchor="middle" class="s">포인터 블록</text>'
+      + '<rect class="b ok" x="350" y="96" width="100" height="18"/><text x="400" y="109" text-anchor="middle" class="s">데이터 블록</text>'
+      + '<rect class="b ok" x="350" y="120" width="100" height="18"/><text x="400" y="133" text-anchor="middle" class="s">데이터 블록</text>'
+      + '<path class="ln" d="M150,87 L330,44" marker-end="url(#dfs)"/><path class="ln" d="M150,109 L222,116" marker-end="url(#dfs)"/>'
+      + '<path class="ln" d="M308,110 L350,105" marker-end="url(#dfs)"/><path class="ln" d="M308,122 L350,128" marker-end="url(#dfs)"/></svg>'
+      + '<div class="d-note">작은 파일은 <b>direct 포인터</b>로 바로, 큰 파일은 <b>indirect</b>(포인터 블록을 한 번 더 거침)로 표현 → 작은 파일은 빠르고 큰 파일도 지원. 최대 크기 = (direct + 단일×N + 이중×N² + 삼중×N³) × 블록크기.</div></div>',
+
+    disk: '<div class="mp-detail"><h5>HDD 구조와 접근 시간</h5>'
+      + '<svg viewBox="0 0 330 184"><defs><marker id="dd" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>'
+      + '<circle cx="100" cy="92" r="80" class="b"/><circle cx="100" cy="92" r="56" class="b" fill="none"/><circle cx="100" cy="92" r="32" class="b" fill="none"/><circle cx="100" cy="92" r="8" class="pa"/>'
+      + '<path d="M100,92 L164,54 A80,80 0 0,1 168,84 Z" class="pa"/><text class="s" x="150" y="44">sector</text>'
+      + '<rect class="b" x="200" y="86" width="120" height="12"/><text class="s" x="260" y="80" text-anchor="middle">disk head (arm)</text>'
+      + '<path class="ln" d="M200,92 L116,88" marker-end="url(#dd)"/></svg>'
+      + '<div class="d-note"><b>접근 시간 = seek</b>(헤드를 트랙으로 이동) <b>+ rotational delay</b>(섹터가 헤드 밑으로 회전) <b>+ transfer</b>(읽기/쓰기). 그래서 <code>disk scheduling</code>(SSTF·SCAN)으로 이동을 줄인다. <b>SSD</b>는 기계적 이동이 없다 — 플래시 page를 읽고/쓰고 block 단위로 지운다(쓰기 전 erase). <code>FTL</code>이 논리→물리 매핑·wear leveling을 담당.</div></div>'
+  };
+
+  var SCEN = {
+    fork: { label:"프로세스 생성 (fork/exec)", steps:[
+      { f:["process"], dia:"process", lec:2, cap:"부모 프로세스가 실행 중. 자신만의 주소 공간(code·heap·stack)과 PCB·열린 파일을 갖는다." },
+      { f:["process"], dia:"registers", lec:2, cap:"부모가 fork()를 호출(시스템 콜). 커널이 부모의 PCB를 복사해 자식의 PCB·PID·레지스터(PC 포함)를 만든다." },
+      { f:["kernel"], a:["arrow-syscall"], dia:"kernel", lec:2, cap:"trap으로 커널 진입. 커널이 자식의 주소 공간을 부모와 동일하게 복제한다 (현대 OS는 copy-on-write로 실제 복사는 쓰기 전까지 지연)." },
+      { f:["process"], dia:"process", lec:2, cap:"fork() 반환: 부모는 자식 PID(>0), 자식은 0을 받는다 → 같은 코드가 if(pid==0){…}로 부모/자식 경로로 갈라진다." },
+      { f:["process"], dia:"process", lec:2, cap:"보통 자식은 곧바로 exec()로 자기 주소 공간을 새 프로그램 이미지로 통째 교체한다 (= 셸이 명령어를 실행하는 방식)." }
+    ]},
+    sys: { label:"시스템 콜 & 보호", steps:[
+      { f:["process"], dia:"registers", lec:1, cap:"사용자 프로그램은 user mode(mode bit=1)로 실행 — I/O·페이지 테이블 변경 같은 특권 명령은 금지된다." },
+      { f:["process"], dia:"kernel", lec:3, cap:"read() 같은 라이브러리 함수가 내부에서 trap 명령을 실행하며 시스템 콜 번호를 들고 커널로 진입을 시도한다." },
+      { f:["kernel"], a:["arrow-syscall"], dia:"kernel", lec:3, cap:"하드웨어가 mode를 kernel로 바꾸고, trap table에서 그 번호에 등록된 핸들러 주소로만 점프한다 (사용자가 임의 커널 주소로 못 뛰게 보호)." },
+      { f:["kernel"], dia:"kernel", lec:3, cap:"kernel mode에서 권한을 확인하고 요청을 수행 — 이때만 특권 명령이 허용된다." },
+      { f:["process"], a:["arrow-syscall"], dia:"registers", lec:3, cap:"return-from-trap: 저장해둔 PC·레지스터를 복원하고 user mode로 복귀해 다음 명령부터 계속 실행." }
+    ]},
+    ctx: { label:"컨텍스트 스위치", steps:[
+      { f:["cpu"], dia:"cpu", lec:3, cap:"프로세스 A가 실행 중. OS는 미리 타이머 인터럽트를 주기적으로 걸어 두었다 (CPU 독점 방지)." },
+      { f:["cpu","kernel"], dia:"kernel", lec:3, cap:"타이머 인터럽트 발생 → trap으로 커널 진입, 제어가 강제로 OS로 넘어온다." },
+      { f:["sched","registers"], dia:"registers", lec:3, cap:"커널이 A의 레지스터(PC·SP·범용)를 A의 PCB에 저장한다." },
+      { f:["sched"], dia:"sched", lec:4, cap:"스케줄러가 다음에 실행할 프로세스 B를 고른다 (RR·MLFQ 등 정책)." },
+      { f:["cpu","registers"], dia:"registers", lec:3, cap:"B의 PCB에서 레지스터를 복원하고 return-from-trap → B가 멈췄던 지점부터 이어 실행된다." },
+      { f:["tlb"], dia:"tlb", lec:11, cap:"B는 A와 다른 주소 공간 → TLB의 A 변환이 남아 있으면 위험. flush하거나 ASID로 프로세스를 구분해야 한다." }
+    ]},
+    sched: { label:"스케줄링 결정", steps:[
+      { f:["sched"], dia:"sched", lec:4, cap:"여러 작업이 ready 큐에서 대기. 평가 지표: turnaround time(완료−도착)과 response time(첫 실행까지)." },
+      { f:["sched"], dia:"sched", lec:4, cap:"FIFO는 도착 순서대로 — 긴 작업이 앞에 오면 짧은 작업들이 줄줄이 기다린다(convoy effect)." },
+      { f:["sched"], dia:"sched", lec:4, cap:"SJF/STCF는 (잔여)최단 작업을 먼저 → 평균 turnaround 최소. 단점: 실행 길이를 미리 알아야 하고, RR과 달리 response가 나쁠 수 있다." },
+      { f:["sched"], dia:"sched", lec:5, cap:"현실적 해법 MLFQ: 타임슬라이스를 다 쓰면 강등↓, I/O로 양보하면 우선순위 유지 → response·turnaround를 모두 잡는다." },
+      { f:["sched"], dia:"sched", lec:5, cap:"starvation 방지를 위해 주기적으로 모든 작업을 최상위로 boost↑. (누적 사용량으로 강등해 gaming도 방지)" },
+      { f:["cpu","registers"], dia:"registers", lec:6, cap:"멀티프로세서면 캐시 친화성(같은 CPU 유지) + 부하 분산을 함께 고려한다 (단일 큐 SQMS vs 다중 큐 MQMS)." }
+    ]},
+    seg: { label:"세그먼테이션 변환", steps:[
+      { f:["cpu","registers"], dia:"process", lec:8, cap:"단일 base/bound 재배치는 heap과 stack 사이의 거대한 빈 공간까지 통째로 적재해 메모리를 낭비한다." },
+      { f:["cpu"], dia:"mmu", lec:8, cap:"세그먼테이션: 가상 주소 상위 비트로 세그먼트(00 code / 01 heap / 11 stack)를 고른다." },
+      { f:["mmu"], dia:"mmu", lec:8, cap:"MMU가 그 세그먼트의 base를 더하고 bound와 비교 — offset이 크기를 넘으면 segmentation fault!" },
+      { f:["mmu","frames"], a:["arrow-mem"], dia:"frames", lec:8, cap:"유효하면 물리 주소 = base + offset. 스택은 음수 방향으로 자라므로 별도 처리한다." },
+      { f:["frames"], dia:"frames", lec:8, cap:"세그먼트별로 따로 배치 → 보호·공유엔 유리하지만, 가변 크기라 외부 단편화가 생긴다 (페이징이 등장하는 이유)." }
+    ]},
+    mem: { label:"페이징 주소 변환 (TLB)", steps:[
+      { f:["cpu","registers"], dia:"pagetable", lec:10, cap:"CPU가 가상 주소 접근. 페이징은 주소를 [VPN | offset]으로 나눈다 (고정 크기 페이지 → 외부 단편화 없음)." },
+      { f:["mmu","tlb"], dia:"tlb", lec:11, cap:"MMU가 먼저 TLB(최근 VPN→PFN 변환 캐시)를 병렬 검색한다." },
+      { f:["tlb","frames"], a:["arrow-mem"], dia:"tlb", lec:11, cap:"TLB hit → PFN 즉시 획득, 페이지 테이블 생략. 메모리 1회로 끝(빠른 경로). hit rate는 프로그램의 locality에 좌우된다." },
+      { f:["mmu","pagetable"], a:["arrow-mem"], dia:"pagetable", lec:10, cap:"TLB miss → RAM의 페이지 테이블을 VPN으로 인덱싱해 PTE(PFN)를 읽는다 (메모리 접근 1회 추가)." },
+      { f:["tlb"], dia:"tlb", lec:11, cap:"찾은 변환을 TLB에 채우고 명령을 재시도 → 이번엔 hit. (CISC는 HW가, RISC는 trap으로 OS가 이 채움을 처리)" },
+      { f:["frames"], a:["arrow-mem"], dia:"mmu", lec:10, cap:"최종 물리 주소 = (PFN ≪ shift) | offset. offset은 변환 없이 그대로 붙는다." }
+    ]},
+    multilevel: { label:"멀티레벨 페이지 워크", steps:[
+      { f:["cpu","registers"], dia:"pagetable", lec:12, cap:"선형 페이지 테이블은 프로세스당 수 MB(32-bit·4KB·4B PTE → 4MB). 멀티레벨은 주소를 [PD index | PT index | offset]으로 더 잘게 나눈다." },
+      { f:["mmu","pagetable"], a:["arrow-mem"], dia:"pagetable", lec:12, cap:"① PTBR + PD index로 페이지 디렉터리에서 PDE를 읽는다 (메모리 접근 1회째)." },
+      { f:["pagetable"], dia:"pagetable", lec:12, cap:"PDE가 invalid면 그 영역의 페이지 테이블 자체가 존재하지 않는다 → 미사용 영역의 테이블을 안 만들어 메모리를 크게 절약." },
+      { f:["pagetable"], a:["arrow-mem"], dia:"pagetable", lec:12, cap:"② valid면 PT index로 해당 페이지 테이블에서 PTE(PFN)를 읽는다 (메모리 접근 2회째)." },
+      { f:["frames"], a:["arrow-mem"], dia:"frames", lec:12, cap:"③ PFN+offset으로 물리 프레임 접근. 변환 비용이 커진 만큼 TLB가 더 중요해진다 (hit이면 이 walk 전부 생략)." }
+    ]},
+    pf: { label:"페이지 폴트 & 스와핑", steps:[
+      { f:["cpu","mmu","pagetable"], dia:"pagetable", lec:13, cap:"PTE의 present 비트가 0 — 페이지가 물리 메모리에 없다 (디스크 swap에 보관 중)." },
+      { f:["mmu","kernel","vm"], a:["arrow-mem"], dia:"swap", lec:13, cap:"하드웨어가 page fault 예외를 발생 → OS의 메모리 관리로 trap." },
+      { f:["vm","frames"], dia:"frames", lec:13, cap:"메모리가 꽉 찼으면 내보낼 희생 페이지를 고른다: OPT를 근사하는 LRU/Clock(use 비트)." },
+      { f:["frames","swap","disk"], a:["arrow-disk"], dia:"swap", lec:13, cap:"희생 페이지가 dirty면 swap에 기록(아니면 그냥 버림), 그 자리에 필요한 페이지를 디스크에서 읽어온다 (느림 → 비싼 연산)." },
+      { f:["frames","pagetable"], a:["arrow-disk","arrow-mem"], dia:"pagetable", lec:13, cap:"PTE의 PFN·present를 갱신하고 명령을 재실행. fault가 너무 잦으면 thrashing — AMAT가 폭증한다." }
+    ]},
+    diskio: { label:"디스크 I/O & DMA", steps:[
+      { f:["cpu","kernel"], dia:"disk", lec:14, cap:"커널이 디스크에 블록 읽기를 요청. 상태 확인은 폴링(CPU 낭비) 대신 인터럽트 방식을 선호한다." },
+      { f:["disk"], a:["arrow-io"], dia:"disk", lec:14, cap:"HDD 접근시간 = seek(헤드를 트랙으로) + 회전 지연(섹터가 헤드 밑으로) + 전송. seek/회전이 큰 비용." },
+      { f:["disk"], dia:"disk", lec:14, cap:"여러 요청은 디스크 스케줄링(SSTF·SCAN/elevator)으로 순서를 재배열해 총 seek를 줄인다." },
+      { f:["disk","frames"], a:["arrow-disk"], dia:"frames", lec:14, cap:"DMA 컨트롤러가 디스크↔메모리 전송을 CPU 대신 수행 → CPU는 그동안 다른 일을 한다." },
+      { f:["disk"], dia:"disk", lec:14, cap:"SSD는 기계적 이동이 없다 — 플래시 page 읽기/쓰기, block 단위 erase(쓰기 전 지워야), FTL이 매핑·wear leveling 담당." }
+    ]},
+    file: { label:"파일 읽기", steps:[
+      { f:["process","kernel"], a:["arrow-syscall"], dia:"kernel", lec:15, cap:"open()/read() 시스템 콜. fd(파일 디스크립터)가 연 파일(현재 offset 등)을 가리킨다." },
+      { f:["fs","filesystem"], dia:"filesystem", lec:16, cap:"경로 /a/b 탐색(path lookup): 루트 inode→디렉터리 데이터→a inode→a 데이터→b inode … 단계마다 디스크를 읽는다." },
+      { f:["fs","filesystem"], dia:"filesystem", lec:16, cap:"찾은 inode에서 데이터 블록 위치를 파악한다 — 큰 파일은 indirect 포인터(포인터 블록)를 한 번 더 거친다." },
+      { f:["disk","filesystem"], a:["arrow-io"], dia:"disk", lec:16, cap:"디스크에서 해당 데이터 블록을 읽는다 (디스크 스케줄링 적용)." },
+      { f:["frames","disk"], a:["arrow-disk"], dia:"frames", lec:16, cap:"DMA로 메모리 버퍼에 복사하고 inode 접근시간을 갱신. 자주 쓰는 블록·inode는 캐시 → 다음 접근을 가속한다." }
+    ]},
+    lock: { label:"락 획득 (test-and-set)", steps:[
+      { f:["thread","frames"], dia:"thread", lec:18, cap:"두 스레드가 공유 counter를 동시에 ++. load/add/store가 인터리빙되면 한 번의 증가가 사라진다(lost update)." },
+      { f:["sync"], dia:"sync", lec:18, cap:"해결: 임계 영역을 락으로 보호. 단, 단순 flag(검사 후 세팅)는 그 사이에 인터리빙돼 둘 다 들어가 깨진다." },
+      { f:["sync"], dia:"sync", lec:18, cap:"test-and-set: flag를 읽고 동시에 1로 세팅하는 원자적 HW 명령. 0이었으면 락 획득, 1이었으면 계속 spin." },
+      { f:["sync","thread"], dia:"sync", lec:18, cap:"spin은 낭비·불공정 → ticket lock(번호표로 순서 보장), 또는 spin 대신 park/unpark(재워서 CPU 절약)·futex." },
+      { f:["thread","frames"], dia:"thread", lec:18, cap:"락을 쥔 스레드만 임계 영역에서 안전하게 수정하고, 끝나면 release해 다음 스레드를 들인다." }
+    ]},
+    prodcons: { label:"생산자-소비자", steps:[
+      { f:["thread"], dia:"thread", lec:19, cap:"유한 버퍼: 생산자가 채우고 소비자가 비운다. 버퍼가 가득/비면 기다려야 한다." },
+      { f:["sync"], dia:"sync", lec:19, cap:"조건 변수: 가득이면 생산자가 wait()로 잠들며 락을 반납, 소비자가 소비 후 signal()로 깨운다." },
+      { f:["sync"], dia:"sync", lec:19, cap:"깨어난 뒤 조건은 if가 아니라 while로 다시 검사해야 한다 — Mesa semantics(깨워졌어도 그 사이 조건이 또 바뀔 수 있음)." },
+      { f:["sync"], dia:"sync", lec:20, cap:"세마포어 버전: empty/full 카운팅 세마포어가 빈 칸·찬 칸 수를 추적하고, mutex(이진 세마포어)로 버퍼 접근을 보호한다." },
+      { f:["sync"], dia:"sync", lec:20, cap:"P/V 순서를 틀리면(mutex를 empty/full보다 먼저 잡으면) deadlock. 순서가 정답을 가른다." }
+    ]}
+  };
+
+  // ---- per-scenario mini simulators ----
+  var cell = "display:inline-flex;align-items:center;justify-content:center;width:42px;height:34px;border:1px solid var(--border-strong);border-radius:6px;font-family:var(--mono);font-size:13px;margin:2px;background:var(--bg-elev)";
+  var SIM = {
+    fork: { html:'<div class="sim"><div class="sim-title">fork() 시뮬레이터</div><div class="sim-sub">살아있는 모든 프로세스가 fork()를 호출하면 개수가 2배! (n라운드 → 2ⁿ개) — printf("hello")는 몇 번 찍힐까?</div><div class="controls"><button class="btn" data-a="f">전체 fork() 1라운드</button><button class="btn ghost" data-a="r">↺ 초기화</button></div><div class="stats"><div class="stat"><div class="v" data-f="rd">0</div><div class="l">fork 라운드</div></div><div class="stat"><div class="v" data-f="c">1</div><div class="l">프로세스 수</div></div></div><div class="log" data-f="log">프로세스 1개(부모)에서 시작.</div></div>',
+      init:function(r){var rd=0,c=1,q=function(s){return r.querySelector(s);};function u(){q("[data-f=rd]").textContent=rd;q("[data-f=c]").textContent=c;}
+        q("[data-a=f]").onclick=function(){rd++;c*=2;q("[data-f=log]").textContent="라운드 "+rd+": 각 프로세스가 fork() → 총 "+c+"개 (2^"+rd+"). printf가 "+c+"번 출력된다.";u();};
+        q("[data-a=r]").onclick=function(){rd=0;c=1;q("[data-f=log]").textContent="프로세스 1개(부모)에서 시작.";u();};} },
+
+    sys: { html:'<div class="sim"><div class="sim-title">user ↔ kernel 모드 전환</div><div class="sim-sub">단계를 진행하며 모드 비트와 수행 주체가 어떻게 바뀌는지 보세요.</div><div class="stats"><div class="stat"><div class="v" data-f="m">USER</div><div class="l">현재 모드</div></div><div class="stat"><div class="v" data-f="w" style="font-size:16px">프로그램</div><div class="l">수행 주체</div></div></div><div class="controls"><button class="btn" data-a="n">▶ 다음 단계</button><button class="btn ghost" data-a="r">↺</button></div><div class="log" data-f="log">사용자 코드 실행 중 (read() 호출 직전).</div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var S=[["USER","프로그램","사용자 코드 실행 중 (read() 호출 직전)."],["USER→KERNEL","하드웨어","trap! mode 비트 0으로, trap table에서 핸들러 주소 찾기."],["KERNEL","OS","커널이 권한 확인 후 read 요청 처리 (특권 명령 허용)."],["KERNEL→USER","하드웨어","return-from-trap, 레지스터 복원·mode 비트 1로."],["USER","프로그램","사용자 모드로 복귀, 다음 명령부터 계속."]];var i=0;function u(){q("[data-f=m]").textContent=S[i][0];q("[data-f=w]").textContent=S[i][1];q("[data-f=log]").textContent=(i+1)+"/5 · "+S[i][2];}
+        q("[data-a=n]").onclick=function(){i=(i+1)%S.length;u();};q("[data-a=r]").onclick=function(){i=0;u();};u();} },
+
+    ctx: { html:'<div class="sim"><div class="sim-title">컨텍스트 스위치</div><div class="sim-sub">"명령 실행"으로 현재 프로세스 PC를 올리고, "타이머 인터럽트"로 전환 — PC가 PCB에 저장·복원됩니다.</div><div class="stats"><div class="stat"><div class="v" data-f="run">A</div><div class="l">CPU 실행 중</div></div><div class="stat"><div class="v" data-f="a">100</div><div class="l">PCB A · PC</div></div><div class="stat"><div class="v" data-f="b">500</div><div class="l">PCB B · PC</div></div></div><div class="controls"><button class="btn" data-a="run">명령 실행 (PC+4)</button><button class="btn" data-a="ctx">⏱ 타이머 인터럽트</button><button class="btn ghost" data-a="r">↺</button></div><div class="log" data-f="log"></div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var run="A",pc={A:100,B:500};function u(){q("[data-f=run]").textContent=run;q("[data-f=a]").textContent=pc.A;q("[data-f=b]").textContent=pc.B;}
+        q("[data-a=run]").onclick=function(){pc[run]+=4;q("[data-f=log]").textContent=run+" 실행: PC → "+pc[run];u();};
+        q("[data-a=ctx]").onclick=function(){var o=run==="A"?"B":"A";q("[data-f=log]").textContent=run+"의 PC("+pc[run]+")를 PCB에 저장 → "+o+" 복원(PC "+pc[o]+"). 이제 "+o+" 실행.";run=o;u();};
+        q("[data-a=r]").onclick=function(){run="A";pc={A:100,B:500};q("[data-f=log]").textContent="";u();};u();} },
+
+    sched: { html:'<div class="sim"><div class="sim-title">스케줄링 시뮬레이터</div><div class="sim-sub">작업 A=8, B=4, C=2 (동시 도착). 정책별 간트 차트와 평균 시간을 비교하세요.</div><div class="controls"><button class="btn" data-a="fifo">FIFO</button><button class="btn" data-a="sjf">SJF</button><button class="btn" data-a="rr">RR (q=2)</button></div><div data-f="g" style="margin:12px 0"></div><div data-f="res" style="font-size:13px;color:var(--text-soft)">정책 버튼을 누르세요.</div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var jobs=[{n:"A",len:8},{n:"B",len:4},{n:"C",len:2}];var col={A:"var(--ku)",B:"var(--tip)",C:"var(--note)"};
+        function nonp(seq){var t=0,sg=[],comp={},fr={};seq.forEach(function(j){fr[j.n]=t;sg.push({n:j.n,s:t,e:t+j.len});t+=j.len;comp[j.n]=t;});return{sg:sg,comp:comp,fr:fr};}
+        function rr(){var ql=jobs.map(function(j){return{n:j.n,rem:j.len};});var t=0,sg=[],comp={},fr={};while(ql.length){var j=ql.shift();if(fr[j.n]==null)fr[j.n]=t;var run=Math.min(2,j.rem);sg.push({n:j.n,s:t,e:t+run});t+=run;j.rem-=run;if(j.rem>0)ql.push(j);else comp[j.n]=t;}return{sg:sg,comp:comp,fr:fr};}
+        function show(R,lab){var tot=0;R.sg.forEach(function(s){if(s.e>tot)tot=s.e;});var bars=R.sg.map(function(s){return '<div style="flex:'+(s.e-s.s)+';background:'+col[s.n]+';color:#fff;text-align:center;font-size:11px;font-weight:700;line-height:30px;border-right:2px solid var(--bg-elev)">'+s.n+'</div>';}).join("");q("[data-f=g]").innerHTML='<div style="display:flex;height:30px;border-radius:6px;overflow:hidden;border:1px solid var(--border)">'+bars+'</div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-faint);margin-top:2px"><span>0</span><span>'+tot+'</span></div>';
+          var N=["A","B","C"];var at=(N.reduce(function(a,n){return a+R.comp[n];},0)/3).toFixed(1);var rt=(N.reduce(function(a,n){return a+R.fr[n];},0)/3).toFixed(1);
+          q("[data-f=res]").innerHTML="<b>"+lab+"</b> — 평균 반환시간 <b style=color:var(--ku)>"+at+"</b> · 평균 응답시간 <b style=color:var(--ku)>"+rt+"</b><br>완료시각 A="+R.comp.A+" B="+R.comp.B+" C="+R.comp.C;}
+        q("[data-a=fifo]").onclick=function(){show(nonp(jobs),"FIFO");};q("[data-a=sjf]").onclick=function(){show(nonp(jobs.slice().sort(function(a,b){return a.len-b.len;})),"SJF");};q("[data-a=rr]").onclick=function(){show(rr(),"RR (q=2)");};} },
+
+    seg: { html:'<div class="sim"><div class="sim-title">세그먼트 주소 변환기</div><div class="sim-sub">14비트 가상주소: 상위 2비트=세그먼트(00 code base 32K/2K · 01 heap 34K/3K · 11 stack 28K/2K), 하위 12비트=offset.</div><div class="range-row"><label>가상주소 <input type="number" data-f="va" value="100" style="width:90px;padding:5px;border-radius:7px;border:1px solid var(--border-strong);background:var(--bg-elev);color:var(--text)"></label><button class="btn" data-a="go">변환</button></div><div class="log" data-f="log">주소를 입력하고 변환을 누르세요.</div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var seg={0:{n:"code",base:32768,size:2048},1:{n:"heap",base:34816,size:3072},3:{n:"stack",base:28672,size:2048}};
+        q("[data-a=go]").onclick=function(){var va=parseInt(q("[data-f=va]").value,10)||0;var s=(va>>12)&3,off=va&4095,g=seg[s];
+          if(!g){q("[data-f=log]").innerHTML="세그먼트 "+s.toString(2).padStart(2,"0")+" = 미사용 → <b style=color:var(--warn)>SEGFAULT</b>";return;}
+          if(off>=g.size){q("[data-f=log]").innerHTML=g.n+" 세그먼트, offset "+off+" ≥ 크기 "+g.size+" → <b style=color:var(--warn)>SEGFAULT (bound 초과)</b>";return;}
+          q("[data-f=log]").innerHTML="세그먼트 "+s.toString(2).padStart(2,"0")+"("+g.n+"), offset "+off+" → 물리주소 = base "+g.base+" + "+off+" = <b style=color:var(--tip)>"+(g.base+off)+"</b>";};} },
+
+    mem: { html:'<div class="sim"><div class="sim-title">페이징 + TLB 변환기</div><div class="sim-sub">페이지 크기 16B(offset 4비트). 페이지표: VPN0→PFN5, 1→9, 2→invalid, 3→3. 같은 주소를 두 번 변환해 TLB hit를 확인하세요.</div><div class="range-row"><label>가상주소(0~63) <input type="number" data-f="va" value="20" style="width:80px;padding:5px;border-radius:7px;border:1px solid var(--border-strong);background:var(--bg-elev);color:var(--text)"></label><button class="btn" data-a="go">변환</button><button class="btn ghost" data-a="r">TLB 비우기</button></div><div class="log" data-f="log"></div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var pt={0:5,1:9,2:null,3:3},tlb={};
+        q("[data-a=go]").onclick=function(){var va=parseInt(q("[data-f=va]").value,10)||0;var vpn=va>>4,off=va&15;var msg="VA "+va+" → VPN "+vpn+", offset "+off+". ";
+          if(tlb[vpn]!=null){msg+="<b style=color:var(--tip)>TLB HIT</b> → PFN "+tlb[vpn]+" → 물리주소 <b>"+(tlb[vpn]*16+off)+"</b>";}
+          else{var pfn=pt[vpn];if(pfn==null){msg+="<b style=color:var(--warn)>TLB MISS → 페이지표 보니 invalid → fault!</b>";}else{tlb[vpn]=pfn;msg+="<b style=color:var(--warn)>TLB MISS</b> → 페이지표에서 PFN "+pfn+" 찾아 TLB에 채움 → 물리주소 <b>"+(pfn*16+off)+"</b> (다음엔 hit)";}}
+          q("[data-f=log]").innerHTML=msg;};
+        q("[data-a=r]").onclick=function(){tlb={};q("[data-f=log]").textContent="TLB를 비웠습니다 (컨텍스트 스위치처럼). 이제 다시 변환하면 miss.";};} },
+
+    multilevel: { html:'<div class="sim"><div class="sim-title">멀티레벨 페이지 워크</div><div class="sim-sub">8비트 VA: PD index(상위 2) · PT index(다음 2) · offset(하위 4). 일부 PDE는 invalid(테이블 없음).</div><div class="range-row"><label>VA(0~255) <input type="number" data-f="va" value="20" style="width:80px;padding:5px;border-radius:7px;border:1px solid var(--border-strong);background:var(--bg-elev);color:var(--text)"></label><button class="btn" data-a="go">walk</button></div><div class="log" data-f="log"></div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var pd={0:{0:7,1:2,2:null,3:5},1:null,2:{0:1,1:null,2:8,3:4},3:null};
+        q("[data-a=go]").onclick=function(){var va=parseInt(q("[data-f=va]").value,10)||0;var pdi=(va>>6)&3,pti=(va>>4)&3,off=va&15;var msg="VA "+va+" → PD idx "+pdi+", PT idx "+pti+", offset "+off+".<br>① 페이지 디렉터리[" +pdi+"] ";
+          var t=pd[pdi];if(t==null){msg+="= <b style=color:var(--warn)>invalid → 이 영역 페이지표 없음 (fault)</b>";q("[data-f=log]").innerHTML=msg;return;}
+          msg+="= 유효(페이지표 가리킴).<br>② 페이지표["+pti+"] ";var pfn=t[pti];if(pfn==null){msg+="= <b style=color:var(--warn)>invalid → fault</b>";}else{msg+="= PFN "+pfn+"<br>③ 물리주소 = PFN "+pfn+" × 16 + "+off+" = <b style=color:var(--tip)>"+(pfn*16+off)+"</b>";}q("[data-f=log]").innerHTML=msg;};} },
+
+    pf: { html:'<div class="sim"><div class="sim-title">페이지 교체 시뮬레이터</div><div class="sim-sub">참조열을 프레임 3칸에 넣으며 FIFO·LRU의 page fault 수를 비교하세요.</div><div class="range-row"><input type="text" data-f="ref" value="0 1 2 0 1 3 0 3 1 2 1" style="width:200px;padding:6px;border-radius:7px;border:1px solid var(--border-strong);background:var(--bg-elev);color:var(--text);font-family:var(--mono)"><button class="btn" data-a="fifo">FIFO</button><button class="btn" data-a="lru">LRU</button></div><div class="log" data-f="log"></div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};
+        function run(pol){var ref=(q("[data-f=ref]").value.match(/\d+/g)||[]).map(Number);var fr=[],faults=0,seq=[];ref.forEach(function(p){var i=fr.indexOf(p);if(i>=0){seq.push("·");if(pol==="lru"){fr.splice(i,1);fr.push(p);}}else{faults++;seq.push("F");if(fr.length<3)fr.push(p);else{fr.shift();fr.push(p);}}});return{faults:faults,seq:seq,fr:fr,ref:ref};}
+        function show(pol,lab){var R=run(pol);var strip=R.ref.map(function(p,i){var hit=R.seq[i]==="·";return '<span style="'+cell+';width:30px;height:30px;background:'+(hit?"var(--tip-bg)":"var(--warn-bg)")+';border-color:'+(hit?"var(--tip)":"var(--warn)")+'">'+p+'</span>';}).join("");q("[data-f=log]").innerHTML="<b>"+lab+"</b> — page fault <b style=color:var(--warn)>"+R.faults+"</b>회 / "+R.ref.length+"접근 (hit "+(R.ref.length-R.faults)+")<div style=margin-top:6px>"+strip+'</div><div style="font-size:11px;color:var(--text-faint);margin-top:4px">초록=hit, 빨강=fault · 최종 프레임 ['+R.fr.join(", ")+"]</div>";}
+        q("[data-a=fifo]").onclick=function(){show("fifo","FIFO");};q("[data-a=lru]").onclick=function(){show("lru","LRU");};} },
+
+    diskio: { html:'<div class="sim"><div class="sim-title">디스크 스케줄링 (총 seek 거리)</div><div class="sim-sub">요청 트랙 [98,183,37,122,14,124,65,67], 헤드 시작=53. 정책별 헤드 이동 총량을 비교하세요.</div><div class="controls"><button class="btn" data-a="fifo">FIFO</button><button class="btn" data-a="sstf">SSTF</button><button class="btn" data-a="scan">SCAN</button></div><div class="log" data-f="log"></div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var req=[98,183,37,122,14,124,65,67],head=53;
+        function seekOf(order){var cur=head,t=0;order.forEach(function(x){t+=Math.abs(x-cur);cur=x;});return t;}
+        function fifo(){return req.slice();}
+        function sstf(){var pool=req.slice(),cur=head,o=[];while(pool.length){var bi=0;for(var i=1;i<pool.length;i++)if(Math.abs(pool[i]-cur)<Math.abs(pool[bi]-cur))bi=i;cur=pool[bi];o.push(cur);pool.splice(bi,1);}return o;}
+        function scan(){var up=req.filter(function(x){return x>=head;}).sort(function(a,b){return a-b;});var dn=req.filter(function(x){return x<head;}).sort(function(a,b){return b-a;});return up.concat(dn);}
+        function show(o,lab){q("[data-f=log]").innerHTML="<b>"+lab+"</b> — 총 seek <b style=color:var(--ku)>"+seekOf(o)+"</b> 트랙<br><span style=font-size:12px;color:var(--text-faint)>순서: "+head+" → "+o.join(" → ")+"</span>";}
+        q("[data-a=fifo]").onclick=function(){show(fifo(),"FIFO");};q("[data-a=sstf]").onclick=function(){show(sstf(),"SSTF (가장 가까운 것 먼저)");};q("[data-a=scan]").onclick=function(){show(scan(),"SCAN (엘리베이터)");};} },
+
+    file: { html:'<div class="sim"><div class="sim-title">경로 탐색 I/O 카운터</div><div class="sim-sub">/a/b/file 을 열 때 디스크 접근(I/O)이 몇 번 필요한지 한 단계씩. 경로가 깊을수록 I/O가 많아진다.</div><div class="stats"><div class="stat"><div class="v" data-f="io">0</div><div class="l">디스크 I/O</div></div></div><div class="controls"><button class="btn" data-a="n">▶ 다음</button><button class="btn ghost" data-a="r">↺</button></div><div class="log" data-f="log">"다음"을 눌러 path lookup을 시작하세요.</div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var S=["root 디렉터리 inode 읽기","root 데이터 블록 읽기 → 'a' 위치 찾기","a 디렉터리 inode 읽기","a 데이터 블록 읽기 → 'b' 찾기","b 디렉터리 inode 읽기","b 데이터 블록 읽기 → 'file' 찾기","file inode 읽기 (권한·블록 위치)","file 데이터 블록 읽기 — 드디어 내용!"];var i=0;
+        q("[data-a=n]").onclick=function(){if(i>=S.length){q("[data-f=log]").innerHTML="끝! 총 <b>"+i+"회</b> 디스크 접근. 경로가 깊을수록 늘어난다 → 그래서 캐싱이 중요.";return;}i++;q("[data-f=io]").textContent=i;q("[data-f=log]").textContent=i+". "+S[i-1];};
+        q("[data-a=r]").onclick=function(){i=0;q("[data-f=io]").textContent=0;q("[data-f=log]").textContent='"다음"을 눌러 path lookup을 시작하세요.';};} },
+
+    lock: { html:'<div class="sim"><div class="sim-title">race condition (counter++)</div><div class="sim-sub">counter++ = load→add→store. 두 스레드를 번갈아 진행시켜 보세요. 인터리빙하면 결과가 51(버그), 한 번에 끝내면 52.</div><div class="stats"><div class="stat"><div class="v" data-f="c">50</div><div class="l">counter</div></div><div class="stat"><div class="v" data-f="e1">0</div><div class="l">T1 eax</div></div><div class="stat"><div class="v" data-f="e2">0</div><div class="l">T2 eax</div></div></div><div class="controls"><button class="btn" data-a="t1">T1 ▶ <span data-f="o1">load</span></button><button class="btn" data-a="t2">T2 ▶ <span data-f="o2">load</span></button><button class="btn ghost" data-a="r">↺</button></div><div class="log" data-f="log">기대값: 50 + 2 = 52. 인터리빙으로 깨보세요.</div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var c=50,t=[{e:0,s:0},{e:0,s:0}],op=["load","add","store"];
+        function u(){q("[data-f=c]").textContent=c;q("[data-f=e1]").textContent=t[0].e;q("[data-f=e2]").textContent=t[1].e;q("[data-f=o1]").textContent=op[t[0].s];q("[data-f=o2]").textContent=op[t[1].s];}
+        function step(i){var s=t[i].s,nm="T"+(i+1),msg;if(s===0){t[i].e=c;msg=nm+" load: eax ← counter("+c+")";}else if(s===1){t[i].e++;msg=nm+" add: eax = "+t[i].e;}else{c=t[i].e;msg=nm+" store: counter ← eax("+c+")";}t[i].s=(s+1)%3;q("[data-f=log]").textContent=msg;u();}
+        q("[data-a=t1]").onclick=function(){step(0);};q("[data-a=t2]").onclick=function(){step(1);};
+        q("[data-a=r]").onclick=function(){c=50;t=[{e:0,s:0},{e:0,s:0}];q("[data-f=log]").textContent="기대값: 50 + 2 = 52. 인터리빙으로 깨보세요.";u();};u();} },
+
+    prodcons: { html:'<div class="sim"><div class="sim-title">생산자-소비자 (유한 버퍼)</div><div class="sim-sub">버퍼 크기 3. 가득 찼는데 생산하거나 비었는데 소비하면 스레드가 wait(잠듦).</div><div data-f="buf" style="margin:8px 0"></div><div class="controls"><button class="btn" data-a="p">⬆ Produce</button><button class="btn" data-a="c">⬇ Consume</button><button class="btn ghost" data-a="r">↺</button></div><div class="log" data-f="log"></div></div>',
+      init:function(r){var q=function(s){return r.querySelector(s);};var n=0,MAX=3;function u(){var b="";for(var i=0;i<MAX;i++)b+='<span style="'+cell+';background:'+(i<n?"var(--tip-bg)":"var(--bg-sunken)")+';border-color:'+(i<n?"var(--tip)":"var(--border-strong)")+'">'+(i<n?"●":"·")+"</span>";q("[data-f=buf]").innerHTML=b+' <span style="font-family:var(--mono);font-size:13px">count='+n+"</span>";}
+        q("[data-a=p]").onclick=function(){if(n<MAX){n++;q("[data-f=log]").textContent="put → count="+n;}else{q("[data-f=log]").innerHTML="버퍼 가득 → 생산자 <b style=color:var(--warn)>wait()</b> (소비자가 signal할 때까지 잠듦)";}u();};
+        q("[data-a=c]").onclick=function(){if(n>0){n--;q("[data-f=log]").textContent="get → count="+n;}else{q("[data-f=log]").innerHTML="버퍼 빔 → 소비자 <b style=color:var(--warn)>wait()</b> (생산자가 signal할 때까지 잠듦)";}u();};
+        q("[data-a=r]").onclick=function(){n=0;q("[data-f=log]").textContent="";u();};u();} }
+  };
+  function renderSim(id) {
+    var host = document.getElementById("map-sim");
+    if (!host) return;
+    if (SIM[id]) { host.innerHTML = SIM[id].html; try { SIM[id].init(host); } catch (e) {} }
+    else host.innerHTML = "";
+  }
+
+  var comps = svg.querySelectorAll(".comp");
+  var panel = document.getElementById("map-panel");
+  var defaultPanelHTML = panel.innerHTML;
+  var cap = document.getElementById("map-caption"), capText = document.getElementById("map-captext"), stepN = document.getElementById("map-stepn");
+  var ctrl = document.getElementById("map-ctrl");
+  var curScn = null, curStep = 0, timer = null;
+
+  var SVGNS = "http://www.w3.org/2000/svg", rafIds = [], tokens = [];
+  function clearTokens() {
+    rafIds.forEach(function (id) { cancelAnimationFrame(id); }); rafIds = [];
+    tokens.forEach(function (t) { if (t.parentNode) t.parentNode.removeChild(t); }); tokens = [];
+  }
+  function animateToken(path) {
+    if (!path.getTotalLength) return;
+    var len = path.getTotalLength(); if (!len) return;
+    var c = document.createElementNS(SVGNS, "circle"); c.setAttribute("r", "6"); c.setAttribute("class", "token");
+    svg.appendChild(c); tokens.push(c);
+    var t0 = null, dur = 1100;
+    function frame(ts) {
+      if (t0 === null) t0 = ts;
+      var p = ((ts - t0) % dur) / dur, pt = path.getPointAtLength(p * len);
+      c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y);
+      rafIds.push(requestAnimationFrame(frame));
+    }
+    rafIds.push(requestAnimationFrame(frame));
+  }
+  function clearActive() { svg.querySelectorAll(".active").forEach(function (x) { x.classList.remove("active"); }); clearTokens(); }
+  function showInfo(key) {
+    var e = INFO[key]; if (!e) return;
+    comps.forEach(function (c) { c.classList.toggle("sel", c.getAttribute("data-key") === key); });
+    var chips = (e.lecs || []).map(function (n) { return '<a href="' + lecHref(n) + '">' + n + "강</a>"; }).join("");
+    panel.innerHTML = "<h3>" + e.t + '</h3><div class="mp-en">' + e.en + '</div><div class="mp-desc">' + e.d + '</div>' + (DETAIL[key] || "") + '<div class="mp-lecs">' + chips + "</div>";
+  }
+  function applyStep() {
+    clearActive();
+    var st = curScn.steps[curStep];
+    (st.f || []).forEach(function (k) { var g = svg.querySelector('[data-key="' + k + '"]'); if (g) g.classList.add("active"); });
+    (st.a || []).forEach(function (id) { var p = document.getElementById(id); if (p) { p.classList.add("active"); animateToken(p); } });
+    var chip = st.lec ? '<a class="cap-chip" href="' + lecHref(st.lec) + '">' + st.lec + '강</a>' : "";
+    cap.innerHTML = '<span class="step-n">' + (curStep + 1) + "/" + curScn.steps.length + '</span>' + chip + '<span>' + st.cap + '</span>';
+    var diaKey = st.dia || (st.f && st.f[0]);
+    var dia = (diaKey && DETAIL[diaKey]) ? DETAIL[diaKey] : "";
+    var go = st.lec ? '<div class="mp-lecs"><a href="' + lecHref(st.lec) + '">' + st.lec + '강에서 자세히 보기 →</a></div>' : "";
+    panel.innerHTML = '<div class="mp-en">📽 시나리오 · ' + curScn.label + ' · ' + (curStep + 1) + '/' + curScn.steps.length + '단계</div>' +
+      '<div class="mp-desc" style="font-weight:600">' + st.cap + '</div>' + dia + go;
+  }
+  function startScn(id) {
+    stopAuto();
+    curScn = SCEN[id]; curStep = 0;
+    svg.classList.add("dimming");
+    comps.forEach(function (c) { c.classList.remove("sel"); });
+    document.querySelectorAll(".map-scenarios .scn").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-scn") === id); });
+    cap.classList.add("show"); ctrl.classList.add("show");
+    applyStep();
+    renderSim(id);
+  }
+  function resetMap() {
+    stopAuto(); curScn = null;
+    svg.classList.remove("dimming"); clearActive();
+    document.querySelectorAll(".map-scenarios .scn").forEach(function (b) { b.classList.remove("on"); });
+    cap.classList.remove("show"); ctrl.classList.remove("show");
+    panel.innerHTML = defaultPanelHTML;
+    renderSim(null);
+  }
+  function stopAuto() { if (timer) { clearInterval(timer); timer = null; document.getElementById("map-auto").textContent = "⏩ 자동"; } }
+
+  comps.forEach(function (c) {
+    c.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      if (curScn) resetMap();
+      showInfo(c.getAttribute("data-key"));
+    });
+  });
+  document.querySelectorAll(".map-scenarios .scn").forEach(function (b) {
+    if (b.id === "scn-reset") { b.addEventListener("click", resetMap); return; }
+    b.addEventListener("click", function () { startScn(b.getAttribute("data-scn")); });
+  });
+  document.getElementById("map-prev").addEventListener("click", function () { stopAuto(); if (curScn && curStep > 0) { curStep--; applyStep(); } });
+  document.getElementById("map-next").addEventListener("click", function () { stopAuto(); if (curScn && curStep < curScn.steps.length - 1) { curStep++; applyStep(); } });
+  document.getElementById("map-auto").addEventListener("click", function () {
+    if (!curScn) startScn("mem");
+    if (timer) { stopAuto(); return; }
+    this.textContent = "⏸ 정지";
+    timer = setInterval(function () {
+      if (!curScn) return;
+      if (curStep < curScn.steps.length - 1) { curStep++; applyStep(); }
+      else stopAuto();
+    }, 1700);
+  });
+})();
+</script>
+</body>
+</html>

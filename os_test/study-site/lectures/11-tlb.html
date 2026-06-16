@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. Translation Lookaside Buffers | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="11-tlb">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 11</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../11_Translation Lookaside Buffers.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 11 · Virtualization · Memory</div>
+        <h1>Translation Lookaside Buffers</h1>
+        <div class="ko">주소 변환을 빠르게 — 페이지 테이블 접근의 캐시, TLB</div>
+        <div class="meta">
+          <span class="chip">TLB hit / miss</span>
+          <span class="chip">지역성(locality)</span>
+          <span class="chip">컨텍스트 스위치 · ASID</span>
+          <span class="chip">교체 정책 LRU</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        페이징은 메모리 접근마다 <strong>페이지 테이블을 한 번 더 읽어야</strong> 해서 느리다.
+        <span class="term">TLB</span>(Translation Lookaside Buffer)는 MMU 안에 있는 <strong>가상→물리 변환 캐시</strong>로,
+        자주 쓰는 변환을 저장해 대부분의 접근을 메모리 추가 접근 없이 처리한다. 성능은 전적으로 <strong>지역성</strong>에 달려 있다.
+      </div>
+
+      <ul class="objectives">
+        <li>왜 페이징이 메모리 접근을 “2배”로 느리게 만드는지 설명할 수 있다.</li>
+        <li>TLB hit/miss 시의 제어 흐름(알고리즘)을 단계별로 추적할 수 있다.</li>
+        <li>배열 접근 예제에서 TLB hit rate를 직접 계산할 수 있다.</li>
+        <li>컨텍스트 스위치가 일으키는 문제와 flush·ASID 해결책을 비교할 수 있다.</li>
+        <li>하드웨어 관리 TLB(CISC)와 소프트웨어 관리 TLB(RISC)를 구분할 수 있다.</li>
+      </ul>
+
+      <h2>1. 왜 빠른 변환이 필요한가 <span class="en">The Problem</span></h2>
+      <p>페이징에서는 가상 주소를 물리 주소로 바꾸기 위해 <span class="term">페이지 테이블</span>을 봐야 한다.
+         그런데 페이지 테이블은 <strong>물리 메모리에 있다</strong>. 따라서 데이터 한 번 읽는 데:</p>
+      <ul>
+        <li>① 페이지 테이블 항목(PTE)을 읽기 위한 메모리 접근 1회</li>
+        <li>② 실제 데이터를 읽기 위한 메모리 접근 1회</li>
+      </ul>
+      <p>즉 <mark>단순 선형 페이지 테이블은 메모리 접근 비용을 2배로</mark> 만든다. 멀티레벨 페이지 테이블이면 더 늘어난다(13강).</p>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div><strong>목표:</strong> 가상 주소로 데이터를 가져오는 비용을 <strong>물리 주소로 직접 접근하는 것만큼</strong> 빠르게 만들자.</div>
+      </div>
+
+      <h2>2. TLB란 무엇인가 <span class="en">What is a TLB</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">TLB <small>Translation Lookaside Buffer</small></div>
+          칩의 <span class="term">MMU</span>(Memory-Management Unit) 안에 있는 <strong>하드웨어 캐시</strong>로,
+          자주 쓰이는 가상→물리 주소 변환(popular v→p)을 저장한다.</div>
+        <div class="concept"><div class="t">동작 한 줄 <small>fast path</small></div>
+          모든 메모리 접근 시 MMU가 먼저 TLB를 본다. 있으면(<strong>TLB hit</strong>) 페이지 테이블을 건너뛰고 바로 물리 주소를 얻는다.</div>
+      </div>
+
+      <figure class="diagram">
+        <svg id="anim11d1" viewBox="0 0 720 270" role="img" aria-label="MMU 안의 TLB를 통한 주소 변환 흐름">
+          <!-- CPU -->
+          <rect id="anim11d1_cpu" x="20" y="110" width="90" height="48" rx="8" class="dg-accent"/>
+          <text id="anim11d1_cpuT" x="65" y="139" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">CPU</text>
+          <!-- Virtual Address -->
+          <rect id="anim11d1_va" x="20" y="40" width="110" height="46" rx="8" class="dg-box"/>
+          <text x="75" y="62" text-anchor="middle" class="dg-text" font-size="12">Virtual</text>
+          <text x="75" y="78" text-anchor="middle" class="dg-text" font-size="12">Address</text>
+          <line id="anim11d1_l1" x1="65" y1="110" x2="72" y2="88" class="dg-line" stroke-width="2" marker-end="url(#ar)"/>
+          <!-- MMU box -->
+          <rect x="200" y="36" width="190" height="120" rx="10" fill="none" stroke="var(--ku)" stroke-width="2" stroke-dasharray="5 4"/>
+          <text x="295" y="30" text-anchor="middle" class="dg-text" font-weight="800" font-size="13" fill="var(--ku)">MMU</text>
+          <rect id="anim11d1_tlb" x="222" y="56" width="146" height="50" rx="8" class="dg-accent" opacity="0.9"/>
+          <text id="anim11d1_tlbT" x="295" y="76" text-anchor="middle" fill="#fff" font-weight="800" font-size="14">TLB</text>
+          <text x="295" y="95" text-anchor="middle" fill="#fff" font-size="11">popular v → p</text>
+          <line id="anim11d1_l2" x1="130" y1="63" x2="220" y2="78" class="dg-line" stroke-width="2" marker-end="url(#ar)"/>
+          <text id="anim11d1_lookT" x="170" y="55" text-anchor="middle" class="dg-text" font-size="10" font-style="italic">TLB Lookup</text>
+          <!-- Page table (miss path) -->
+          <rect id="anim11d1_pt" x="222" y="120" width="146" height="30" rx="6" class="dg-box"/>
+          <text id="anim11d1_ptT" x="295" y="139" text-anchor="middle" class="dg-text" font-size="11">Page Table (in memory)</text>
+          <line id="anim11d1_lmiss" x1="295" y1="106" x2="295" y2="120" class="dg-line" stroke-width="2" marker-end="url(#ar)"/>
+          <text id="anim11d1_missT" x="355" y="118" class="dg-text" font-size="10" font-style="italic">miss</text>
+          <!-- Physical address -->
+          <rect id="anim11d1_pa" x="470" y="56" width="120" height="46" rx="8" class="dg-box"/>
+          <text x="530" y="78" text-anchor="middle" class="dg-text" font-size="12">Physical</text>
+          <text x="530" y="93" text-anchor="middle" class="dg-text" font-size="12">Address</text>
+          <line id="anim11d1_lhit" x1="368" y1="80" x2="470" y2="80" class="dg-line" stroke-width="2" marker-end="url(#ar)"/>
+          <text id="anim11d1_hitT" x="420" y="72" text-anchor="middle" class="dg-text" font-size="10" font-style="italic" fill="var(--tip)">TLB hit</text>
+          <!-- Physical memory -->
+          <rect id="anim11d1_mem" x="630" y="40" width="70" height="150" rx="6" class="dg-box"/>
+          <text x="665" y="205" text-anchor="middle" class="dg-text" font-size="10">Phys. Mem</text>
+          <line id="anim11d1_lfill" x1="368" y1="135" x2="630" y2="150" class="dg-line" stroke-width="1.5" marker-end="url(#ar)"/>
+          <line id="anim11d1_lfetch" x1="590" y1="80" x2="630" y2="80" class="dg-line" stroke-width="2" marker-end="url(#ar)"/>
+          <defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 1. MMU 안의 TLB. hit이면 페이지 테이블을 건너뛰고 바로 물리 주소를 얻는다(빠른 경로).</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim11d1P">▶ 동작 보기</button><button class="btn ghost" id="anim11d1R">↺</button></div>
+      <div class="dg-cap" id="anim11d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim11d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim11d1_cpu","anim11d1_cpuT","anim11d1_va","anim11d1_l1"], cap:"1) CPU가 명령을 실행하며 가상 주소(virtual address)를 생성한다."},
+          {ids:["anim11d1_va","anim11d1_l2","anim11d1_lookT","anim11d1_tlb","anim11d1_tlbT"], cap:"2) MMU가 가장 먼저 TLB를 조회한다(TLB lookup) — 이 가상 주소의 변환이 캐시에 있는가?"},
+          {ids:["anim11d1_tlb","anim11d1_tlbT","anim11d1_lhit","anim11d1_hitT","anim11d1_pa"], cap:"3) TLB hit: 변환이 있으면 페이지 테이블을 건너뛰고 PFN으로 곧장 물리 주소(physical address)를 만든다 — 빠른 경로."},
+          {ids:["anim11d1_pa","anim11d1_lfetch","anim11d1_mem"], cap:"4) 그 물리 주소로 메모리를 한 번만 접근해 데이터를 가져온다(hit이면 여기서 끝)."},
+          {ids:["anim11d1_tlb","anim11d1_lmiss","anim11d1_missT","anim11d1_pt","anim11d1_ptT"], cap:"5) TLB miss: 변환이 없으면 메모리에 있는 페이지 테이블(page table)을 추가로 읽어 PTE를 찾는다 — 느린 경로."},
+          {ids:["anim11d1_pt","anim11d1_lfill","anim11d1_mem","anim11d1_tlb","anim11d1_tlbT"], cap:"6) 찾은 변환을 TLB에 채워 넣고(TLB insert) 명령을 재실행(retry)하면, 이번엔 hit이 되어 빠른 경로로 처리된다."}
+        ];
+        var cap=document.getElementById("anim11d1C"), play=document.getElementById("anim11d1P"), rst=document.getElementById("anim11d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>2.1 TLB 구조 <span class="en">Organization</span></h3>
+      <ul>
+        <li>프로세스는 한 번에 <strong>소수의 페이지</strong>만 사용 → TLB 항목은 보통 <strong>16~256개</strong>면 충분.</li>
+        <li>TLB는 PFN만이 아니라 <strong>PTE 전체</strong>(보호 비트 등)를 캐시한다.</li>
+        <li>보통 <span class="term">fully associative</span>(완전 연관) — 모든 항목을 병렬로 동시에 검색.</li>
+        <li>교체 정책은 보통 <span class="term">LRU</span>(Least Recently Used).</li>
+      </ul>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Valid</th><th>Tag (VPN)</th><th colspan="2">Value (PTE: V R M Prot + PFN)</th></tr></thead>
+          <tbody>
+            <tr><td class="c">1</td><td class="mono c">0x1000</td><td>V R M Prot</td><td class="mono">PFN 0x1234</td></tr>
+            <tr><td class="c">1</td><td class="mono c">0x2400</td><td>V R M Prot</td><td class="mono">PFN 0x8800</td></tr>
+            <tr><td class="c">0</td><td class="c">—</td><td colspan="2">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>3. 주소 변환 알고리즘 <span class="en">Address Translation</span></h2>
+      <p>모든 메모리 접근에서 하드웨어가 수행하는 흐름이다. <strong>hit 경로(3–9)</strong>와 <strong>miss 경로(10–19)</strong>를 구분해서 보자.</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt"># 가상 페이지 번호 추출</span>
+<span class="ln">2</span>VPN = (VirtualAddress & VPN_MASK) >> SHIFT
+<span class="ln">3</span>(Success, TlbEntry) = <span class="fn">TLB_Lookup</span>(VPN)
+<span class="ln">4</span><span class="kw">if</span> (Success == True):           <span class="cmt"># ── TLB Hit ──</span>
+<span class="ln">5</span>    <span class="kw">if</span> <span class="fn">CanAccess</span>(TlbEntry.ProtectBits):
+<span class="ln">6</span>        Offset   = VirtualAddress & OFFSET_MASK
+<span class="ln">7</span>        PhysAddr = (TlbEntry.PFN << SHIFT) | Offset
+<span class="ln">8</span>        Register = <span class="fn">AccessMemory</span>(PhysAddr)   <span class="cmt"># 메모리 접근 1회로 끝!</span>
+<span class="ln">9</span>    <span class="kw">else</span>: <span class="fn">RaiseException</span>(PROTECTION_FAULT)
+<span class="ln">10</span><span class="kw">else</span>:                            <span class="cmt"># ── TLB Miss ──</span>
+<span class="ln">11</span>    PTEAddr = PTBR + (VPN * sizeof(PTE))
+<span class="ln">12</span>    PTE = <span class="fn">AccessMemory</span>(PTEAddr)       <span class="cmt"># 추가 메모리 접근</span>
+<span class="ln">13</span>    <span class="kw">if</span> (PTE.Valid == False): <span class="fn">RaiseException</span>(SEGFAULT)
+<span class="ln">14</span>    <span class="kw">elif</span> <span class="kw">not</span> <span class="fn">CanAccess</span>(PTE.ProtectBits): <span class="fn">RaiseException</span>(PROT_FAULT)
+<span class="ln">15</span>    <span class="kw">else</span>:
+<span class="ln">16</span>        <span class="fn">TLB_Insert</span>(VPN, PTE.PFN, PTE.ProtectBits)  <span class="cmt"># TLB 갱신</span>
+<span class="ln">17</span>        <span class="fn">RetryInstruction</span>()                          <span class="cmt"># 명령 재실행 → 이번엔 hit</span></pre>
+      <div class="callout note"><span class="h">핵심 패턴</span> TLB miss는 “느린 경로”다: 페이지 테이블을 읽고(추가 접근), TLB에 채운 뒤 <strong>명령을 재실행</strong>한다. 재실행하면 그 항목은 이제 TLB에 있으므로 hit이 된다.</div>
+
+      <h2>4. 예제: 배열 접근과 hit rate <span class="en">Interactive</span></h2>
+      <p>한 페이지에 배열 원소 4개가 들어간다고 하자. <code>a[0..2]</code>는 VPN 6, <code>a[3..6]</code>은 VPN 7, <code>a[7..9]</code>은 VPN 8에 있다.
+         <code>for(i=0;i&lt;10;i++) sum+=a[i];</code> 를 실행하면서 TLB가 어떻게 동작하는지 직접 단계별로 확인해 보자.</p>
+
+      <div class="sim" id="tlb-sim">
+        <div class="sim-title">TLB Array-Access Simulator</div>
+        <div class="sim-sub"><code>sum += a[i]</code> 를 i=0부터 순서대로 접근. 새 페이지의 첫 접근 = <b>miss</b>, 같은 페이지 재접근 = <b>hit</b>.</div>
+        <div id="sim-cells" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px"></div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="s-access">0</div><div class="l">접근 수</div></div>
+          <div class="stat"><div class="v" id="s-hit" style="color:var(--tip)">0</div><div class="l">Hits</div></div>
+          <div class="stat"><div class="v" id="s-miss" style="color:var(--warn)">0</div><div class="l">Misses</div></div>
+          <div class="stat"><div class="v" id="s-rate">0%</div><div class="l">Hit Rate</div></div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="sim-step">▶ 다음 접근</button>
+          <button class="btn ghost" id="sim-auto">⏩ 자동 실행</button>
+          <button class="btn ghost" id="sim-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="sim-log">대기 중… “다음 접근”을 눌러 a[0]부터 시작하세요.</div>
+      </div>
+      <div class="callout tip"><span class="h">결과</span> 10번 접근 중 <strong>3 miss + 7 hit → hit rate 70%</strong>. 첫 접근(cold miss)만 느리고 나머지는 <strong>공간 지역성</strong> 덕분에 빠르다. 페이지에 원소가 많을수록 hit rate는 더 올라간다.</div>
+
+      <h2>5. 지역성 <span class="en">Locality</span> — TLB가 통하는 이유</h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">시간 지역성 <small>Temporal</small></div>최근에 접근한 항목은 <strong>곧 다시</strong> 접근될 가능성이 높다. (예: 루프 변수)</div>
+        <div class="concept"><div class="t">공간 지역성 <small>Spatial</small></div>주소 <code>x</code>를 접근하면 <strong>그 근처</strong>를 곧 접근할 가능성이 높다. (예: 배열 순회)</div>
+      </div>
+      <p class="muted">TLB의 효과는 전적으로 지역성에서 나온다. 지역성이 없으면(무작위 접근) hit rate가 떨어지고 TLB는 무력해진다.</p>
+
+      <h2>6. TLB miss는 누가 처리하나 <span class="en">Who Handles the Miss</span></h2>
+      <div class="tabs">
+        <div class="tab-btns">
+          <button class="tab-btn active">CISC — 하드웨어 관리</button>
+          <button class="tab-btn">RISC — 소프트웨어 관리</button>
+        </div>
+        <div class="tab-panel active">
+          <p><strong>Hardware-managed TLB</strong> (예: x86). 하드웨어가 페이지 테이블 위치(PTBR 등)를 정확히 알고 있어서,
+             miss 시 하드웨어가 직접 페이지 테이블을 <em>“walk”</em> → 올바른 PTE를 찾아 추출 → TLB 갱신 → 명령 재실행까지 모두 처리한다. OS는 개입하지 않는다.</p>
+        </div>
+        <div class="tab-panel">
+          <p><strong>Software-managed TLB</strong> (예: MIPS, RISC). miss 시 하드웨어는 <strong>예외(trap)</strong>를 발생시킨다.
+             그러면 OS 안의 <span class="term">trap handler</span>(TLB miss 처리 전용 코드)가 실행되어 PTE를 찾아 TLB에 넣고 명령을 재실행한다.</p>
+          <div class="callout warn"><span class="h">주의</span> trap에서 돌아올 때는 일반 함수 복귀와 달리, <strong>trap을 일으킨 그 명령부터 다시</strong> 실행해야 한다(다음 명령이 아니라). 또 TLB miss 핸들러가 만지는 코드/데이터는 TLB miss를 또 일으키면 안 된다(무한 루프 방지).</div>
+        </div>
+      </div>
+
+      <h2>7. 컨텍스트 스위치 문제 <span class="en">Context Switching</span></h2>
+      <p>TLB 항목은 <strong>현재 프로세스의</strong> 변환만 유효하다. 프로세스 A가 VPN 10 → PFN 100을 TLB에 넣어둔 상태에서
+         B로 전환되면, B의 VPN 10(→ PFN 170)과 <mark>구분할 방법이 없다</mark>. 잘못된 물리 주소로 접근할 위험!</p>
+      <div class="two-col">
+        <div class="card">
+          <h4>해결책 ① TLB 전체 flush</h4>
+          <p>컨텍스트 스위치마다 모든 TLB 항목을 무효화(valid=0). 간단하지만 전환 직후 <strong>연속 miss</strong>가 폭발 → 비용이 크다.</p>
+        </div>
+        <div class="card">
+          <h4>해결책 ② ASID 추가 <span class="pill">권장</span></h4>
+          <p>각 항목에 <span class="term">ASID</span>(Address Space ID) 필드를 둬서 “이 변환은 어느 프로세스 것”인지 표시.
+             flush 없이 여러 프로세스의 항목을 <strong>공존</strong>시킬 수 있다.</p>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>VPN</th><th>PFN</th><th class="c">valid</th><th class="c">prot</th><th class="c">ASID</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">10</td><td class="mono">100</td><td class="c">1</td><td class="c">rwx</td><td class="c">1</td></tr>
+            <tr><td class="mono">10</td><td class="mono">170</td><td class="c">1</td><td class="c">rwx</td><td class="c">2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note"><span class="h">또 다른 경우: 페이지 공유</span> 서로 다른 프로세스가 같은 물리 프레임을 공유할 수 있다(예: libc). 이때 VPN/ASID는 다르지만 <strong>PFN은 동일</strong>하다. 물리 프레임 공유는 사용 중인 물리 페이지 수를 줄여 유용하다.</div>
+
+      <h2>8. TLB 교체 정책 <span class="en">Replacement Policy</span></h2>
+      <p>TLB가 가득 찼는데 새 항목을 넣어야 하면 무엇을 내보낼까? 보통 <span class="term">LRU</span> — 가장 오랫동안 안 쓰인 항목을 내보낸다(시간 지역성 활용).</p>
+      <details class="reveal">
+        <summary>워크드 예제: 참조열 7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 (TLB 3칸, LRU) — miss 횟수는?</summary>
+        <div class="ans">
+          <p>각 참조에서 TLB(3칸)에 없으면 miss이며 LRU 항목을 교체한다. 끝까지 진행하면 <strong>총 11 misses</strong>가 발생한다.</p>
+          <p class="muted">팁: 같은 값이 연속/근접해 나오면 hit, 새 값이거나 오래전에 밀려난 값이면 miss. 칸이 3개뿐이라 자주 교체가 일어난다.</p>
+        </div>
+      </details>
+
+      <h2>9. 실제 TLB 항목 <span class="en">A Real TLB Entry · MIPS R4000</span></h2>
+      <p>실제 하드웨어의 TLB 항목은 단순하지 않다. MIPS R4000의 64비트 항목 예시:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Flag</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td>19-bit VPN</td><td>나머지는 커널용으로 예약. (가상 페이지 번호)</td></tr>
+            <tr><td>24-bit PFN</td><td>최대 64GB 물리 메모리 지원 (2<sup>24</sup> × 4KB 페이지).</td></tr>
+            <tr><td>Global (G)</td><td>프로세스 간 전역 공유 페이지 표시 (ASID 무시).</td></tr>
+            <tr><td>ASID</td><td>OS가 주소 공간을 구분하는 데 사용.</td></tr>
+            <tr><td>Coherence (C)</td><td>하드웨어가 페이지를 어떻게 캐시할지 결정.</td></tr>
+            <tr><td>Dirty (D)</td><td>페이지가 쓰기(write)된 적 있는지 표시.</td></tr>
+            <tr><td>Valid (V)</td><td>이 항목에 유효한 변환이 있는지 표시.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>TLB</td><td>MMU 내 가상→물리 변환 캐시. 대부분 접근을 페이지 테이블 없이 처리.</td></tr>
+            <tr><td>Hit / Miss</td><td>hit = 메모리 1회로 끝 / miss = 페이지 테이블 접근 + TLB 갱신 + 재실행.</td></tr>
+            <tr><td>성능 = 지역성</td><td>시간·공간 지역성이 hit rate를 결정. 무작위 접근엔 약함.</td></tr>
+            <tr><td>컨텍스트 스위치</td><td>flush(간단·비쌈) vs ASID(공존 가능·권장).</td></tr>
+            <tr><td>Miss 처리</td><td>CISC=하드웨어 / RISC=소프트웨어(trap handler).</td></tr>
+            <tr><td>교체</td><td>보통 LRU.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>TLB가 없을 때, 페이징 시스템에서 데이터를 한 번 읽으려면 보통 몇 번의 메모리 접근이 필요한가?</div>
+        <button class="opt">1회</button>
+        <button class="opt" data-correct="1">2회 (페이지 테이블 1 + 데이터 1)</button>
+        <button class="opt">3회</button>
+        <button class="opt">접근 횟수와 무관</button>
+        <div class="explain"><span class="h">해설</span> 페이지 테이블이 물리 메모리에 있으므로 PTE를 읽는 접근 1회 + 실제 데이터 접근 1회 = 2회. TLB는 이 첫 번째 접근을 없애준다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>한 페이지에 원소 4개가 들어가는 배열을 0번부터 순차 접근할 때, 원소 12개(3페이지)에 대한 TLB hit rate는?</div>
+        <button class="opt">100%</button>
+        <button class="opt" data-correct="1">75% (3 miss / 12 접근)</button>
+        <button class="opt">50%</button>
+        <button class="opt">25%</button>
+        <div class="explain"><span class="h">해설</span> 페이지마다 첫 접근만 miss(3개 페이지 → 3 miss), 나머지 9번은 hit. 9/12 = 75%. 페이지당 원소가 많을수록 hit rate↑.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>컨텍스트 스위치 후 TLB를 flush하지 않고도 다른 프로세스의 항목과 안전하게 공존시키는 방법은?</div>
+        <button class="opt">Dirty bit 추가</button>
+        <button class="opt">PFN을 더 크게</button>
+        <button class="opt" data-correct="1">ASID(주소 공간 식별자) 필드 추가</button>
+        <button class="opt">TLB 크기를 2배로</button>
+        <div class="explain"><span class="h">해설</span> ASID가 “이 변환이 어느 프로세스 것인지”를 구분해 주므로, flush 없이 여러 프로세스의 항목을 동시에 보관할 수 있다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>소프트웨어 관리 TLB(RISC)에서 TLB miss가 발생하면?</div>
+        <button class="opt">하드웨어가 페이지 테이블을 직접 walk한다</button>
+        <button class="opt" data-correct="1">예외(trap)가 발생하고 OS의 trap handler가 처리한다</button>
+        <button class="opt">프로세스가 강제 종료된다</button>
+        <button class="opt">아무 일도 일어나지 않는다</button>
+        <div class="explain"><span class="h">해설</span> RISC는 miss 시 trap을 걸어 OS가 PTE를 찾아 TLB에 넣고 명령을 재실행한다. 하드웨어가 직접 walk하는 것은 CISC(하드웨어 관리)다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: “TLB miss를 처리한 뒤 왜 명령을 ‘재실행’해야 하는가?”를 3문장으로 설명해 보세요.</summary>
+        <div class="ans">miss 시점에는 아직 변환을 모르므로 명령을 완료할 수 없다. OS/하드웨어가 PTE를 찾아 TLB에 채워 넣은 뒤, 같은 명령을 다시 실행하면 이번엔 TLB hit이 되어 정상적으로 메모리에 접근할 수 있다. 즉 재실행은 “이제 변환이 준비됐으니 다시 시도”라는 의미다.</div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong> 세 유형으로 <strong>영어로</strong> 출제됩니다. 문제는 영어, 해설·모범답안은 이해를 돕기 위해 한국어로 정리했습니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>The TLB is a software cache managed by the operating system.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> TLB는 MMU 안의 <strong>하드웨어(hardware)</strong> 캐시다. RISC에서 miss <em>처리</em>만 소프트웨어가 할 뿐, TLB 자체는 하드웨어다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>On a TLB hit, the physical address is formed without accessing the page table.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> hit이면 TLB의 PFN으로 바로 물리 주소를 만들어 메모리 1회 접근으로 끝난다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>A TLB is usually fully associative, so all of its entries are searched in parallel.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 항목 수가 적어(16~256개) 완전 연관(fully associative)으로 병렬 검색하는 것이 일반적이다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>The ASID field indicates whether a page has been modified (dirty).</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> ASID는 <strong>주소 공간 식별자(address space identifier)</strong>로 어느 프로세스의 변환인지 구분한다. 수정 여부는 Dirty(D) 비트가 표시한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>In a software-managed TLB (RISC), the hardware walks the page table on a miss.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> RISC는 miss 시 <strong>trap</strong>을 걸어 OS의 trap handler가 처리한다. 하드웨어가 직접 page table을 walk하는 것은 CISC다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>The TLB is a <span class="blank" data-a="hardware"></span> cache located inside the CPU's <span class="blank" data-a="MMU"></span>.</li>
+          <li>On a TLB miss, after inserting the PTE into the TLB, the hardware <span class="blank" data-a="retries"></span> the instruction.</li>
+          <li>To avoid flushing the TLB on a context switch, each entry includes an <span class="blank" data-a="ASID"></span> field.</li>
+          <li>The TLB is effective because programs exhibit temporal and spatial <span class="blank" data-a="locality"></span>.</li>
+          <li>A TLB miss is handled by <span class="blank" data-a="hardware"></span> on CISC, and by <span class="blank" data-a="software (the OS)"></span> on RISC.</li>
+          <li>A common TLB replacement policy that evicts the least-recently-used entry is <span class="blank" data-a="LRU"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. What is a TLB and why is it needed? Describe what happens on a TLB hit and on a TLB miss.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> TLB(Translation Lookaside Buffer)는 MMU 안에 있는 가상→물리 주소 변환의 하드웨어 캐시다. 페이징에서는 메모리 접근마다 물리 메모리에 있는 페이지 테이블을 한 번 더 읽어야 해서 접근 비용이 2배가 되는데, TLB가 자주 쓰는 변환을 저장해 대부분의 접근에서 이 추가 접근을 없앤다.
+          <strong>hit:</strong> 페이지 테이블을 건너뛰고 PFN으로 물리 주소를 만들어 메모리 1회 접근으로 끝난다. <strong>miss:</strong> 페이지 테이블에서 PTE를 찾아 TLB에 채운 뒤, 같은 명령을 재실행하면 이번엔 hit이 된다.
+          <div class="pts"><b>채점 포인트:</b> ① 정의(MMU 내 변환 캐시) ② 필요성(페이지 테이블 접근으로 인한 2배 비용) ③ hit 동작(테이블 생략, 1회 접근) ④ miss 동작(테이블 접근 → TLB 갱신 → 재실행)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Explain the problem a context switch causes for the TLB, and compare two solutions: flushing the TLB versus using ASIDs.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> TLB 항목은 현재 프로세스의 변환만 유효한데, 프로세스가 바뀌면 같은 VPN이라도 다른 PFN을 가리키는 이전 항목과 구분할 수 없어 잘못된 물리 주소로 접근할 위험이 있다.
+          <strong>① flush:</strong> 컨텍스트 스위치마다 전체 항목 무효화 — 간단하지만 전환 직후 연속 miss로 비용이 크다. <strong>② ASID:</strong> 각 항목에 주소 공간 식별자를 붙여 프로세스를 구분 → flush 없이 여러 프로세스 항목을 공존시킬 수 있어 효율적이다.
+          <div class="pts"><b>채점 포인트:</b> ① 문제(프로세스 간 변환 구분 불가) ② flush의 동작과 단점(연속 miss 비용) ③ ASID의 동작과 장점(공존, flush 불필요)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. For an array with 4 elements per page accessed sequentially, compute the TLB hit rate over 10 accesses and explain why, in terms of locality.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 원소 10개는 3개 페이지(a[0–2], a[3–6], a[7–9])에 걸쳐 있다. 각 페이지의 <strong>첫 접근만 miss</strong>(총 3 miss), 나머지 7번은 hit이다. 따라서 hit rate = 7/10 = <strong>70%</strong>. 이는 같은 페이지 내 인접 원소를 연달아 접근하는 <strong>공간 지역성(spatial locality)</strong> 덕분이며, 페이지당 원소 수가 많을수록 hit rate는 더 올라간다.
+          <div class="pts"><b>채점 포인트:</b> ① 페이지 수(3개) ② miss/hit 개수(3 miss, 7 hit) ③ hit rate=70% ④ 이유(공간 지역성)</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: TLB array-access simulator ---- */
+(function () {
+  // a[0..2]->VPN6, a[3..6]->VPN7, a[7..9]->VPN8
+  var vpnOf = function (i) { return i <= 2 ? 6 : (i <= 6 ? 7 : 8); };
+  var N = 10, i = 0, hit = 0, miss = 0, seen = {}, timer = null;
+  var cells = document.getElementById("sim-cells");
+  var log = document.getElementById("sim-log");
+  if (!cells) return;
+  // build cells
+  var els = [];
+  for (var k = 0; k < N; k++) {
+    var d = document.createElement("div");
+    d.style.cssText = "width:54px;text-align:center;padding:8px 4px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-family:var(--mono);background:var(--bg-sunken)";
+    d.innerHTML = "a[" + k + "]<br><span style='color:var(--text-faint)'>VPN " + vpnOf(k) + "</span>";
+    cells.appendChild(d); els.push(d);
+  }
+  function setStat() {
+    document.getElementById("s-access").textContent = i;
+    document.getElementById("s-hit").textContent = hit;
+    document.getElementById("s-miss").textContent = miss;
+    document.getElementById("s-rate").textContent = (i ? Math.round(hit / i * 100) : 0) + "%";
+  }
+  function step() {
+    if (i >= N) { log.textContent += "\n— 완료: 총 " + miss + " miss, " + hit + " hit (hit rate " + Math.round(hit/N*100) + "%)"; stopAuto(); return; }
+    var v = vpnOf(i), isHit = !!seen[v];
+    if (isHit) { hit++; els[i].style.background = "var(--tip-bg)"; els[i].style.borderColor = "var(--tip)"; }
+    else { miss++; seen[v] = true; els[i].style.background = "var(--warn-bg)"; els[i].style.borderColor = "var(--warn)"; }
+    log.textContent += "\na[" + i + "] → VPN " + v + " : " + (isHit ? "✅ HIT" : "❌ MISS (페이지 첫 접근)");
+    i++; setStat();
+  }
+  function reset() {
+    stopAuto(); i = 0; hit = 0; miss = 0; seen = {};
+    els.forEach(function (e) { e.style.background = "var(--bg-sunken)"; e.style.borderColor = "var(--border)"; });
+    log.textContent = "대기 중… “다음 접근”을 눌러 a[0]부터 시작하세요."; setStat();
+  }
+  function stopAuto() { if (timer) { clearInterval(timer); timer = null; document.getElementById("sim-auto").textContent = "⏩ 자동 실행"; } }
+  document.getElementById("sim-step").onclick = step;
+  document.getElementById("sim-reset").onclick = reset;
+  document.getElementById("sim-auto").onclick = function () {
+    if (timer) { stopAuto(); return; }
+    if (i >= N) reset();
+    this.textContent = "⏸ 정지";
+    timer = setInterval(function () { if (i >= N) stopAuto(); else step(); }, 650);
+  };
+  setStat();
+})();
+</script>
+</body>
+</html>

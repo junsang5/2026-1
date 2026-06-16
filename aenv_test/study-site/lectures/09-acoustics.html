@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. Fundamentals of Acoustics | 건축환경계획</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<script>(function(){try{var t=localStorage.getItem("aenv-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="09-acoustics">
+<div id="progress-bar"></div>
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">AE</span><span>건축환경계획 <small>· Lec 09</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../09_Fundamentals of Acoustics.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+      <!-- ===== YOUR CONTENT GOES HERE ===== -->
+
+      <!-- ========== HERO ========== -->
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 09 · Acoustics</div>
+        <h1>Fundamentals of Acoustics</h1>
+        <div class="ko">음향의 기초 — 소리의 물리, 인간의 반응, 음환경</div>
+        <div class="meta">
+          <span class="chip">v = f · λ</span>
+          <span class="chip">v ≈ 340 m/s (14℃)</span>
+          <span class="chip">가청 20 Hz–20 kHz</span>
+          <span class="chip">dB = log 스케일</span>
+          <span class="chip">−6 dB / 거리 2배</span>
+        </div>
+      </section>
+
+      <!-- ========== TL;DR ========== -->
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        소리는 매질(공기) 분자의 종파(longitudinal wave) 진동이며 <b>\( v = f\lambda \)</b>로 기술된다.
+        음의 세기는 <b>음향파워(W)·음의 세기(I)·음압(P)</b> 세 가지로 표현하고, 사람 귀는 절대값이 아니라
+        기준값과의 <b>비율(로그)</b>에 반응하므로 <b>데시벨(dB)</b> 척도를 쓴다. dB는 로그라서 단순 덧셈이 안 되며
+        같은 소리 2개를 더하면 <b>+3 dB</b>, 자유음장에서 거리가 2배가 되면 <b>−6 dB</b>(역제곱 법칙) 감쇠한다.
+      </div>
+
+      <!-- ========== OBJECTIVES ========== -->
+      <ul class="objectives">
+        <li>소리의 정의(종파, source→media→receiver)와 <b>\( v = f\lambda \)</b> 관계식을 설명할 수 있다.</li>
+        <li>음향파워(W)·음의 세기(I)·음압(P) 세 가지 음량 표현과 그 단위·관계를 구분할 수 있다.</li>
+        <li>데시벨(dB) 척도가 왜 필요한지(Fechner 법칙)와 SIL·SPL 공식을 유도할 수 있다.</li>
+        <li>dB의 <b>로그 합산</b>(동일음원 +3 dB)과 <b>역제곱 법칙</b>(거리 2배 −6 dB)을 계산할 수 있다.</li>
+        <li>가청 범위·통점 한계, loudness 단위(phon/sone, 등청감 곡선)를 설명할 수 있다.</li>
+        <li>실내 음장에서 반사·흡음·투과(\( \tau+\alpha+\rho=1 \))와 확산/정반사 반사를 구분할 수 있다.</li>
+        <li>옥타브밴드·A특성·NR 곡선 등 소음 평가의 기본 개념을 이해한다.</li>
+      </ul>
+
+      <!-- ====================================================== -->
+      <!-- 1. PHYSICAL BASICS OF SOUND -->
+      <!-- ====================================================== -->
+      <h2>1. 소리의 물리적 기초 <span class="en">Physical Basics of Sound</span></h2>
+
+      <h3>1.1 음의 전달 체계 <span class="en">Sound System</span></h3>
+      <p>
+        모든 소리 현상은 <span class="term">음원(Source)</span> → <span class="term">매질(Media)</span> →
+        <span class="term">수음(Receiver)</span>의 3단계로 이루어진다. 음원에서 발생한 진동은 매질을 통해 전달되고,
+        귀나 마이크로폰 같은 수음기가 이를 받아들인다.
+      </p>
+      <div class="grid cols-3">
+        <div class="concept"><div class="t">음원 <small>Source</small></div>진동을 만들어 내는 발생부. 예) 성대, 스피커, 기계.</div>
+        <div class="concept"><div class="t">매질 <small>Media</small></div>진동이 전달되는 물질. 공기·물·고체. 진공에서는 소리가 전달되지 않는다.</div>
+        <div class="concept"><div class="t">수음기 <small>Receiver</small></div>진동을 감지하는 부분. 귀, 마이크로폰.</div>
+      </div>
+      <p>인간이 소리를 경험하는 경로는 두 가지로 나뉜다.</p>
+      <ul>
+        <li><span class="term">공기전달음(Airborne Sound)</span> — 공기를 매질로 전달되는 소리(대화, TV 소리 등).</li>
+        <li><span class="term">고체전달음(Structureborne Sound)</span> — 벽·바닥 같은 구조체를 통해 전달되는 소리(발걸음, 배관 진동 등).</li>
+      </ul>
+
+      <h3>1.2 음의 전파와 기본식 <span class="en">Sound Propagation</span></h3>
+      <p>
+        소리는 공기 분자가 <mark>압축(compression)과 희박(rarefaction)</mark>을 반복하며 진동 방향과 같은 방향으로 전달되는
+        <span class="term">종파(longitudinal wave)</span>이다. 한 분자가 진동했다가 원래 위치로 완전히 돌아오는 한 번의 왕복을
+        <span class="term">주기(cycle)</span>라 하고, 1초 동안 이 주기가 반복되는 횟수가 <span class="term">주파수(frequency, Hz)</span>,
+        원래 위치에서 벗어난 최대 거리가 <span class="term">진폭(amplitude)</span>이다.
+      </p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 640 230" role="img" aria-label="종파의 압축과 희박, 파장을 나타낸 그림">
+          <!-- baseline -->
+          <line x1="20" y1="60" x2="620" y2="60" class="dg-line" stroke-width="1" stroke-dasharray="3 3"/>
+          <!-- molecule rows: dense (compression) and sparse (rarefaction) -->
+          <!-- We draw vertical density bars to suggest compression/rarefaction -->
+          <g class="dg-text" font-size="12">
+            <text x="20" y="30">음원에서 멀어지는 방향 →</text>
+          </g>
+          <!-- density pattern -->
+          <g fill="var(--ku)">
+            <!-- compression 1 -->
+            <circle cx="60" cy="60" r="3"/><circle cx="68" cy="60" r="3"/><circle cx="76" cy="60" r="3"/><circle cx="84" cy="60" r="3"/>
+            <!-- rarefaction -->
+            <circle cx="130" cy="60" r="3"/><circle cx="160" cy="60" r="3"/>
+            <!-- compression 2 -->
+            <circle cx="220" cy="60" r="3"/><circle cx="228" cy="60" r="3"/><circle cx="236" cy="60" r="3"/><circle cx="244" cy="60" r="3"/>
+            <!-- rarefaction -->
+            <circle cx="290" cy="60" r="3"/><circle cx="320" cy="60" r="3"/>
+            <!-- compression 3 -->
+            <circle cx="380" cy="60" r="3"/><circle cx="388" cy="60" r="3"/><circle cx="396" cy="60" r="3"/><circle cx="404" cy="60" r="3"/>
+            <!-- rarefaction -->
+            <circle cx="450" cy="60" r="3"/><circle cx="480" cy="60" r="3"/>
+            <!-- compression 4 -->
+            <circle cx="540" cy="60" r="3"/><circle cx="548" cy="60" r="3"/><circle cx="556" cy="60" r="3"/><circle cx="564" cy="60" r="3"/>
+          </g>
+          <g class="dg-text" font-size="11">
+            <text x="50" y="90">압축</text>
+            <text x="128" y="90">희박</text>
+            <text x="210" y="90">압축</text>
+            <text x="370" y="90">압축</text>
+          </g>
+          <!-- sine pressure curve below -->
+          <path d="M60 170 Q120 120 180 170 T300 170 T420 170 T540 170"
+                fill="none" stroke="var(--ku)" stroke-width="2.5"/>
+          <line x1="60" y1="170" x2="600" y2="170" class="dg-line" stroke-dasharray="3 3"/>
+          <!-- wavelength marker between two compressions -->
+          <line x1="72" y1="200" x2="232" y2="200" class="dg-line" stroke-width="1.5"/>
+          <line x1="72" y1="195" x2="72" y2="205" class="dg-line"/>
+          <line x1="232" y1="195" x2="232" y2="205" class="dg-line"/>
+          <text x="135" y="220" class="dg-text" font-size="12">파장 λ (1주기)</text>
+          <text x="500" y="160" class="dg-text" font-size="11">음압(P)</text>
+        </svg>
+        <figcaption>그림 1. 종파의 압축·희박과 한 주기에 해당하는 파장 λ. 아래 곡선은 음압의 시간 변화를 정현파로 나타낸 것.</figcaption>
+      </figure>
+
+      <div class="callout note">
+        <span class="h">기본 파동식</span>
+        \( v = f\lambda \) — 음속(v, m/s) = 주파수(f, Hz) × 파장(λ, m).
+        여기서 음속은 매질과 온도에 따라 정해지는 상수처럼 다루므로, <b>주파수가 높을수록 파장은 짧아진다</b>(\( \lambda = v/f \)).
+      </div>
+
+      <div class="eqs">\[ \begin{aligned}
+v &amp;= f\lambda &amp;&amp; \text{음속} = \text{주파수} \times \text{파장} \\
+\lambda &amp;= \dfrac{v}{f} &amp;&amp; \text{파장} = \text{음속} / \text{주파수} \\
+f &amp;= \dfrac{v}{\lambda} &amp;&amp; \text{주파수} = \text{음속} / \text{파장} \\
+v &amp;= 340\ \text{m/s} &amp;&amp; \text{1기압 14℃ 공기에서의 음속}
+\end{aligned} \]</div>
+
+      <p>음속은 매질과 온도에 따라 달라진다. 일반적으로 <b>고체 &gt; 액체 &gt; 기체</b> 순으로 빠르고, 공기에서는 온도가 높을수록 빨라진다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>매질 / 조건</th><th class="c">음속</th><th>비고</th></tr></thead>
+          <tbody>
+            <tr><td>공기 −20℃</td><td class="c mono">319.3 m/s</td><td>온도 낮을수록 느림</td></tr>
+            <tr><td>공기 0℃</td><td class="c mono">331.8 m/s</td><td>표준 기준</td></tr>
+            <tr><td>공기 14℃</td><td class="c mono">340 m/s</td><td><mark>본 강의 기준값</mark></td></tr>
+            <tr><td>공기 20℃</td><td class="c mono">348.8 m/s</td><td>온도 높을수록 빠름</td></tr>
+            <tr><td>증류수 15℃</td><td class="c mono">1437 m/s</td><td>물은 공기보다 약 4배</td></tr>
+            <tr><td>해수면 부근 바닷물</td><td class="c mono">1531 m/s</td><td>염분·압력 영향</td></tr>
+            <tr><td>수심 100m 바닷물</td><td class="c mono">1541 m/s</td><td>압력 증가로 더 빠름</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam">
+        <span class="h">시험 포인트 · 파장 계산</span>
+        14℃ 공기(v=340)에서 1000 Hz 음의 파장은 \( \lambda = 340/1000 = 0.34\ \text{m} \).
+        100 Hz는 3.4 m, 10 kHz는 0.034 m(=34 mm). <b>주파수↑ ⇒ 파장↓</b>를 손으로 계산할 수 있어야 한다.
+      </div>
+
+      <h3>1.3 음량의 세 가지 표현 <span class="en">Sound Quantity</span></h3>
+      <p>소리의 크기는 보는 관점에 따라 세 가지로 표현한다. 이 세 가지를 헷갈리지 않는 것이 음향 단원의 핵심이다.</p>
+      <div class="grid cols-3">
+        <div class="concept"><div class="t">음향파워 <small>Sound Power, W</small></div>음원이 단위시간당 방출하는 <b>총 에너지</b>. 단위 <b>watt [W]</b>. 음원 고유의 값으로 거리와 무관.</div>
+        <div class="concept"><div class="t">음의 세기 <small>Sound Intensity, I</small></div>전파 매질 안에서 단위면적을 단위시간당 통과하는 <b>에너지 밀도</b>. 단위 <b>[W/m²]</b>.</div>
+        <div class="concept"><div class="t">음압 <small>Sound Pressure, P</small></div>매질에서 단위면적에 작용하는 <b>힘(압력)</b>. 단위 <b>[N/m²] = [Pa]</b>. 실제로 마이크가 측정.</div>
+      </div>
+      <div class="callout tip">
+        <span class="h">직관적 비유</span>
+        음향파워 W는 전구의 <b>와트 수</b>(빛 자체의 출력), 음의 세기 I는 어떤 위치의 <b>밝기</b>, 음압 P는 그 위치에서
+        측정되는 <b>실제 압력 변화</b>로 비유할 수 있다. W는 거리와 무관하지만 I·P는 거리에 따라 변한다.
+      </div>
+      <p>예) 일상 대화의 음향파워는 약 \( 10^{-5}\ \text{W} \), 제트기는 약 \( 10^{4}\ \text{W} \)로, 둘의 차이가 무려 \( 10^{9} \)배에 달한다.</p>
+
+      <h4>실효 음압 (Effective / RMS Sound Pressure)</h4>
+      <p>
+        음압은 시간에 따라 +,− 로 진동하므로 단순 평균은 0이 된다. 그래서 순간 음압을 <b>제곱→평균→제곱근</b> 한
+        <span class="term">실효 음압(RMS)</span>을 사용한다.
+      </p>
+      <div class="eqs">\[ \begin{aligned}
+\overline{P^2} &amp;= \dfrac{P_1^2 + P_2^2 + P_3^2 + \cdots + P_n^2}{n} \\
+P &amp;= \sqrt{\dfrac{P_1^2 + P_2^2 + \cdots + P_n^2}{n}} &amp;&amp; \text{RMS 음압}
+\end{aligned} \]</div>
+
+      <h4>음의 세기와 음압의 관계</h4>
+      <p>음의 세기 I는 음압 P의 제곱에 비례한다. 매질의 밀도 ρ와 음속 v̄(고유 음향임피던스 ρv̄)로 연결된다.</p>
+      <div class="eqs">\[ \begin{aligned}
+I &amp;= \dfrac{P^2}{\rho\,\bar{v}} &amp;&amp; \rho:\ \text{매질 밀도}[\text{kg}/\text{m}^3],\ \bar{v}:\ \text{매질 내 음속}[\text{m/s}] \\
+P &amp;= \sqrt{I\,\rho\,\bar{v}} \\
+P &amp;= \sqrt{400\,I} = 20\sqrt{I} &amp;&amp; \rho = 1.18\ \text{kg}/\text{m}^3,\ \bar{v} = 340\ \text{m/s} \Rightarrow \rho\bar{v} \approx 400
+\end{aligned} \]</div>
+      <div class="callout exam">
+        <span class="h">시험 포인트 · 공기에서 P = 20√I</span>
+        공기에서는 \( \rho\bar{v} \approx 400 \)이므로 <b>\( P = 20\sqrt{I} \)</b>라는 간단한 변환식이 성립한다.
+        I가 4배가 되면 P는 2배(\( \sqrt{4} \))가 됨에 주목 — 이 관계가 dB 공식에서 <b>\( I \)는 \( 10\log \), \( P \)는 \( 20\log \)</b>가 되는 이유다.
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- 1.4 FREE SOUND FIELD / INVERSE SQUARE LAW -->
+      <!-- ====================================================== -->
+      <h3>1.4 자유음장과 역제곱 법칙 <span class="en">Free Sound Field &amp; Inverse Square Law</span></h3>
+      <p>
+        <span class="term">음장(Sound Field)</span>은 음원에서 나온 소리를 감지할 수 있는 공간을 말한다.
+        그중 <span class="term">자유음장(Free Sound Field)</span>은 경계면의 영향(반사)이 없는 이상적 공간으로,
+        소리가 사방으로 구면(spherical)을 그리며 퍼져 나간다.
+      </p>
+      <p>
+        점음원에서 반지름 r 떨어진 곳의 음의 세기는, 음향파워 Pₛ가 구면(표면적 4πr²) 전체에 퍼지므로 다음과 같다.
+      </p>
+      <div class="eqs">\[ \begin{aligned}
+I &amp;= \dfrac{P_s}{4\pi r^2} = \dfrac{1}{4\pi}\cdot\dfrac{P_s}{r^2} &amp;&amp; \text{역제곱 법칙 (Inverse Square Law)} \\
+&amp; I \propto \dfrac{1}{r^2} \;\Rightarrow\; \text{거리가 2배가 되면 세기는 1/4로 감소}
+\end{aligned} \]</div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 560 260" role="img" aria-label="점음원에서 소리가 구면으로 퍼지며 거리 제곱에 반비례해 약해지는 역제곱 법칙 그림">
+          <!-- source -->
+          <circle cx="60" cy="130" r="9" fill="var(--ku)"/>
+          <text x="46" y="160" class="dg-text" font-size="11">음원 Pₛ</text>
+          <!-- expanding arcs -->
+          <path d="M60 30 A100 100 0 0 1 60 230" fill="none" stroke="var(--ku)" stroke-width="1.6" opacity="0.85"/>
+          <path d="M60 0  A130 130 0 0 1 60 260" fill="none" stroke="var(--ku)" stroke-width="1.4" opacity="0.6"/>
+          <path d="M60 -20 A160 160 0 0 1 60 280" fill="none" stroke="var(--ku)" stroke-width="1.2" opacity="0.4"/>
+          <!-- distance markers / areas growing -->
+          <rect x="150" y="108" width="40" height="44" fill="var(--ku-soft)" stroke="var(--ku)"/>
+          <rect x="290" y="86" width="80" height="88" fill="var(--ku-soft)" stroke="var(--ku)" opacity="0.85"/>
+          <line x1="60" y1="130" x2="520" y2="130" class="dg-line" stroke-dasharray="4 4"/>
+          <g class="dg-text" font-size="11">
+            <text x="150" y="100">r</text>
+            <text x="305" y="78">2r</text>
+            <text x="140" y="175">면적 A</text>
+            <text x="295" y="195">면적 4A</text>
+          </g>
+          <g class="dg-text" font-size="12">
+            <text x="150" y="245">I</text>
+            <text x="305" y="245">I/4  (−6 dB)</text>
+          </g>
+        </svg>
+        <figcaption>그림 2. 역제곱 법칙 — 거리가 2배가 되면 같은 에너지가 4배 넓은 면적에 퍼져 세기는 1/4, 음압은 1/2, 레벨은 −6 dB.</figcaption>
+      </figure>
+
+      <h4>worked example — Pₛ = 10 W 점음원</h4>
+      <p>음향파워 10 W 점음원에서 거리가 멀어질수록 I와 P가 어떻게 줄어드는지 (P = 20√I 사용):</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">거리 r</th><th class="c">음의 세기 I = Pₛ/4πr²</th><th class="c">음압 P = 20√I</th><th>변화</th></tr></thead>
+          <tbody>
+            <tr><td class="c">2 m</td><td class="c mono">0.2 W/m²</td><td class="c mono">8.92 Pa</td><td>기준</td></tr>
+            <tr><td class="c">4 m (×2)</td><td class="c mono">0.05 W/m²</td><td class="c mono">4.46 Pa</td><td>I는 1/4, P는 1/2</td></tr>
+            <tr><td class="c">8 m (×2)</td><td class="c mono">0.0125 W/m²</td><td class="c mono">2.23 Pa</td><td>다시 I 1/4, P 1/2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="takeaway">
+        <div class="ico">🎯</div>
+        <div><b>거리 2배 ⇒ 세기 1/4, 음압 1/2, 레벨 −6 dB.</b> 자유음장에서 거리에 따른 감쇠는 항상 이 규칙을 따른다.
+        (실내에서는 반사 때문에 이만큼 줄지 않는다.)</div>
+      </div>
+
+      <h4>매질에 의한 에너지 흡수와 음의 그림자</h4>
+      <ul>
+        <li><b>분자에 의한 흡수</b> — 공기 중에서는 분자의 관성 때문에 <mark>고주파(약 800 Hz 이상) 영역에서 에너지 감쇠가 두드러진다</mark>. 즉 멀리 갈수록 고음이 먼저 사라진다.</li>
+        <li><b>음의 그림자(Acoustic Shadow)와 회절(Diffraction)</b> — 장애물 뒤에는 소리가 약해지는 그림자 영역이 생긴다. 그러나 <b>저주파(파장이 긴 소리)</b>는 장애물을 잘 <span class="term">회절(돌아 들어감)</span>하여 그림자가 작고, <b>고주파(파장이 짧은 소리)</b>는 회절이 적어 뚜렷한 그림자를 만든다.</li>
+      </ul>
+
+      <h4>두 개 이상의 음원이 있을 때 (에너지 합)</h4>
+      <p>음의 세기는 에너지량이므로 <b>그대로 더할 수 있다</b>. 단, 음압은 제곱의 합의 제곱근으로 더해야 한다.</p>
+      <div class="eqs">\[ \begin{aligned}
+I &amp;= I_1 + I_2 &amp;&amp; \text{음의 세기는 가산적} \\
+P &amp;= \sqrt{P_1^2 + P_2^2} \\
+I &amp;= 0.05 + 0.0125 = 0.0625\ \text{W}/\text{m}^2 &amp;&amp; I_1=0.05,\ I_2=0.0125\ [\text{W}/\text{m}^2] \\
+P &amp;= 20\sqrt{0.0625} = 20\cdot 0.25 = 5\ \text{Pa} &amp;&amp; \text{세기로 합산} \\
+P &amp;= \sqrt{4.46^2 + 2.23^2} = \sqrt{19.9+4.97} \approx 5\ \text{Pa} &amp;&amp; \text{음압으로 합산해도 동일}
+\end{aligned} \]</div>
+      <div class="callout warn">
+        <span class="h">주의 — 음압은 산술 덧셈 금지</span>
+        \( 4.46 + 2.23 = 6.69\ \text{Pa} \) 가 <b>아니다</b>. 음압은 에너지(세기)의 제곱근이므로 반드시
+        \( P = \sqrt{P_1^2+P_2^2} \)로 더해야 하며, 그 결과는 5 Pa다.
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- 1.5 CLOSED SOUND FIELD -->
+      <!-- ====================================================== -->
+      <h3>1.5 폐쇄음장: 반사·흡음·투과 <span class="en">Closed Sound Field</span></h3>
+      <p>
+        실내처럼 경계가 있는 공간을 <span class="term">폐쇄음장(Closed Sound Field)</span>이라 한다.
+        벽에 부딪힌 소리 에너지는 <b>반사·흡수·투과</b> 세 갈래로 나뉘며, 그 비율의 합은 항상 1이다.
+      </p>
+      <div class="eqs">\[ \begin{aligned}
+\tau + \alpha + \rho &amp;= 1 &amp;&amp; \text{에너지 보존 — 입사 에너지 100\%가 셋으로 나뉜다} \\
+\rho\ (\text{rho}) &amp;= \text{반사율 reflectance} &amp;&amp; (\text{반사된 에너지} / \text{입사 에너지}) \\
+\alpha\ (\text{alpha}) &amp;= \text{흡음률 absorptance} &amp;&amp; (\text{흡수된 에너지} / \text{입사 에너지}) \\
+\tau\ (\text{tau}) &amp;= \text{투과율 transmittance} &amp;&amp; (\text{투과한 에너지} / \text{입사 에너지})
+\end{aligned} \]</div>
+      <div class="grid cols-3">
+        <div class="concept"><div class="t">반사계수 ρ <small>reflection</small></div>물체에 입사한 총 음에너지에 대해 <b>반사된</b> 에너지의 비. 실내 잔향을 만든다.</div>
+        <div class="concept"><div class="t">투과계수 τ <small>transmission</small></div>입사 음에너지에 대해 물체를 <b>통과한</b> 에너지의 비. 작을수록 차음 성능↑.</div>
+        <div class="concept"><div class="t">흡음계수 α <small>absorption</small></div>표면·구조에 <b>흡수된</b> 에너지의 비. 클수록 소리가 죽는다(흡음재).</div>
+      </div>
+      <div class="callout note">
+        <span class="h">예시 (그림 3.1)</span>
+        입사음 100 units 중 반사음이 20 units라면 \( \rho = 20/100 = 0.2 \). 나머지 80 units가 투과·흡수로 나뉜다.
+      </div>
+      <p>실내 음(Indoor acoustics)은 두 성분으로 이루어진다.</p>
+      <ul>
+        <li><b>직접음(Direct component)</b> — 음원에서 귀로 곧장 오는 소리.</li>
+        <li><b>잔향음(Reverberation component)</b> — 벽·천장·바닥에서 반사·재반사(interreflection)되어 늦게 도달하는 소리.</li>
+      </ul>
+
+      <h4>확산 반사와 정반사 (Diffuse / Specular Reflection)</h4>
+      <p>크고 무겁고 비다공성인 표면의 반사는 두 가지로 나뉜다. <b>표면 요철의 크기와 소리의 파장 관계</b>가 핵심이다.</p>
+      <div class="tabs">
+        <div class="tab-btns">
+          <button class="tab-btn active">정반사 Specular</button>
+          <button class="tab-btn">확산 반사 Diffuse</button>
+        </div>
+        <div class="tab-panel active">
+          <p><b>정반사(Specular reflection)</b> — Snell의 법칙처럼 입사각 = 반사각으로 한 방향으로 반사된다.
+          <mark>파장이 표면 요철보다 충분히 클 때</mark> 발생한다. 예) 100 Hz(\( \lambda \approx 3.4\ \text{m} \))는 작은 요철을 무시하고 정반사한다.</p>
+        </div>
+        <div class="tab-panel">
+          <p><b>확산 반사(Diffuse reflection)</b> — 소리가 여러 방향으로 흩어져 반사된다.
+          <mark>파장이 표면 요철과 비슷하거나 작을 때</mark> 발생한다. 예) 1 kHz(\( \lambda \approx 0.34\ \text{m} \))는 요철 정도와 비슷해 확산되고,
+          10 kHz처럼 파장이 아주 짧으면 각 면에서 정반사가 모여 전체적으로 흩어진다. 확산은 음의 균일한 분포에 유리하다.</p>
+        </div>
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- 1.6 PURE TONE / COMPLEX / OCTAVE -->
+      <!-- ====================================================== -->
+      <h3>1.6 순음·복합음과 옥타브밴드 <span class="en">Pure Tone, Complex Sound &amp; Octave Band</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">순음 <small>Pure tone</small></div>단 하나의 주파수로 이루어진 매끄러운 정현파(sine). FFT 스펙트럼에서 막대 하나로 나타난다. 예) 음차, 1 kHz 시험음.</div>
+        <div class="concept"><div class="t">복합음 <small>Complex sound</small></div>대부분의 실제 소리. 여러 주파수가 넓은 대역에 섞여 있다(broad-band). 파형이 불규칙하다.</div>
+      </div>
+      <p>
+        넓은 주파수를 다룰 때는 <span class="term">옥타브밴드(octave band)</span>로 묶어 분석한다.
+        한 옥타브는 <b>주파수가 2배가 되는 범위</b>다. 밴드의 대표값은 산술중심이 아니라 <b>기하중심(geometric center, \( f_c \))</b>을 쓴다.
+      </p>
+      <div class="eqs">\[ \begin{aligned}
+f_2\ (\text{하한, lower}) &amp;= f_c \cdot \dfrac{1}{\sqrt{2}} \\
+f_1\ (\text{상한, upper}) &amp;= f_c \cdot \sqrt{2} \\
+f_{hi} &amp;= 2^{1/1} \cdot f_{lo} &amp;&amp; \text{한 옥타브 = 상한이 하한의 2배} \\
+f_c &amp;= \sqrt{f_1 \cdot f_2} &amp;&amp; \text{기하중심 = 상}\cdot\text{하한의 기하평균}
+\end{aligned} \]</div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">중심주파수 \( f_c \) [Hz]</th><th class="c">하한 [Hz]</th><th class="c">상한 [Hz]</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">31.5</td><td class="c mono">22</td><td class="c mono">44</td></tr>
+            <tr><td class="c mono">63</td><td class="c mono">44</td><td class="c mono">88</td></tr>
+            <tr><td class="c mono">125</td><td class="c mono">88</td><td class="c mono">177</td></tr>
+            <tr><td class="c mono">250</td><td class="c mono">177</td><td class="c mono">354</td></tr>
+            <tr><td class="c mono">500</td><td class="c mono">354</td><td class="c mono">707</td></tr>
+            <tr><td class="c mono">1000</td><td class="c mono">707</td><td class="c mono">1414</td></tr>
+            <tr><td class="c mono">2000</td><td class="c mono">1414</td><td class="c mono">2828</td></tr>
+            <tr><td class="c mono">4000</td><td class="c mono">2828</td><td class="c mono">5656</td></tr>
+            <tr><td class="c mono">8000</td><td class="c mono">5656</td><td class="c mono">11312</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">표의 상한이 다음 밴드 하한과 같은 비율(2배)로 이어지는 국제표준 옥타브밴드 구조에 주목.</p>
+
+      <!-- ====================================================== -->
+      <!-- 2. HUMAN REACTION TO SOUND -->
+      <!-- ====================================================== -->
+      <h2>2. 소리에 대한 인간의 반응 <span class="en">Human Reaction to Sound</span></h2>
+
+      <h3>2.1 청각의 작용 <span class="en">Aural Perception</span></h3>
+      <p>
+        귀는 단순한 수음기가 아니라 <b>마이크 + 분석기(analyzer)</b> 역할을 동시에 한다. 외이·중이·내이를 거쳐
+        고막의 진동이 달팽이관에서 신경 신호로 변환되어 뇌가 해석한다.
+      </p>
+      <ul>
+        <li><b>패턴 인식(Pattern recognition)</b> — 익숙한 소리(이름, 멜로디 등)를 형태로 인식한다.</li>
+        <li><b>필터링 + 해석 — 칵테일 파티 효과(Cocktail Party Effect)</b>: 시끄러운 곳에서도 듣고 싶은 소리만 골라 들을 수 있는 인간 고유의 능력. 반면 마이크는 주변 소리를 가리지 않고 전부 수음하므로, 소음 환경 녹음 시 특별한 주의가 필요하다.</li>
+      </ul>
+      <div class="callout tip">
+        <span class="h">방향·거리 인지</span>
+        <b>좌우 방향</b>은 양 귀에 도달하는 시간차·위상차(<span class="term">양이효과 Binaural Effect</span>)와 고주파 음영으로 정확히 인지한다.
+        <b>앞뒤 방향</b>은 상대적으로 부정확하다. <b>거리</b>는 주로 한쪽 귀로, 음의 세기와 스펙트럼 변화로 추정하므로 방향보다 덜 정확하다.
+      </div>
+
+      <h3>2.2 주파수와 음높이, 가청 범위 <span class="en">Frequency, Pitch &amp; Audible Range</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">주파수 vs 음높이 <small>frequency vs pitch</small></div>주파수(자극)가 높으면 음높이(반응)가 높게 들린다. 주파수는 물리량, 음높이는 청각 반응.</div>
+        <div class="concept"><div class="t">진폭 vs 음의 크기 <small>amplitude vs loudness</small></div>진폭이 클수록 더 크게 들린다(loudness↑). 진폭이 작으면 작게 들린다.</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="v">20 Hz</div><div class="l">가청 하한 (저주파)</div></div>
+        <div class="stat"><div class="v">20 kHz</div><div class="l">가청 상한 (고주파)</div></div>
+        <div class="stat"><div class="v">&lt;20 Hz</div><div class="l">초저주파(infrasound)</div></div>
+        <div class="stat"><div class="v">&gt;20 kHz</div><div class="l">초음파(ultrasound)</div></div>
+      </div>
+      <p>
+        인간의 <span class="term">가청 범위(Audible range)</span>는 주파수로 약 <mark>20 Hz ~ 20,000 Hz</mark>,
+        세기로는 가청 한계(threshold of audibility)에서 통점 한계(threshold of pain)까지의 닫힌 영역이다.
+        이 범위 아래는 너무 약해 안 들리고(below threshold), 위는 고통을 준다.
+      </p>
+
+      <!-- ====================================================== -->
+      <!-- 2.3 dB -->
+      <!-- ====================================================== -->
+      <h3>2.3 음의 레벨 단위: 데시벨 <span class="en">Sound Level Unit · dB</span></h3>
+      <p>
+        사람의 귀는 음의 세기·음압의 <b>절대값</b>에 비례해 반응하지 않는다. 가청 한계(\( I_0, P_0 \))와의
+        <b>상대적인 비율(로그)</b>에 반응한다(<span class="term">Fechner의 법칙</span>: \( R = C\log S \)). 게다가 가청 한계와 통점 사이의
+        세기 차이가 \( 10^{12} \)배에 달해 그대로 쓰기 어렵다. 그래서 비율에 로그를 취한 <span class="term">데시벨(dB)</span> 척도를 쓴다.
+      </p>
+      <div class="eqs">\[ \begin{aligned}
+I_0 &amp;= 10^{-12}\ \text{W}/\text{m}^2 &amp;&amp; \text{기준 음의 세기 (1000 Hz, 가청 한계)} \\
+P_0 &amp;= 2 \times 10^{-5}\ \text{N}/\text{m}^2\ (\text{Pa}) &amp;&amp; \text{기준 음압 = 20 µPa} \\
+\text{SIL} &amp;= 10\log_{10}\!\dfrac{I}{I_0} &amp;&amp; \text{음의 세기레벨, Sound Intensity Level} \\
+\text{SPL} &amp;= 20\log_{10}\!\dfrac{P}{P_0} &amp;&amp; \text{음압레벨, Sound Pressure Level} \\
+L_w &amp;= 10\log_{10}\!\dfrac{W}{W_0},\quad W_0 = 10^{-12}\ \text{W} &amp;&amp; \text{음향파워레벨}
+\end{aligned} \]</div>
+      <div class="callout exam">
+        <span class="h">시험 포인트 · 왜 I는 10·log, P는 20·log?</span>
+        \( I \propto P^2 \) 이므로 \( \log\!\tfrac{I}{I_0} = \log\!\left(\tfrac{P}{P_0}\right)^2 = 2\log\!\tfrac{P}{P_0} \).
+        따라서 \( 10\log\!\tfrac{I}{I_0} = 20\log\!\tfrac{P}{P_0} \)가 되어 <b>같은 소리면 SIL과 SPL의 dB 값이 일치</b>한다.
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>레벨</th><th>약어</th><th>공식</th><th class="c">기준값</th></tr></thead>
+          <tbody>
+            <tr><td>음향파워레벨</td><td class="mono">\( L_w \) / PWL</td><td class="mono">\( 10\log\!\tfrac{W}{W_0} \)</td><td class="c mono">\( W_0 = 10^{-12}\ \text{W} \)</td></tr>
+            <tr><td>음의 세기레벨</td><td class="mono">SIL</td><td class="mono">\( 10\log\!\tfrac{I}{I_0} \)</td><td class="c mono">\( I_0 = 10^{-12}\ \text{W}/\text{m}^2 \)</td></tr>
+            <tr><td>음압레벨</td><td class="mono">SPL / \( L_p \)</td><td class="mono">\( 20\log\!\tfrac{P}{P_0} \)</td><td class="c mono">\( P_0 = 2\times 10^{-5}\ \text{Pa} \)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>dB로 본 역제곱 법칙 (거리 2배 = −6 dB)</h4>
+      <p>거리가 2배(d→2d)가 되면 세기는 1/4, 음압은 1/2이 된다. 이를 레벨로 환산하면:</p>
+      <div class="eqs">\[ \begin{aligned}
+\Delta\text{SIL} &amp;= 10\log\!\dfrac{I}{0.25I} = 10\log 4 = 10 \times 0.6 = 6\ \text{dB} &amp;&amp; (\text{감소}) \\
+\Delta\text{SPL} &amp;= 20\log\!\dfrac{P}{0.5P} = 20\log 2 = 20 \times 0.3 = 6\ \text{dB} &amp;&amp; (\text{감소}) \\
+&amp; \Rightarrow \text{거리가 2배가 되면 음의 레벨은 6 dB 감소한다.} &amp;&amp; \log 2 \approx 0.3,\ \log 4 \approx 0.6
+\end{aligned} \]</div>
+      <div class="takeaway">
+        <div class="ico">🎯</div>
+        <div>자유음장에서 <b>거리 2배 → −6 dB</b>. 거리 4배면 −12 dB, 8배면 −18 dB. (점음원 기준)</div>
+      </div>
+
+      <h4>두 소리의 dB 합산 — 로그 덧셈 (worked example)</h4>
+      <p>
+        세기 I는 가산적이지만(\( I = I_1 + I_2 \)), <b>dB는 로그이므로 그대로 더할 수 없다</b>.
+        \( 90\ \text{dB} + 80\ \text{dB} \ne 170\ \text{dB} \). 반드시 <b>세기로 되돌려 더한 뒤 다시 dB로</b> 변환한다.
+      </p>
+      <div class="eqs">\[ \begin{aligned}
+\text{SIL}_1 &amp;= 10\log\!\dfrac{10^{-3}}{10^{-12}} = 90\ \text{dB} &amp;&amp; I_1 = 10^{-3},\ I_2 = 10^{-4}\ [\text{W}/\text{m}^2] \\
+\text{SIL}_2 &amp;= 10\log\!\dfrac{10^{-4}}{10^{-12}} = 80\ \text{dB} \\
+\text{SIL}_{total} &amp;\ne 170\ \text{dB} &amp;&amp; \text{❌ 단순 합산 불가} \\
+I_{total} &amp;= 10^{-3} + 10^{-4} = 0.0011\ \text{W}/\text{m}^2 &amp;&amp; \text{세기로 변환} \to \text{합} \to \text{다시 dB} \\
+\text{SIL}_{total} &amp;= 10\log\!\dfrac{0.0011}{10^{-12}} = 90.4\ \text{dB} &amp;&amp; \text{✅}
+\end{aligned} \]</div>
+      <p>일반식으로 정리하면:</p>
+      <div class="eqs">\[ \begin{aligned}
+L &amp;= 10\log_{10}\!\left(10^{L_1/10} + 10^{L_2/10}\right) &amp;&amp; \text{두 레벨의 로그 합산 일반식} \\
+L &amp;= 10\log\!\left(2 \cdot 10^{L_1/10}\right) = L_1 + 10\log 2 = L_1 + 3\ \text{dB} &amp;&amp; \text{동일한 두 음원}\ (L_1 = L_2)
+\end{aligned} \]</div>
+      <div class="callout exam">
+        <span class="h">시험 포인트 · 동일 음원 2개 = +3 dB</span>
+        같은 크기의 소리 두 개를 합치면 항상 <b>+3 dB</b>(\( 10\log 2 \approx 3 \)). 즉 80 dB 두 개 → 83 dB.
+        4개면 +6 dB, 10개면 +10 dB. <mark>두 배가 되어도 6 dB가 아니라 3 dB만 오른다</mark>는 것이 직관과 다른 핵심 포인트.
+      </div>
+
+      <h4>레벨 차이에 따른 간이 가산표</h4>
+      <p>두 소리의 dB 차이만 알면 큰 쪽에 얼마를 더할지 표로 빠르게 구할 수 있다(노모그램 대용).</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">두 dB 값의 차</th><th class="c">큰 값에 더할 가산값</th></tr></thead>
+          <tbody>
+            <tr><td class="c">0 또는 1 dB</td><td class="c mono">+3 dB</td></tr>
+            <tr><td class="c">2 또는 3 dB</td><td class="c mono">+2 dB</td></tr>
+            <tr><td class="c">4 또는 8 dB</td><td class="c mono">+1 dB</td></tr>
+            <tr><td class="c">9 dB 이상</td><td class="c mono">+0 dB</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note">
+        <span class="h">차가 클수록 무시된다</span>
+        두 소리의 레벨 차가 10 dB 이상이면 작은 소리는 거의 영향이 없다(가산값 0). 큰 소리가 전체를 지배한다.
+      </div>
+
+      <div class="concept">
+        <div class="t">📐 계산 예제 — 노모그램으로 여러 소음 합산 (Decibel Addition)</div>
+        <p><strong>문제.</strong> 여러 개의 소음을 둘씩 짝지어(pairwise) 위의 가산표로 합쳐 나간다.
+        ① 88, 86, 86, 93, 91 dB ② 91, 86, 88, 92, 93 dB — 각 묶음의 합성 레벨을 구하라.</p>
+        <div class="eqs">\[ \begin{aligned}
+&amp; \textbf{①}\ 88, 86, 86, 93, 91\ \text{dB 를 둘씩 합산} \\
+88\ \&amp;\ 86 \to \text{차 2} \to \text{큰값 } 88 + 2 &amp;&amp;= 90 \\
+86\ \&amp;\ 93 \to \text{차 7} \to \text{큰값 } 93 + 1 &amp;&amp;= 94 \quad (\text{4~8 dB 차} \Rightarrow +1) \\
+90\ \&amp;\ 94 \to \text{차 4} \to \text{큰값 } 94 + 1 &amp;&amp;= 95 \\
+95\ \&amp;\ 91 \to \text{차 4} \to \text{큰값 } 95 + 1 &amp;&amp;= 96 \\
+&amp; \Rightarrow \text{합성 레벨} \approx 87\ \text{dB (노모그램 결과)} \\[4pt]
+&amp; \textbf{②}\ 91, 86, 88, 92, 93\ \text{dB 를 둘씩 합산} \\
+91\ \&amp;\ 86 \to \text{차 5} \to \text{큰값 } 91 + 1 &amp;&amp;= 92 \\
+88\ \&amp;\ 92 \to \text{차 4} \to \text{큰값 } 92 + 1 &amp;&amp;= 93 \\
+92\ \&amp;\ 93 \to \text{차 1} \to \text{큰값 } 93 + 3 &amp;&amp;= 96 \\
+96\ \&amp;\ 93 \to \text{차 3} \to \text{큰값 } 96 + 2 &amp;&amp;= 98 \\
+&amp; \Rightarrow \text{합성 레벨} \approx 97\ \text{dB (노모그램 결과)}
+\end{aligned} \]</div>
+        <p><strong>답.</strong> ① 약 <b>87 dB</b>, ② 약 <b>97 dB</b>.
+        dB는 로그이므로 산술 합(88+86+…)이 아니라, 두 값의 <b>차</b>에 따른 가산값을 누적해야 한다.
+        짝짓는 순서가 달라도 최종값은 거의 같다.</p>
+      </div>
+
+      <h4>일상 소리의 dB 기준표</h4>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">음압 [Pa]</th><th class="c">음의 세기 [W/m²]</th><th class="c">레벨 [dB]</th><th>환경의 소리</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">63.2</td><td class="c mono">10</td><td class="c mono">130</td><td>통점 한계 Threshold of pain</td></tr>
+            <tr><td class="c mono">20</td><td class="c mono">1</td><td class="c mono">120</td><td>이륙하는 제트기 근처</td></tr>
+            <tr><td class="c mono">6.32</td><td class="c mono">0.1</td><td class="c mono">110</td><td>리벳 머신</td></tr>
+            <tr><td class="c mono">2.0</td><td class="c mono">0.01</td><td class="c mono">100</td><td>공압 해머</td></tr>
+            <tr><td class="c mono">0.2</td><td class="c mono">\( 10^{-4} \)</td><td class="c mono">80</td><td>1m 거리 고함 / 디젤트럭</td></tr>
+            <tr><td class="c mono">0.02</td><td class="c mono">\( 10^{-6} \)</td><td class="c mono">60</td><td>1m 거리 일상 대화</td></tr>
+            <tr><td class="c mono">0.002</td><td class="c mono">\( 10^{-8} \)</td><td class="c mono">40</td><td>밤의 조용한 도시</td></tr>
+            <tr><td class="c mono">0.0002</td><td class="c mono">\( 10^{-10} \)</td><td class="c mono">20</td><td>조용한 시골</td></tr>
+            <tr><td class="c mono">\( 2\times 10^{-5} \)</td><td class="c mono">\( 10^{-12} \)</td><td class="c mono">0</td><td>가청 한계 Threshold of audibility</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- 2.4 LOUDNESS -->
+      <!-- ====================================================== -->
+      <h3>2.4 라우드니스와 등청감 곡선 <span class="en">Loudness &amp; Loudness Level</span></h3>
+      <p>
+        귀가 느끼는 소리의 크기는 같은 dB라도 <b>주파수에 따라 다르게</b> 느껴진다. 그래서 사람이 실제로 느끼는 크기를
+        주파수별로 보정한 단위가 필요하다. 기준은 1000 Hz다.
+      </p>
+      <div class="eqs">\[ \begin{aligned}
+\text{가청 한계} &amp;: I = 10^{-12}\ \text{W}/\text{m}^2,\ P = 2\times 10^{-5}\ \text{N}/\text{m}^2 \;\Rightarrow\; \text{SIL} = 0\ \text{dB} \\
+\text{통점 한계} &amp;: I = 1\ \text{W}/\text{m}^2,\ P = 20\ \text{N}/\text{m}^2 \;\Rightarrow\; \text{SIL} = 120\ \text{dB}
+\end{aligned} \]</div>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">phon (폰) <small>loudness level</small></div>등청감을 나타내는 단위. <b>1000 Hz에서는 dB 값과 phon 값이 같다</b>. 다른 주파수에서는 사람이 같은 크기로 느끼는 dB가 달라지므로 phon과 dB가 달라진다.</div>
+        <div class="concept"><div class="t">sone (손) <small>loudness</small></div>사람이 실제로 느끼는 크기. <b>라우드니스가 2배가 되면 라우드니스 레벨은 10 phon 증가</b>한다.</div>
+      </div>
+      <div class="callout note">
+        <span class="h">등청감 곡선 (Equal-loudness contour)</span>
+        같은 크기로 들리는 점들을 주파수–음압 평면에 이은 곡선. 저주파에서는 같은 크기로 느끼려면 더 큰 음압이 필요하다(곡선이 위로 올라감).
+        즉 귀는 <mark>저주파에 둔감</mark>하다. 이 때문에 측정 시 사람 귀 특성을 반영한 <b>A특성(A-weighting, dB(A))</b> 보정을 적용한다.
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- 2.5 NR -->
+      <!-- ====================================================== -->
+      <h3>2.5 소음 평가지수 NR <span class="en">Noise Rating Number</span></h3>
+      <p>
+        소음의 스펙트럼(주파수별 음압)을 구성하면, 그 소음이 주는 방해 정도를 하나의 값으로 표현할 수 있다. 이것이
+        <span class="term">NR(Noise Rating)</span> 값이다. 각 옥타브밴드의 음압레벨을 NR 곡선군에 겹쳐, 모든 밴드를 만족시키는
+        가장 낮은 곡선의 번호로 평가한다.
+      </p>
+      <div class="eqs">\[ \begin{aligned}
+\text{PNdB} &amp;= 40 + \dfrac{100}{3}\log \text{NR} &amp;&amp; \text{인지 소음 레벨 (Perceived Noise Level)}
+\end{aligned} \]</div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">NR 값</th><th>주관적 평가</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">NR 20~25</td><td>매우 조용함 (Very quiet)</td></tr>
+            <tr><td class="c mono">NR 30~35</td><td>조용함 (Quiet)</td></tr>
+            <tr><td class="c mono">NR 40~45</td><td>약간 시끄러움 (A little noisy)</td></tr>
+            <tr><td class="c mono">NR 50~55</td><td>시끄러움 (Noisy)</td></tr>
+            <tr><td class="c mono">NR 60 이상</td><td>매우 시끄러움 (Very noisy)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- 2.6 EFFECT OF NOISE -->
+      <!-- ====================================================== -->
+      <h3>2.6 소음의 영향 <span class="en">Effect of Noise</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">소음 <small>Noise</small></div>주기성 없는 불규칙한 진동. "원치 않는 소리(Unwanted sound)".</div>
+        <div class="concept"><div class="t">백색소음 <small>White noise</small></div>모든 주파수에 같은 에너지를 갖는 불규칙 진동. 빛의 백색광에 빗댄 명칭.</div>
+      </div>
+      <p>가중 음레벨(dB(A))에 따른 소음의 영향:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">레벨</th><th>인체에 미치는 영향</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">65 dB(A)</td><td>방해감·심리적 영향(짜증) 정도</td></tr>
+            <tr><td class="c mono">90 dB(A)</td><td>장기간 노출 시 영구적 청력손실 우려</td></tr>
+            <tr><td class="c mono">100 dB(A)</td><td>단시간에도 일시적 청력손실, 장기 노출 시 회복 불가 손상</td></tr>
+            <tr><td class="c mono">120 dB(A)</td><td>통증을 느낌</td></tr>
+            <tr><td class="c mono">150 dB(A)</td><td>청각기관이 순간적으로 손상됨</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn">
+        <span class="h">허용 소음은 절대값만의 문제가 아니다</span>
+        소음의 허용 수준은 물리적 크기뿐 아니라 <b>주관적·심리적 요인</b>에도 좌우된다.
+        예) 침대차의 65~70 dB(A)는 방해가 안 되지만, 조용한 침실의 벽시계 추 소리(약 20 dB(A))는 방해가 될 수 있다.
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- 3. SONIC ENVIRONMENT -->
+      <!-- ====================================================== -->
+      <h2>3. 음환경 <span class="en">Sonic Environment</span></h2>
+
+      <h3>3.1 소음의 평가 <span class="en">Evaluation of Noise</span></h3>
+      <ul>
+        <li><b>순음 평가</b> — phon으로 평가. <b>dB와 Hz</b>를 알아야 한다.</li>
+        <li><b>복합음 평가</b> — <b>dB(A)</b>로 평가. <b>1-옥타브밴드 분석</b>으로 스펙트럼을 파악해야 한다.</li>
+      </ul>
+
+      <h3>3.2 소음 스펙트럼과 NR 기준 <span class="en">Noise Spectrum &amp; NR Standard</span></h3>
+      <p>일반 음원·실내·실외 소음은 주파수별 음압을 그린 스펙트럼으로 분석한다. 용도별 권장 NR 기준은 다음과 같다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>공간 용도</th><th class="c">권장 NR 기준</th></tr></thead>
+          <tbody>
+            <tr><td>스튜디오, 콘서트홀</td><td class="c mono">NR 15</td></tr>
+            <tr><td>강당, 법정, 교회</td><td class="c mono">NR 25</td></tr>
+            <tr><td>상점, 매장</td><td class="c mono">NR 35~45</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip">
+        <span class="h">정리</span>
+        조용함이 중요한 공간일수록 NR 기준이 <b>낮다</b>. 녹음 스튜디오(NR 15)는 거의 무음에 가까운 정숙도를 요구하고,
+        상점(NR 35~45)은 어느 정도 배경소음을 허용한다.
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- SIMULATOR -->
+      <!-- ====================================================== -->
+      <h2>4. 인터랙티브 계산기 <span class="en">Interactive Simulator</span></h2>
+      <p>두 소리를 dB로 합산하고(로그 합산), 거리 변화에 따른 감쇠(−6 dB/거리 2배)도 확인해 본다. 직접 슬라이더를 움직여 보자.</p>
+
+      <div class="sim">
+        <div class="sim-title">데시벨 합산 &amp; 거리 감쇠 계산기</div>
+        <div class="sim-sub">\( L = 10\log_{10}\!\left(10^{L_1/10} + 10^{L_2/10}\right) \) · 거리 보정 \( = -20\log_{10}\!\tfrac{d}{d_0} \)</div>
+
+        <div class="range-row">
+          <label for="db-l1" style="min-width:140px">음원 1 레벨 L₁</label>
+          <input type="range" id="db-l1" min="0" max="120" step="1" value="80" style="flex:1">
+          <b id="db-l1-val" style="min-width:60px;text-align:right">80 dB</b>
+        </div>
+        <div class="range-row">
+          <label for="db-l2" style="min-width:140px">음원 2 레벨 L₂</label>
+          <input type="range" id="db-l2" min="0" max="120" step="1" value="80" style="flex:1">
+          <b id="db-l2-val" style="min-width:60px;text-align:right">80 dB</b>
+        </div>
+        <div class="range-row">
+          <label for="db-dist" style="min-width:140px">측정 거리 배수 (d/d₀)</label>
+          <input type="range" id="db-dist" min="1" max="16" step="1" value="1" style="flex:1">
+          <b id="db-dist-val" style="min-width:60px;text-align:right">×1</b>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="db-calc">계산하기</button>
+          <button class="btn ghost" id="db-reset">초기화</button>
+        </div>
+
+        <div class="log" id="db-log">슬라이더를 조정하고 [계산하기]를 눌러 보세요.</div>
+      </div>
+
+      <div class="callout note">
+        <span class="h">실험해 보기</span>
+        L₁ = L₂ = 80으로 두면 합산 결과가 <b>83 dB</b>(+3)임을 확인하라. 거리 배수를 1→2로 바꾸면 −6 dB,
+        2→4로 바꾸면 추가 −6 dB(총 −12 dB)가 적용된다.
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- QUIZ -->
+      <!-- ====================================================== -->
+      <h2>5. 복습 퀴즈 <span class="en">Review Quiz</span></h2>
+
+      <h3>① 객관식</h3>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">1</span>공기(14℃, v=340 m/s)에서 주파수 1000 Hz 음의 파장 λ는?</div>
+        <button class="opt">3.4 m</button>
+        <button class="opt" data-correct="1">0.34 m</button>
+        <button class="opt">34 m</button>
+        <button class="opt">0.034 m</button>
+        <div class="explain"><span class="h">해설</span> \( \lambda = v/f = 340/1000 = 0.34\ \text{m} \). 주파수가 높을수록 파장은 짧아진다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">2</span>동일한 크기의 소리(예: 80 dB) 두 개를 합치면 전체 음압레벨은?</div>
+        <button class="opt">160 dB</button>
+        <button class="opt">86 dB</button>
+        <button class="opt" data-correct="1">83 dB</button>
+        <button class="opt">80 dB 그대로</button>
+        <div class="explain"><span class="h">해설</span> dB는 로그라 단순 합이 안 된다. 같은 음원 2개는 \( +10\log 2 \approx +3\ \text{dB} \) → 83 dB. 두 배가 되어도 6 dB가 아닌 3 dB만 오른다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">3</span>자유음장에서 점음원으로부터 거리가 2배가 되면 음의 레벨은?</div>
+        <button class="opt">−3 dB</button>
+        <button class="opt" data-correct="1">−6 dB</button>
+        <button class="opt">−12 dB</button>
+        <button class="opt">변화 없음</button>
+        <div class="explain"><span class="h">해설</span> 거리 2배 → 세기 1/4, 음압 1/2. \( \Delta L = 10\log 4 = 20\log 2 \approx 6\ \text{dB} \) 감소(역제곱 법칙).</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">4</span>음압레벨(SPL)과 음의 세기레벨(SIL) 공식이 각각 20·log, 10·log인 이유로 옳은 것은?</div>
+        <button class="opt">단위가 다르기 때문</button>
+        <button class="opt" data-correct="1">음의 세기 I가 음압 P의 제곱에 비례하기 때문 (\( I \propto P^2 \))</button>
+        <button class="opt">P가 I보다 항상 2배 크기 때문</button>
+        <button class="opt">사람 귀가 P에만 반응하기 때문</button>
+        <div class="explain"><span class="h">해설</span> \( I \propto P^2 \) 이므로 \( 10\log\!\tfrac{I}{I_0} = 10\log\!\left(\tfrac{P}{P_0}\right)^2 = 20\log\!\tfrac{P}{P_0} \). 그래서 같은 소리면 SIL=SPL.</div>
+      </div>
+
+      <div class="quiz tf">
+        <div class="q"><span class="qn">5</span>(O/X) 음의 세기 I는 가산적이어서 두 음원이 있으면 \( I = I_1 + I_2 \) 로 그대로 더할 수 있다.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> 맞다. 세기(에너지)는 가산적이다. 단, 음압은 \( P=\sqrt{P_1^2+P_2^2} \), dB는 로그 합산을 써야 한다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">6</span>벽에서 소리 에너지의 반사·흡수·투과 관계식으로 옳은 것은?</div>
+        <button class="opt">\( \tau + \alpha + \rho = 0 \)</button>
+        <button class="opt" data-correct="1">\( \tau + \alpha + \rho = 1 \)</button>
+        <button class="opt">\( \tau \cdot \alpha \cdot \rho = 1 \)</button>
+        <button class="opt">\( \tau - \alpha - \rho = 1 \)</button>
+        <div class="explain"><span class="h">해설</span> 입사 에너지 100%가 투과(\( \tau \))·흡수(\( \alpha \))·반사(\( \rho \))로 나뉘므로 합은 항상 1. 차음은 \( \tau \)를, 흡음은 \( \alpha \)를 다룬다.</div>
+      </div>
+
+      <h3>② 빈칸 채우기</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다.</p>
+        <ol>
+          <li>소리는 매질 분자가 진동 방향과 같은 방향으로 진동하는 <span class="blank" data-a="종파(longitudinal wave)"></span> 이다.</li>
+          <li>기본 파동식은 v = <span class="blank" data-a="f · λ"></span> 이며, 14℃ 공기에서 음속은 약 <span class="blank" data-a="340 m/s"></span> 이다.</li>
+          <li>음량의 세 가지 표현은 음향파워(W), <span class="blank" data-a="음의 세기(I)"></span>, 그리고 음압(P)이다.</li>
+          <li>음압레벨 기준값은 P₀ = <span class="blank" data-a="2×10⁻⁵ Pa (20 µPa)"></span> 이고, 음의 세기 기준값은 I₀ = <span class="blank" data-a="10⁻¹² W/m²"></span> 이다.</li>
+          <li>동일한 음원 두 개를 합치면 레벨은 <span class="blank" data-a="+3 dB"></span> 증가한다.</li>
+          <li>인간의 가청 주파수 범위는 약 <span class="blank" data-a="20 Hz ~ 20 kHz"></span> 이다.</li>
+          <li>한 옥타브밴드는 상한이 하한의 <span class="blank" data-a="2배"></span> 가 되는 주파수 범위이며, 대표값으로 <span class="blank" data-a="기하중심(f_c)"></span> 을 쓴다.</li>
+          <li>1000 Hz에서 dB 값과 같아지는 라우드니스 레벨 단위는 <span class="blank" data-a="phon(폰)"></span> 이다.</li>
+        </ol>
+      </div>
+
+      <h3>③ 서술형</h3>
+
+      <details class="reveal">
+        <summary>1. 데시벨(dB) 척도를 쓰는 이유와, 음의 세기레벨(SIL)·음압레벨(SPL)이 각각 10·log, 20·log인 까닭을 설명하라.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 사람의 귀는 음의 절대값이 아니라 기준값과의 비율(로그)에 반응하며(Fechner 법칙),
+          가청 한계와 통점 사이의 세기 차이가 \( 10^{12} \)배에 달해 절대값을 그대로 쓰기 어렵다. 그래서 기준값과의 비에 로그를 취한
+          dB 척도를 쓴다. \( \text{SIL} = 10\log\!\tfrac{I}{I_0} \), \( \text{SPL} = 20\log\!\tfrac{P}{P_0} \)이며, \( I \propto P^2 \)이므로 \( 10\log\!\tfrac{I}{I_0}=10\log\!\left(\tfrac{P}{P_0}\right)^2=20\log\!\tfrac{P}{P_0} \)가 되어
+          같은 소리에 대해 SIL과 SPL의 dB 값이 일치한다.
+          <div class="pts"><b>채점 포인트:</b> ① 로그/비율 반응(Fechner)·넓은 동적범위 ② \( I_0=10^{-12} \), \( P_0=2\times 10^{-5} \) ③ \( I \propto P^2 \) → 10 vs 20·log 유도</div>
+        </div>
+      </details>
+
+      <details class="reveal">
+        <summary>2. 90 dB과 80 dB 두 소리를 합쳤을 때의 전체 레벨을 계산 과정과 함께 구하고, 왜 170 dB가 아닌지 설명하라.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> dB는 로그값이라 직접 더할 수 없다. 먼저 세기로 환산: \( I_1=10^{90/10}\cdot 10^{-12}=10^{-3} \), \( I_2=10^{80/10}\cdot 10^{-12}=10^{-4} \) [W/m²].
+          세기는 가산적이므로 \( I_{total} = 10^{-3} + 10^{-4} = 0.0011\ \text{W}/\text{m}^2 \). 다시 레벨로: \( \text{SIL} = 10\log\!\tfrac{0.0011}{10^{-12}} \approx 90.4\ \text{dB} \).
+          큰 소리(90 dB)가 작은 소리(80 dB)보다 10배 강해 전체를 지배하므로, 합쳐도 약 0.4 dB만 오른다. 따라서 170 dB는 잘못이다.
+          <div class="pts"><b>채점 포인트:</b> ① dB→세기 환산 ② 세기 합산 후 재변환 ③ 결과 ≈90.4 dB ④ 로그라 단순합 불가 설명</div>
+        </div>
+      </details>
+
+      <details class="reveal">
+        <summary>3. 실내(폐쇄음장)에서 벽에 입사한 소리 에너지가 어떻게 나뉘는지 τ+α+ρ=1로 설명하고, 흡음과 차음이 각각 어떤 계수와 관련되는지 쓰라.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 벽에 입사한 음에너지(100%)는 반사(\( \rho \))·흡수(\( \alpha \))·투과(\( \tau \))로 나뉘며 합은 1이다(\( \tau+\alpha+\rho=1 \)).
+          <b>흡음</b>은 표면에서 에너지를 소산시키는 것으로 흡음률 \( \alpha \)와 관련되며, \( \alpha \)가 클수록 실내 잔향이 줄어든다.
+          <b>차음</b>은 옆 실로 소리가 새는 것을 막는 것으로 투과율 \( \tau \)와 관련되며, \( \tau \)가 작을수록(투과손실↑) 차음 성능이 좋다.
+          실내음은 직접음 + 잔향음(반사·재반사)으로 구성되고, 반사는 정반사/확산 반사로 나뉜다.
+          <div class="pts"><b>채점 포인트:</b> ① \( \tau+\alpha+\rho=1 \) 의미 ② 흡음↔\( \alpha \) ③ 차음↔\( \tau \) ④ 직접음/잔향음 구분</div>
+        </div>
+      </details>
+
+      <!-- ====================================================== -->
+      <!-- COMPLETE + FOOTER -->
+      <!-- ====================================================== -->
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="../assets/app.js?v=4"></script>
+<script>
+/* ===== Bespoke simulator: decibel addition + distance attenuation ===== */
+(function () {
+  "use strict";
+  var l1 = document.getElementById("db-l1");
+  var l2 = document.getElementById("db-l2");
+  var dist = document.getElementById("db-dist");
+  var l1v = document.getElementById("db-l1-val");
+  var l2v = document.getElementById("db-l2-val");
+  var distv = document.getElementById("db-dist-val");
+  var calc = document.getElementById("db-calc");
+  var reset = document.getElementById("db-reset");
+  var log = document.getElementById("db-log");
+  if (!l1 || !l2 || !dist || !calc || !log) return;
+
+  function fmt(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+
+  function sync() {
+    if (l1v) l1v.textContent = l1.value + " dB";
+    if (l2v) l2v.textContent = l2.value + " dB";
+    if (distv) distv.textContent = "×" + dist.value;
+  }
+
+  function run() {
+    var L1 = parseFloat(l1.value);
+    var L2 = parseFloat(l2.value);
+    var d = parseFloat(dist.value);
+
+    // logarithmic level addition
+    var Lsum = 10 * Math.log10(Math.pow(10, L1 / 10) + Math.pow(10, L2 / 10));
+    var diff = Math.abs(L1 - L2);
+    var added = Lsum - Math.max(L1, L2);
+
+    // distance attenuation: -20*log10(d/d0), d0 = 1
+    var atten = 20 * Math.log10(d); // amount subtracted
+    var Lfinal = Lsum - atten;
+
+    var lines = [];
+    lines.push("■ 두 소리의 로그 합산");
+    lines.push("  L₁ = " + L1 + " dB,  L₂ = " + L2 + " dB  (차이 " + fmt(diff) + " dB)");
+    lines.push("  10^(L₁/10)+10^(L₂/10) = " + Math.pow(10, L1/10).toExponential(2) +
+               " + " + Math.pow(10, L2/10).toExponential(2));
+    lines.push("  ⇒ 합산 레벨 L = " + fmt(Lsum) + " dB");
+    lines.push("     (큰 값 " + Math.max(L1, L2) + " dB 에 +" + fmt(added) + " dB)");
+    if (Math.abs(L1 - L2) < 0.5) {
+      lines.push("     ※ 동일 음원 2개 → 정확히 +3 dB (10·log2)");
+    }
+    lines.push("");
+    lines.push("■ 거리 감쇠 (자유음장, 점음원)");
+    lines.push("  거리 배수 d/d₀ = ×" + d + "  ⇒  보정 = -20·log10(" + d + ") = -" + fmt(atten) + " dB");
+    lines.push("  ⇒ 최종 레벨 = " + fmt(Lsum) + " - " + fmt(atten) + " = " + fmt(Lfinal) + " dB");
+    if (Math.abs(d - 2) < 0.01) lines.push("     ※ 거리 2배 = -6 dB 확인!");
+    if (Math.abs(d - 4) < 0.01) lines.push("     ※ 거리 4배 = -12 dB 확인!");
+
+    log.textContent = lines.join("\n");
+  }
+
+  [l1, l2, dist].forEach(function (el) {
+    el.addEventListener("input", function () { sync(); });
+  });
+  calc.addEventListener("click", run);
+  if (reset) reset.addEventListener("click", function () {
+    l1.value = 80; l2.value = 80; dist.value = 1;
+    sync();
+    log.textContent = "슬라이더를 조정하고 [계산하기]를 눌러 보세요.";
+  });
+
+  sync();
+})();
+</script>
+</body>
+</html>

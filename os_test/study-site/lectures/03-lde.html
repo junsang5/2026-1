@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Limited Direct Execution | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="03-lde">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 03</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../03_Limited Direct Execution.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 03 · Virtualization · CPU</div>
+        <h1>Limited Direct Execution</h1>
+        <div class="ko">제한된 직접 실행 — 빠르면서도 OS가 통제권을 잃지 않게 CPU를 가상화하기</div>
+        <div class="meta">
+          <span class="chip">Dual-mode · Trap</span>
+          <span class="chip">System Call</span>
+          <span class="chip">Timer Interrupt</span>
+          <span class="chip">Context Switch</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        프로그램을 CPU에서 <strong>그냥 직접 실행</strong>(direct execution)하면 빠르지만, OS가 통제권을 잃는다.
+        그래서 두 가지 <span class="term">limit</span>(제한)을 건다 — ① <strong>모드 구분(user/kernel)</strong>으로 위험한 명령을 막고,
+        ② <strong>타이머 인터럽트(timer interrupt)</strong>로 OS가 CPU를 주기적으로 되찾는다.
+        이렇게 "빠른 직접 실행 + 최소한의 제한"을 결합한 것이 <span class="term">Limited Direct Execution(LDE)</span>다.
+      </div>
+
+      <ul class="objectives">
+        <li>직접 실행(direct execution)의 두 가지 문제 — 제한된 연산(restricted operation)과 프로세스 전환(switching) — 을 설명할 수 있다.</li>
+        <li>이중 모드(dual-mode), 모드 비트(mode bit), 특권 명령(privileged instruction)의 관계를 설명할 수 있다.</li>
+        <li>시스템 콜이 trap → 커널 실행 → return-from-trap 으로 동작하는 과정을 단계별로 추적할 수 있다.</li>
+        <li>협조적(cooperative) 방식과 비협조적(non-cooperative) 방식의 차이와 타이머 인터럽트의 역할을 비교할 수 있다.</li>
+        <li>문맥 교환(context switch)에서 어떤 레지스터가 어디에 저장/복원되는지 설명할 수 있다.</li>
+      </ul>
+
+      <h2>1. 직접 실행과 그 대가 <span class="en">Direct Execution &amp; Its Cost</span></h2>
+      <p>CPU 가상화의 목표는 <strong>하나의 물리 CPU를 여러 프로세스가 나눠 쓰게</strong> 만드는 것이다.
+         이를 위해 OS는 <span class="term">시간 공유</span>(time sharing)로 물리 CPU를 공유한다. 그런데 여기엔 두 가지 핵심 이슈가 있다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">성능 <small>Performance</small></div>
+          어떻게 하면 <strong>과도한 오버헤드 없이</strong> 가상화를 구현할 수 있는가? (느려지면 안 된다)</div>
+        <div class="concept"><div class="t">통제 <small>Control</small></div>
+          어떻게 하면 <strong>CPU에 대한 통제권을 유지하면서</strong> 프로세스를 효율적으로 실행할 수 있는가?</div>
+      </div>
+
+      <h3>1.1 그냥 직접 실행하면? <span class="en">Just Run It on the CPU</span></h3>
+      <p>가장 단순하고 빠른 방법은 프로그램을 <strong>CPU에서 그대로 돌리는</strong> 것이다(direct execution). OS가 프로세스를 만들고, 끝나면 정리하는 흐름은 다음과 같다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>OS</th><th>Program</th></tr></thead>
+          <tbody>
+            <tr><td>1. 프로세스 리스트에 항목 생성 (Create entry for process list)</td><td></td></tr>
+            <tr><td>2. 프로그램을 위한 메모리 할당 (Allocate memory)</td><td></td></tr>
+            <tr><td>3. 프로그램을 메모리에 로드 (Load program into memory)</td><td></td></tr>
+            <tr><td>4. <code>argc</code>/<code>argv</code>로 스택 설정 (Set up stack)</td><td></td></tr>
+            <tr><td>5. 레지스터 초기화 (Clear registers)</td><td></td></tr>
+            <tr><td>6. <code>main()</code> 호출 명령 실행 (Execute call main())</td><td></td></tr>
+            <tr><td></td><td>7. <code>main()</code> 실행 (Run main())</td></tr>
+            <tr><td></td><td>8. <code>main()</code>에서 <code>return</code> 실행</td></tr>
+            <tr><td>9. 프로세스 메모리 해제 (Free memory)</td><td></td></tr>
+            <tr><td>10. 프로세스 리스트에서 제거 (Remove from process list)</td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn"><span class="h">근본 문제</span> 프로그램에 <em>limit(제한)</em>이 없으면 OS는 아무것도 통제하지 못한다. 이렇게 되면
+        OS는 운영체제가 아니라 <strong>"그냥 라이브러리(just a library)"</strong>에 불과하다. 즉 보호도 스케줄링도 불가능하다.</div>
+
+      <h3>1.2 두 가지 문제 <span class="en">Two Problems</span></h3>
+      <div class="two-col">
+        <div class="card">
+          <h4>문제 1: 제한된 연산 (Restricted Operation)</h4>
+          <p>프로세스가 <em>해서는 안 될 일</em>을 하려 하면 어떡하나? (예: 디스크에 직접 I/O 요청, 권한 없는 시스템 자원 접근)</p>
+        </div>
+        <div class="card">
+          <h4>문제 2: 프로세스 전환 (Switching)</h4>
+          <p>프로세스가 실행 중일 때 OS가 <strong>어떻게 다시 통제권을 되찾아</strong> 다른 프로세스로 전환할 수 있나?</p>
+        </div>
+      </div>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div><strong>LDE의 아이디어:</strong> 대부분은 빠르게 <strong>직접 실행</strong>하되, 위 두 지점에만 <strong>최소한의 제한(limited)</strong>을 걸어 OS가 통제권을 유지한다.</div>
+      </div>
+
+      <h2>2. 문제 1 — 제한된 연산 <span class="en">Restricted Operation</span></h2>
+      <p>프로세스가 <span class="term">특권 명령</span>(privileged instruction)을 직접 실행할 수 있다면 시스템 전체가 위험해진다.
+         특권 명령은 "조심히 다뤄야 하는 명령들의 집합"으로, 다음과 같다.</p>
+      <ul>
+        <li><strong>직접 I/O 접근</strong> — 예: IA-32의 <code>IN</code>/<code>OUT</code> 명령</li>
+        <li><strong>시스템 레지스터 접근/조작</strong> — 제어 레지스터(control registers), 인터럽트 서비스 루틴 테이블(ISR table)</li>
+        <li><strong>메모리 상태 관리</strong> — 페이지 테이블 갱신, 페이지 테이블 포인터, TLB 로드 등</li>
+      </ul>
+      <div class="callout warn"><span class="h">원칙</span> 시스템 보호를 위해 프로세스는 <strong>특권 명령을 절대 직접 실행해서는 안 된다</strong>(MUST NOT). 그렇다면 정상적인 프로그램은 어떻게 I/O 같은 일을 할까? → 답은 "보호된 제어 이전(protected control transfer)"이다.</div>
+
+      <h3>2.1 해결책 — 이중 모드 동작 <span class="en">Dual-Mode Operation</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">User mode <small>사용자 모드</small></div>
+          애플리케이션이 실행되는 모드. 하드웨어 자원에 <strong>완전한 접근 권한이 없다</strong>(제한됨).</div>
+        <div class="concept"><div class="t">Kernel mode <small>커널 모드</small></div>
+          OS가 실행되는 모드. 머신의 <strong>모든 자원에 접근</strong>할 수 있다.</div>
+      </div>
+      <ul>
+        <li>하드웨어가 제공하는 <span class="term">모드 비트</span>(mode bit)로 현재 어느 모드인지 구분한다.
+            <br>슬라이드 기준: <mark>0 = kernel mode / 1 = user mode</mark>.</li>
+        <li>모든 특권 명령은 <strong>커널 모드에서만 실행 가능</strong>하다(only executable in kernel mode).</li>
+        <li>user mode에서 특권 명령을 실행하려 하면 <span class="term">fault</span>(폴트)가 발생한다 → 하드웨어가 가로채서 OS로 넘긴다.</li>
+      </ul>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 640 230" role="img" aria-label="user/kernel 모드 계층 구조: 프로세스, 커널, 하드웨어">
+          <rect x="120" y="20" width="400" height="100" rx="8" class="dg-box"/>
+          <text x="320" y="74" text-anchor="middle" class="dg-text" font-size="14">processes (user mode, mode bit = 1)</text>
+          <rect x="120" y="135" width="400" height="40" rx="8" fill="var(--ku)" opacity="0.85"/>
+          <text x="320" y="160" text-anchor="middle" fill="#fff" font-weight="700" font-size="14">kernel (kernel mode, mode bit = 0)</text>
+          <rect x="120" y="180" width="400" height="38" rx="8" class="dg-box"/>
+          <text x="320" y="204" text-anchor="middle" class="dg-text" font-size="14">hardware</text>
+          <line x1="320" y1="120" x2="320" y2="133" class="dg-line" stroke-width="2.5" marker-end="url(#ar3)"/>
+          <text x="372" y="129" class="dg-text" font-size="11" font-style="italic">programming interface</text>
+          <defs><marker id="ar3" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 1. 프로세스는 user mode에서 돌고, 특권이 필요한 일은 "programming interface"(시스템 콜)를 통해 kernel에 부탁한다.</figcaption>
+      </figure>
+
+      <h2>3. 시스템 콜 <span class="en">System Call</span></h2>
+      <p><span class="term">시스템 콜</span>(system call)은 OS 커널이 제공하는 서비스에 대한 <strong>프로그래밍 인터페이스</strong>다.
+         커널이 <em>"조심스럽게 노출(carefully expose)"</em>한 핵심 기능들을 user program이 안전하게 쓸 수 있게 해 준다. 예:</p>
+      <ul>
+        <li>파일 시스템 접근 (accessing the file system)</li>
+        <li>프로세스 생성/소멸 (creating and destroying processes)</li>
+        <li>프로세스 간 통신 (communicating with other processes)</li>
+        <li>더 많은 메모리 할당 (allocating more memory)</li>
+      </ul>
+
+      <h3>3.1 trap 과 return-from-trap <span class="en">Crossing the Boundary</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">trap 명령 <small>들어갈 때</small></div>
+          커널로 <strong>점프(jump into the kernel)</strong>하고, 특권 수준을 <strong>kernel mode로 올린다</strong>(raise to kernel mode).</div>
+        <div class="concept"><div class="t">return-from-trap 명령 <small>나올 때</small></div>
+          호출했던 user 프로세스로 <strong>복귀</strong>하고, 특권 수준을 다시 <strong>user mode로 낮춘다</strong>(reduce to user mode).</div>
+      </div>
+
+      <figure class="diagram">
+        <svg id="anim3d1" viewBox="0 0 660 250" role="img" aria-label="시스템 콜의 trap/return 흐름과 모드 비트 변화">
+          <!-- user band -->
+          <rect x="20" y="20" width="620" height="90" rx="8" class="dg-box"/>
+          <text x="632" y="42" text-anchor="end" class="dg-text" font-size="11" font-style="italic">user mode (mode bit = 1)</text>
+          <rect id="anim3d1_e1" x="40" y="55" width="150" height="34" rx="6" class="dg-box"/>
+          <text id="anim3d1_e1t" x="115" y="77" text-anchor="middle" class="dg-text" font-size="11">user process executing</text>
+          <rect id="anim3d1_e2" x="240" y="55" width="130" height="34" rx="6" class="dg-box"/>
+          <text id="anim3d1_e2t" x="305" y="77" text-anchor="middle" class="dg-text" font-size="11">calls system call</text>
+          <rect id="anim3d1_e7" x="460" y="55" width="150" height="34" rx="6" class="dg-box"/>
+          <text id="anim3d1_e7t" x="535" y="77" text-anchor="middle" class="dg-text" font-size="11">return from syscall</text>
+          <line id="anim3d1_a1" x1="190" y1="72" x2="238" y2="72" class="dg-line" stroke-width="2" marker-end="url(#ar3b)"/>
+          <!-- kernel band -->
+          <rect x="20" y="150" width="620" height="80" rx="8" fill="var(--ku)" opacity="0.16"/>
+          <text x="632" y="172" text-anchor="end" class="dg-text" font-size="11" font-style="italic" fill="var(--ku)">kernel mode (mode bit = 0)</text>
+          <rect id="anim3d1_e4" x="255" y="185" width="160" height="34" rx="6" class="dg-accent" opacity="0.9"/>
+          <text id="anim3d1_e4t" x="335" y="207" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">execute system call</text>
+          <!-- trap arrow down -->
+          <line id="anim3d1_a3" x1="305" y1="89" x2="290" y2="185" class="dg-line" stroke="var(--ku)" stroke-width="2" marker-end="url(#ar3k)"/>
+          <text id="anim3d1_e3" x="250" y="135" class="dg-text" font-size="10.5" fill="var(--ku)" font-weight="700">trap (mode bit = 0)</text>
+          <!-- return arrow up -->
+          <line id="anim3d1_a6" x1="400" y1="185" x2="525" y2="89" class="dg-line" stroke="var(--ku)" stroke-width="2" marker-end="url(#ar3u)"/>
+          <text id="anim3d1_e6" x="455" y="135" class="dg-text" font-size="10.5" fill="var(--ku)" font-weight="700">return (mode bit = 1)</text>
+          <defs>
+            <marker id="ar3b" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker>
+            <marker id="ar3k" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--ku)"/></marker>
+            <marker id="ar3u" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--ku)"/></marker>
+          </defs>
+        </svg>
+        <figcaption>그림 2. 시스템 콜: user가 trap을 걸면 mode bit=0(커널)으로 바뀌어 커널이 일을 처리하고, return 시 mode bit=1(유저)로 복귀한다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim3d1P">▶ 동작 보기</button><button class="btn ghost" id="anim3d1R">↺</button></div>
+      <div class="dg-cap" id="anim3d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim3d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim3d1_e1","anim3d1_e1t"], cap:"① user process가 user mode(mode bit = 1)에서 정상 실행 중이다."},
+          {ids:["anim3d1_e2","anim3d1_e2t","anim3d1_a1"], cap:"② 프로세스가 시스템 콜을 호출한다(calls system call) — 커널 서비스가 필요한 지점."},
+          {ids:["anim3d1_a3","anim3d1_e3"], cap:"③ trap 명령 실행 → 하드웨어가 kernel mode로 전환(mode bit = 0)하고 커널로 점프한다."},
+          {ids:["anim3d1_e4","anim3d1_e4t"], cap:"④ 커널이 trap handler에서 요청한 시스템 콜 작업을 수행한다(execute system call)."},
+          {ids:["anim3d1_a6","anim3d1_e6"], cap:"⑤ return-from-trap 실행 → user mode로 복귀(mode bit = 1)한다."},
+          {ids:["anim3d1_e7","anim3d1_e7t"], cap:"⑥ trap 다음 PC로 돌아와 같은 프로세스가 실행을 이어간다(return from syscall)."}
+        ];
+        var cap=document.getElementById("anim3d1C"), play=document.getElementById("anim3d1P"), rst=document.getElementById("anim3d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>3.2 trap table 과 trap handler <span class="en">How the Trap Finds the Code</span></h3>
+      <p>trap은 시스템 콜뿐 아니라 다양한 <strong>예외적 사건</strong>을 처리한다(소프트웨어 에러 예: division by zero, 권한 없는 데이터 접근 등).
+         그렇다면 trap이 발생했을 때 OS 안의 <em>어느 코드</em>를 실행해야 하는지 어떻게 알까?</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Trap table <small>매핑 테이블</small></div>
+          &lt;trap type : trap handler의 진입 주소(entry point address)&gt; 매핑 정보를 담는 표.</div>
+        <div class="concept"><div class="t">Trap handler <small>처리 코드</small></div>
+          프로그램이 trap 명령을 실행했을 때 <strong>실제로 돌아야 할 코드</strong>.</div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Trap Type</th><th>Entry Point Address of Handler</th><th>처리 내용</th></tr></thead>
+          <tbody>
+            <tr><td>division by zero</td><td class="mono">0x8004A000</td><td>0으로 나누기 예외 처리 (Handler for DivZero)</td></tr>
+            <tr><td>page fault</td><td class="mono">0x8004B500</td><td>필요한 메모리 페이지 로드 (Handler for PageFault)</td></tr>
+            <tr><td>illegal instruction</td><td class="mono">0x8004C200</td><td>잘못된 명령 처리</td></tr>
+            <tr><td>system call</td><td class="mono">0x8004D800</td><td>요청한 커널 서비스 실행 (Handler for SysCall)</td></tr>
+            <tr><td>unauthorized access</td><td class="mono">0x8004F100</td><td>권한 없는 접근 처리</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">흐름: ① 프로그램이 trap 이벤트 발생 → ② OS가 trap table에서 type을 조회 → ③ 해당 handler 주소로 분기(branch) → 핸들러 실행.</p>
+      <div class="callout exam"><span class="h">시험 포인트</span>
+        ① <strong>trap table은 boot 시점</strong>에 커널 모드에서 한 번 설정된다 — 이것 자체가 특권 동작이다.
+        ② 사용자는 "어떤 핸들러로 가라"를 고를 수 없다. 단지 trap을 걸 뿐이고, <strong>주소는 OS가 미리 정한 trap table이 결정</strong>한다. 이것이 보안의 핵심이다.</div>
+
+      <h3>3.3 system-call number <span class="en">System-Call Number</span></h3>
+      <p>각 시스템 콜에는 <span class="term">시스템 콜 번호</span>(system-call number)가 부여된다. user 코드는 원하는 번호를
+         <strong>레지스터에 넣는</strong> 책임을 진다(예: x86의 <code>eax</code> 레지스터). 프로그래머 입장에서는 그냥 라이브러리 함수처럼 호출하면 된다.</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt">// System call numbers (xv6 예시)</span>
+<span class="ln">2</span><span class="kw">#define</span> SYS_fork    <span class="num">1</span>
+<span class="ln">3</span><span class="kw">#define</span> SYS_exit    <span class="num">2</span>
+<span class="ln">4</span><span class="kw">#define</span> SYS_wait    <span class="num">3</span>
+<span class="ln">5</span><span class="kw">#define</span> SYS_pipe    <span class="num">4</span>
+<span class="ln">6</span><span class="kw">#define</span> SYS_read    <span class="num">5</span>
+<span class="ln">7</span><span class="kw">#define</span> SYS_kill    <span class="num">6</span>
+<span class="ln">8</span><span class="kw">#define</span> SYS_exec    <span class="num">7</span>
+<span class="ln">9</span><span class="cmt">// ... SYS_open=15, SYS_write=16, SYS_close=21 등</span></pre>
+      <div class="callout note"><span class="h">왜 번호를 쓰나?</span> 사용자가 직접 "이 커널 함수 주소로 점프해" 라고 시키면 보안이 무너진다.
+        대신 <strong>번호만</strong> 넘기면, 커널이 그 번호를 검증한 뒤 자신이 신뢰하는 핸들러로 안전하게 분기한다. 추상화 + 보호를 동시에 얻는다.</div>
+
+      <h2>4. LDE 프로토콜 — 시스템 콜 버전 <span class="en">LDE Protocol (with syscall)</span></h2>
+      <p>지금까지의 조각들(trap table, mode 전환, syscall)을 하나의 <strong>시간 순서 프로토콜</strong>로 합쳐 보자.
+         크게 <strong>boot 시점</strong>과 <strong>run 시점</strong>으로 나뉜다.</p>
+
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>OS @ boot (kernel mode)</th><th>Hardware (CPU)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>initialize trap table</strong> (트랩 테이블 초기화)</td><td>… syscall handler의 주소를 기억(remember address of syscall handler)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>OS @ run (kernel mode)</th><th>Hardware (CPU)</th><th>Program (user mode)</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>프로세스 리스트 항목 생성 · 메모리 할당 · 프로그램 로드 · user 스택을 argc/argv로 설정 · kernel 스택을 reg/PC로 채움 · <strong>return-from-trap</strong></td>
+              <td></td><td></td>
+            </tr>
+            <tr>
+              <td></td>
+              <td>kernel 스택에서 레지스터 복원(restore regs) · user mode로 전환(move to user mode) · <code>main()</code>으로 점프</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td></td><td></td>
+              <td><code>main()</code> 실행 … 시스템 콜 호출 → <strong>trap into OS</strong></td>
+            </tr>
+            <tr>
+              <td></td>
+              <td>레지스터를 kernel 스택에 저장(save regs) · kernel mode로 전환 · trap handler로 점프</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>trap 처리 · syscall 작업 수행(Do work of syscall) · <strong>return-from-trap</strong></td>
+              <td></td><td></td>
+            </tr>
+            <tr>
+              <td></td>
+              <td>kernel 스택에서 레지스터 복원 · user mode로 전환 · <strong>trap 다음 PC로 점프</strong>(jump to PC after trap)</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td></td><td></td>
+              <td>… <code>main()</code>에서 복귀 · <code>exit()</code>로 trap</td>
+            </tr>
+            <tr>
+              <td>프로세스 메모리 해제 · 프로세스 리스트에서 제거</td>
+              <td></td><td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn"><span class="h">11강 TLB와 헷갈리지 말 것</span> TLB miss 재실행은 <em>같은 명령</em>을 다시 실행했다. 하지만 시스템 콜은
+        <strong>trap을 일으킨 명령의 "다음" 위치(PC after trap)</strong>로 복귀한다. 즉 syscall 명령은 한 번만 실행되고, 끝나면 그 뒤로 진행한다.</div>
+
+      <h2>5. 문제 2 — 프로세스 전환 <span class="en">Switching Between Processes</span></h2>
+      <p>핵심 질문: 프로세스가 CPU에서 돌고 있는 동안, OS는 도대체 <strong>언제 CPU를 다시 잡아서</strong>(regain control) 다른 프로세스로 바꿀까?
+         두 가지 접근이 있다.</p>
+
+      <h3>5.1 협조적 방식 <span class="en">Cooperative Approach</span></h3>
+      <p>프로세스가 <strong>스스로 주기적으로 CPU를 양보</strong>(periodically give up the CPU)하는 방식이다.</p>
+      <ul>
+        <li>프로세스가 <code>yield</code> 같은 <strong>시스템 콜</strong>을 호출해 CPU를 내려놓으면, OS가 다른 작업을 실행하기로 결정한다.</li>
+        <li>또한 프로세스가 <strong>불법적인 일</strong>을 하면(division by zero, 접근하면 안 되는 메모리 접근) 그때도 제어가 OS로 넘어간다.</li>
+        <li>실제 사례: 초기 버전의 Macintosh OS, 옛 Xerox Alto 시스템.</li>
+      </ul>
+      <div class="callout warn"><span class="h">치명적 약점</span> 프로세스가 <strong>무한 루프</strong>에 빠지거나 아주 오랫동안 <code>yield()</code>를 부르지 않으면?
+        OS는 영영 CPU를 못 돌려받는다. 유일한 해결책은 <strong>머신 재부팅(reboot)</strong>뿐이다. 이래서는 OS가 "통제권"을 가졌다고 할 수 없다.</div>
+
+      <h3>5.2 비협조적 방식 — OS가 통제권을 쥔다 <span class="en">Non-Cooperative: OS Takes Control</span></h3>
+      <p>프로세스의 선의에 의존하지 않는다. 하드웨어 <span class="term">타이머 인터럽트</span>(timer interrupt)를 이용한다.</p>
+      <ul>
+        <li>boot 시퀀스 동안 OS가 <strong>타이머를 시작</strong>(starts the timer)한다 — 이것은 특권 동작이다.</li>
+        <li>타이머는 <strong>수 밀리초마다</strong> 인터럽트(전기 신호)를 발생시킨다(raise an interrupt every so many ms).</li>
+        <li>인터럽트가 발생하면: ① 현재 실행 중인 프로세스를 멈추고(halt) ② 프로그램 상태를 충분히 저장하고 ③ OS에 <strong>미리 설정된 인터럽트 핸들러</strong>가 실행된다.</li>
+        <li>시간 공유를 위한 <strong>time slice는 타이머 인터럽트 간격의 배수</strong>로 설정된다.</li>
+      </ul>
+      <div class="takeaway">
+        <span class="ico">⏰</span>
+        <div><strong>핵심:</strong> 타이머 인터럽트는 OS에게 <strong>"CPU에서 다시 실행될 능력(run again on a CPU)"</strong>을 부여한다. 이것이 협조적 방식의 한계를 근본적으로 해결한다.</div>
+      </div>
+
+      <figure class="diagram">
+        <svg id="anim3d2" viewBox="0 0 660 250" role="img" aria-label="타이머 인터럽트로 OS가 P1, P2 사이를 전환하는 시간 흐름">
+          <!-- columns -->
+          <text x="120" y="24" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">User Processes</text>
+          <text x="360" y="24" text-anchor="middle" class="dg-text" font-size="12" font-weight="700" fill="var(--ku)">OS</text>
+          <text x="580" y="24" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Hardware (timer)</text>
+          <line x1="20" y1="34" x2="640" y2="34" class="dg-line" stroke-width="1.5"/>
+          <!-- timer vertical -->
+          <line id="anim3d2_timer" x1="580" y1="40" x2="580" y2="235" class="dg-line" stroke-width="2"/>
+          <text id="anim3d2_timert" x="600" y="60" class="dg-text" font-size="10" font-style="italic">Counting time</text>
+          <!-- P1 running -->
+          <text id="anim3d2_p1a" x="120" y="56" text-anchor="middle" font-size="12" font-weight="800" fill="var(--warn)">P1</text>
+          <line id="anim3d2_p1aL" x1="120" y1="62" x2="120" y2="95" stroke="var(--text)" stroke-width="2.5"/>
+          <!-- interrupt 1 -->
+          <line id="anim3d2_int1" x1="580" y1="92" x2="125" y2="92" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arT)"/>
+          <text id="anim3d2_int1t" x="300" y="86" class="dg-text" font-size="10" fill="var(--warn)" font-weight="700">⚡ Interrupt</text>
+          <!-- OS handling -->
+          <line id="anim3d2_os1L" x1="125" y1="95" x2="360" y2="118" stroke="var(--ku)" stroke-width="2" marker-end="url(#arK)"/>
+          <text id="anim3d2_os1t" x="395" y="112" class="dg-text" font-size="10" fill="var(--ku)" font-weight="700">Interrupt handling + Scheduling</text>
+          <!-- switch to P2 -->
+          <text id="anim3d2_p2a" x="170" y="130" text-anchor="middle" font-size="11" font-weight="800" fill="var(--tip)">P2</text>
+          <line id="anim3d2_sw1L" x1="360" y1="118" x2="160" y2="138" stroke="var(--ku)" stroke-width="2" marker-end="url(#arK)"/>
+          <line id="anim3d2_p2aL" x1="160" y1="138" x2="160" y2="170" stroke="var(--text)" stroke-width="2.5"/>
+          <!-- interrupt 2 -->
+          <line id="anim3d2_int2" x1="580" y1="168" x2="165" y2="168" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arT)"/>
+          <text id="anim3d2_int2t" x="300" y="162" class="dg-text" font-size="10" fill="var(--warn)" font-weight="700">⚡ Interrupt</text>
+          <line id="anim3d2_os2L" x1="165" y1="170" x2="360" y2="192" stroke="var(--ku)" stroke-width="2" marker-end="url(#arK)"/>
+          <line id="anim3d2_sw2L" x1="360" y1="192" x2="120" y2="212" stroke="var(--ku)" stroke-width="2" marker-end="url(#arK)"/>
+          <text x="60" y="150" class="dg-text" font-size="10" fill="var(--text-faint)">Ready</text>
+          <text id="anim3d2_p1b" x="100" y="208" class="dg-text" font-size="11" font-weight="800" fill="var(--warn)">P1</text>
+          <line id="anim3d2_p1bL" x1="120" y1="212" x2="120" y2="235" stroke="var(--text)" stroke-width="2.5"/>
+          <defs>
+            <marker id="arT" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--warn)"/></marker>
+            <marker id="arK" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--ku)"/></marker>
+          </defs>
+        </svg>
+        <figcaption>그림 3. 타이머가 일정 간격으로 interrupt를 걸 때마다 OS가 깨어나 scheduling을 하고, P1↔P2 사이를 전환한다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim3d2P">▶ 동작 보기</button><button class="btn ghost" id="anim3d2R">↺</button></div>
+      <div class="dg-cap" id="anim3d2C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim3d2"); if(!svg) return;
+        var steps=[
+          {ids:["anim3d2_p1a","anim3d2_p1aL","anim3d2_timer","anim3d2_timert"], cap:"① 프로세스 P1이 CPU에서 실행 중이고, 하드웨어 타이머는 백그라운드에서 시간을 센다(counting time)."},
+          {ids:["anim3d2_int1","anim3d2_int1t"], cap:"② 타이머가 일정 간격마다 interrupt(전기 신호)를 CPU로 보내 P1 실행을 멈춘다."},
+          {ids:["anim3d2_os1L","anim3d2_os1t"], cap:"③ 제어가 OS로 넘어가 interrupt handling + scheduling 수행 — 계속 P1을 돌릴지, 다른 프로세스로 바꿀지 결정한다."},
+          {ids:["anim3d2_sw1L","anim3d2_p2a","anim3d2_p2aL"], cap:"④ 전환 결정 → context switch로 P2의 컨텍스트를 복원하고 P2를 실행한다."},
+          {ids:["anim3d2_int2","anim3d2_int2t"], cap:"⑤ 다음 타이머 interrupt가 다시 발생해 P2 실행을 멈춘다."},
+          {ids:["anim3d2_os2L","anim3d2_sw2L","anim3d2_p1b","anim3d2_p1bL"], cap:"⑥ OS가 다시 scheduling 후 context switch로 P1로 복귀시킨다 — 이렇게 주기적으로 CPU를 나눠 쓴다."}
+        ];
+        var cap=document.getElementById("anim3d2C"), play=document.getElementById("anim3d2P"), rst=document.getElementById("anim3d2R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h2>6. 인터럽트 vs 예외 <span class="en">Interrupt vs Exception</span></h2>
+      <p><span class="term">인터럽트</span>는 좁은 의미로는 "I/O 이벤트가 발생할 때 I/O 장치가 CPU에 보내는 전기 신호"다.
+         하지만 더 넓게 보면 다음 두 부류로 분류된다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th>Hardware interrupt (= interrupt)</th><th>Software interrupt (= exception)</th></tr></thead>
+          <tbody>
+            <tr><td class="c"><strong>발생 원인</strong></td><td>I/O 장치(타이머, 디스크, 키보드 …)가 생성</td><td>명령 실행에 의해 생성</td></tr>
+            <tr><td class="c"><strong>시점</strong></td><td><strong>비동기(asynchronous)</strong> — 아무 때나 발생</td><td><strong>동기(synchronous)</strong> — CPU가 명령을 실행할 때 발생</td></tr>
+            <tr><td class="c"><strong>예시</strong></td><td>타이머 인터럽트, 디스크 완료 신호</td><td>시스템 콜, 소프트웨어 에러(division by zero), 권한 없는 데이터 접근</td></tr>
+            <tr><td class="c"><strong>세부</strong></td><td>—</td><td><strong>trap</strong>(expected · intended) 또는 <strong>fault</strong>(unexpected)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span>
+        ① 하드웨어 인터럽트 = 비동기, 소프트웨어 인터럽트(예외) = 동기. ② trap은 <strong>의도된(intended)</strong> 예외(시스템 콜처럼), fault는 <strong>예상치 못한(unexpected)</strong> 예외. ③ 두 종류 모두 <strong>user mode → kernel mode로의 mode switch를 유발</strong>할 수 있다.</div>
+
+      <h3>6.1 I/O 인터럽트의 흐름 <span class="en">I/O Interrupt Timeline</span></h3>
+      <p>프로세스 P1이 <code>read()</code>를 호출하면 디스크에 요청을 보낸 뒤 <strong>블록(Blocked)</strong>된다. 그동안 OS는 다른 프로세스 P2를 실행한다.
+         디스크가 일을 마치면 <strong>인터럽트</strong>를 걸어 OS가 처리(interrupt handling)하고, 인터럽트에서 복귀하면 P1은 다시 <strong>Ready</strong> 상태가 된다.</p>
+      <pre class="code"><span class="ln">1</span>P1: read()  <span class="cmt"># trap → OS가 디스크에 Request 전달</span>
+<span class="ln">2</span>OS : Scheduling → P2 실행      <span class="cmt"># P1은 Blocked, CPU 낭비 안 함</span>
+<span class="ln">3</span>Disk: Do work …               <span class="cmt"># 비동기로 I/O 수행</span>
+<span class="ln">4</span><span class="kw">interrupt</span>  <span class="cmt"># 디스크가 완료 신호(전기 신호)를 CPU로 보냄</span>
+<span class="ln">5</span>OS : Interrupt handling → Return from interrupt
+<span class="ln">6</span>P1 : Blocked → Ready          <span class="cmt"># 이제 다시 스케줄 가능</span></pre>
+
+      <h2>7. 문맥 교환과 LDE 프로토콜(타이머) <span class="en">Context Switch &amp; LDE with Timer</span></h2>
+      <h3>7.1 스케줄러와 문맥 교환 <span class="en">Saving and Restoring Context</span></h3>
+      <p>인터럽트로 OS가 깨어나면 <span class="term">스케줄러</span>(scheduler)가 결정한다: <strong>현재 프로세스를 계속 돌릴지</strong>, 아니면 <strong>다른 프로세스로 바꿀지</strong>.
+         바꾸기로 결정하면 OS는 <span class="term">문맥 교환</span>(context switch)을 실행한다.</p>
+
+      <h3>7.2 문맥 교환이 하는 일 <span class="en">What Context Switch Does</span></h3>
+      <p>문맥 교환은 <strong>저수준 어셈블리 코드</strong>(low-level assembly)다. 하는 일은 세 가지다.</p>
+      <ol>
+        <li><strong>현재 프로세스의 레지스터 값들을 저장</strong> — 그 프로세스의 PCB(proc-struct)에 저장.
+            <br>저장 대상: 범용 레지스터(general-purpose registers), <strong>PC</strong>(Program Counter), <strong>kernel stack pointer</strong>.</li>
+        <li><strong>곧 실행될 프로세스의 레지스터들을 복원</strong> — 그 프로세스의 PCB(proc-struct)에서 가져온다.</li>
+        <li><strong>kernel stack을 곧 실행될 프로세스의 것으로 전환</strong>(switch to the kernel stack).</li>
+      </ol>
+      <div class="callout note"><span class="h">두 종류의 "저장"을 구분</span>
+        타이머 인터럽트가 걸리면 하드웨어가 <strong>일단 user 레지스터(regs of A)를 A의 kernel stack에 자동 저장</strong>한다.
+        그 뒤 OS가 <code>switch()</code> 루틴에서 <strong>A의 커널 컨텍스트를 proc-struct(A)에 저장</strong>하고 B의 것을 복원한다. 즉 저장이 두 단계(하드웨어 → 소프트웨어)로 일어난다.</div>
+
+      <h3>7.3 LDE 프로토콜 — 타이머 인터럽트 버전 <span class="en">LDE Protocol (with Timer Interrupt)</span></h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>OS @ boot (kernel mode)</th><th>Hardware (CPU, timer)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>initialize trap table</strong></td><td>… syscall handler, <strong>timer handler</strong>의 주소 기억</td></tr>
+            <tr><td><strong>start interrupt timer</strong> (타이머 시작)</td><td>start timer · X ms 후 CPU에 인터럽트(interrupt CPU in X ms)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>OS @ run (kernel mode)</th><th>Hardware (CPU, timer)</th><th>Program (user mode)</th></tr></thead>
+          <tbody>
+            <tr><td></td><td></td><td>Process A 실행 …</td></tr>
+            <tr><td></td>
+                <td><strong>timer interrupt</strong> · regs(A)를 k-stack(A)에 저장 · kernel mode로 전환 · trap handler로 점프</td>
+                <td></td></tr>
+            <tr>
+              <td>trap 처리 · 스케줄링 수행(Perform Scheduling) · <code>switch()</code> 루틴 호출:<br>
+                  &nbsp;&nbsp;regs(A)를 proc-struct(A)에 저장 ·<br>
+                  &nbsp;&nbsp;regs(B)를 proc-struct(B)에서 복원 ·<br>
+                  &nbsp;&nbsp;k-stack(B)로 전환 · k-stack(B)를 regs(B)로 채움 ·<br>
+                  <strong>return-from-trap (into B)</strong></td>
+              <td></td><td></td>
+            </tr>
+            <tr>
+              <td></td>
+              <td>k-stack(B)에서 regs(B) 복원 · user mode로 전환 · <strong>B의 PC로 점프</strong></td>
+              <td></td>
+            </tr>
+            <tr><td></td><td></td><td>Process B 실행 …</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>7.4 xv6 문맥 교환 코드 <span class="en">The xv6 Context Switch Code (Old)</span></h3>
+      <p>실제 어셈블리는 <code>swtch(struct context **old, struct context *new)</code> 형태다. 핵심 아이디어: <strong>옛 컨텍스트를 저장</strong>하고
+         <strong>새 컨텍스트를 로드</strong>한 뒤 <code>ret</code> 하면, 마치 새 프로세스가 "그냥 함수에서 돌아온 것처럼" 실행을 재개한다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">struct context <small>저장 대상</small></div>
+          <code>eip</code>(=PC), <code>esp</code>(=스택 포인터), 그리고 callee-saved 레지스터 <code>ebx, ecx, edx, esi, edi, ebp</code>.</div>
+        <div class="concept"><div class="t">트릭: <code>esp</code> 교체 <small>핵심</small></div>
+          <code>movl 4(%eax), %esp</code> 로 스택이 바뀌는 순간, 이후 <code>ret</code>은 <strong>새 프로세스의 복귀 주소</strong>로 점프한다.</div>
+      </div>
+      <pre class="code"><span class="ln">1</span><span class="cmt"># void swtch(struct context **old, struct context *new);</span>
+<span class="ln">2</span><span class="cmt"># Save current register context in old,</span>
+<span class="ln">3</span><span class="cmt"># and then load register context from new.</span>
+<span class="ln">4</span>.globl swtch
+<span class="ln">5</span>swtch:
+<span class="ln">6</span>  <span class="cmt"># Save old registers</span>
+<span class="ln">7</span>  movl 4(%esp), %eax      <span class="cmt"># put old ptr into eax</span>
+<span class="ln">8</span>  popl 0(%eax)            <span class="cmt"># save the old IP (PC)</span>
+<span class="ln">9</span>  movl %esp, 4(%eax)      <span class="cmt"># and stack (esp)</span>
+<span class="ln">10</span>  movl %ebx, 8(%eax)      <span class="cmt"># and other registers</span>
+<span class="ln">11</span>  movl %ecx, 12(%eax)
+<span class="ln">12</span>  movl %edx, 16(%eax)
+<span class="ln">13</span>  movl %esi, 20(%eax)
+<span class="ln">14</span>  movl %edi, 24(%eax)
+<span class="ln">15</span>  movl %ebp, 28(%eax)
+<span class="ln">16</span>  <span class="cmt"># Load new registers</span>
+<span class="ln">17</span>  movl 4(%esp), %eax      <span class="cmt"># put new ptr into eax</span>
+<span class="ln">18</span>  movl 28(%eax), %ebp     <span class="cmt"># restore other registers</span>
+<span class="ln">19</span>  movl 24(%eax), %edi
+<span class="ln">20</span>  movl 20(%eax), %esi
+<span class="ln">21</span>  movl 16(%eax), %edx
+<span class="ln">22</span>  movl 12(%eax), %ecx
+<span class="ln">23</span>  movl 8(%eax), %ebx
+<span class="ln">24</span>  movl 4(%eax), %esp      <span class="cmt"># stack is switched here!</span>
+<span class="ln">25</span>  pushl 0(%eax)           <span class="cmt"># return addr put in place</span>
+<span class="ln">26</span>  ret                     <span class="cmt"># finally return into new ctxt</span></pre>
+
+      <h2>8. 동시성 걱정 <span class="en">Worried About Concurrency?</span></h2>
+      <p>의문: <strong>인터럽트/트랩을 처리하는 도중에 또 다른 인터럽트가 발생하면</strong> 어떻게 될까? OS는 두 가지로 대응한다.</p>
+      <div class="two-col">
+        <div class="card">
+          <h4>① 인터럽트 비활성화 <span class="pill">Disable interrupts</span></h4>
+          <p>인터럽트 처리 중에는 인터럽트를 잠시 <strong>꺼 둔다</strong>(disable). 그러면 처리 중 끼어드는 일이 없다. 단, 너무 오래 끄면 다른 인터럽트를 놓칠 수 있다.</p>
+        </div>
+        <div class="card">
+          <h4>② 락(locking) 스킴 <span class="pill">Locking</span></h4>
+          <p>여러 정교한 <strong>locking</strong> 기법으로 내부 자료구조에 대한 <strong>동시 접근(concurrent access)을 보호</strong>한다. 특히 멀티프로세서에서 중요(→ 동시성 단원에서 자세히).</p>
+        </div>
+      </div>
+
+      <h2>9. 인터랙티브 — 모드 전환 타임라인 <span class="en">Mode-Switch Timeline Simulator</span></h2>
+      <p>시스템 콜(trap → 커널 → return-from-trap)과 타이머 인터럽트(→ 문맥 교환)가 진행되는 동안
+         <strong>현재 모드(user/kernel)</strong>와 <strong>수행 주체(프로그램 vs OS vs 하드웨어)</strong>가 어떻게 바뀌는지 단계별로 따라가 보자.</p>
+
+      <div class="sim" id="lde-sim">
+        <div class="sim-title">LDE Mode-Switch Simulator</div>
+        <div class="sim-sub">시나리오를 고르고 "다음 단계"를 눌러라. 모드 비트와 수행 주체가 바뀌는 순간을 관찰하자.</div>
+        <div class="controls">
+          <button class="btn ghost" id="sc-syscall">① 시스템 콜 시나리오</button>
+          <button class="btn ghost" id="sc-timer">② 타이머 인터럽트 시나리오</button>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="v" id="m-mode">USER</div><div class="l">현재 모드 (mode bit)</div></div>
+          <div class="stat"><div class="v" id="m-actor" style="font-size:18px">Program</div><div class="l">수행 주체</div></div>
+          <div class="stat"><div class="v" id="m-step">0 / 0</div><div class="l">단계</div></div>
+        </div>
+
+        <div id="m-bar" style="display:flex;gap:6px;margin:10px 0;align-items:stretch">
+          <div style="flex:1;text-align:center;padding:8px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-weight:700" id="lane-user">USER MODE<br><span style="font-weight:400;color:var(--text-faint)">mode bit = 1</span></div>
+          <div style="flex:1;text-align:center;padding:8px;border-radius:8px;border:1px solid var(--border);font-size:12px;font-weight:700" id="lane-kernel">KERNEL MODE<br><span style="font-weight:400;color:var(--text-faint)">mode bit = 0</span></div>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="m-next">▶ 다음 단계</button>
+          <button class="btn ghost" id="m-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="m-log">시나리오 버튼(①/②)을 먼저 선택하세요.</div>
+      </div>
+      <div class="callout tip"><span class="h">관찰 포인트</span> 두 시나리오 모두 <strong>user→kernel 전환은 trap/interrupt</strong>로, <strong>kernel→user 복귀는 return-from-trap</strong>으로 일어난다.
+        차이는: 시스템 콜은 <strong>같은 프로세스로 복귀</strong>(trap 다음 PC), 타이머는 그 사이 <strong>context switch로 다른 프로세스(B)로 복귀</strong>할 수 있다는 점이다.</div>
+
+      <h2>10. 숫자로 보는 예제 <span class="en">A Worked Numeric Example</span></h2>
+      <p>타이머 인터럽트 간격이 <strong>4ms</strong>이고, 스케줄러가 정한 <strong>time slice = 타이머 간격의 5배 = 20ms</strong>라고 하자.
+         프로세스 A는 100ms 동안 CPU를 써야 하는 작업이다(I/O 없음). 라운드 로빈 비슷하게 A·B 두 프로세스만 번갈아 돈다고 가정한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>항목</th><th>계산</th><th>값</th></tr></thead>
+          <tbody>
+            <tr><td>1 time slice 동안 발생하는 타이머 인터럽트 수</td><td>20ms ÷ 4ms</td><td class="mono">5회</td></tr>
+            <tr><td>그중 실제 <strong>문맥 교환(스케줄 전환)</strong>이 일어나는 횟수</td><td>time slice 끝(20ms)에서 1회</td><td class="mono">1회</td></tr>
+            <tr><td>나머지 4번의 타이머 인터럽트는?</td><td>핸들러만 돌고 같은 프로세스 계속 실행</td><td class="mono">전환 없음</td></tr>
+            <tr><td>A가 100ms를 다 쓰려면 필요한 time slice 수</td><td>100ms ÷ 20ms</td><td class="mono">5개</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note"><span class="h">왜 이게 중요한가</span> 타이머 인터럽트가 <strong>매번 문맥 교환을 일으키는 것은 아니다</strong>. 인터럽트가 걸리면
+        OS가 깨어나 스케줄러가 "계속 돌릴까 / 바꿀까"를 판단할 뿐이다. time slice가 다 차지 않았으면 같은 프로세스를 계속 실행한다.
+        간격을 너무 짧게 잡으면 인터럽트·문맥 교환 오버헤드↑, 너무 길게 잡으면 응답성↓ — 트레이드오프다.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>Limited Direct Execution</td><td>대부분 직접 실행(빠름) + 두 지점에만 최소 제한(통제권 유지).</td></tr>
+            <tr><td>문제 1 / 해결</td><td>제한된 연산 → dual-mode + 특권 명령 + system call(trap).</td></tr>
+            <tr><td>Mode bit</td><td><strong>0 = kernel</strong> / <strong>1 = user</strong>. 특권 명령은 kernel mode에서만.</td></tr>
+            <tr><td>trap / return-from-trap</td><td>user→kernel(권한↑) / kernel→user(권한↓). 주소는 trap table이 결정.</td></tr>
+            <tr><td>System-call number</td><td>레지스터(eax 등)에 번호를 넣어 안전하게 커널 서비스 요청.</td></tr>
+            <tr><td>문제 2 / 해결</td><td>프로세스 전환 → 협조적(yield, 위험) vs 비협조적(timer interrupt, 안전).</td></tr>
+            <tr><td>Timer interrupt</td><td>OS에게 "CPU를 다시 잡을 능력"을 부여. time slice = 간격의 배수.</td></tr>
+            <tr><td>Interrupt vs Exception</td><td>하드웨어(비동기) vs 소프트웨어=예외(동기: trap/fault).</td></tr>
+            <tr><td>Context switch</td><td>regs·PC·kernel SP를 PCB(proc-struct)에 저장/복원, 커널 스택 전환.</td></tr>
+            <tr><td>Concurrency</td><td>처리 중 인터럽트 disable 또는 locking으로 보호.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>이중 모드(dual-mode)에서 슬라이드 기준 모드 비트(mode bit) 값과 모드의 대응이 옳은 것은?</div>
+        <button class="opt">0 = user mode / 1 = kernel mode</button>
+        <button class="opt" data-correct="1">0 = kernel mode / 1 = user mode</button>
+        <button class="opt">0 = privileged / 1 = privileged</button>
+        <button class="opt">모드 비트는 소프트웨어가 결정한다</button>
+        <div class="explain"><span class="h">해설</span> 본 강의 슬라이드는 <strong>0 = kernel mode, 1 = user mode</strong>로 정의한다. 모드 비트는 하드웨어가 제공하며, 특권 명령은 kernel mode(0)에서만 실행 가능하다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>user mode에서 프로세스가 특권 명령(privileged instruction)을 직접 실행하려고 하면?</div>
+        <button class="opt">아무 문제 없이 실행된다</button>
+        <button class="opt">자동으로 kernel mode로 승격되어 실행된다</button>
+        <button class="opt" data-correct="1">fault(폴트)가 발생해 OS로 제어가 넘어간다</button>
+        <button class="opt">명령이 조용히 무시(no-op)된다</button>
+        <div class="explain"><span class="h">해설</span> 특권 명령은 kernel mode에서만 실행 가능하므로, user mode에서 시도하면 하드웨어가 fault를 발생시켜 OS가 가로챈다. 이것이 시스템 보호의 핵심이다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>협조적(cooperative) 방식의 가장 큰 약점은?</div>
+        <button class="opt">시스템 콜이 너무 느리다</button>
+        <button class="opt" data-correct="1">프로세스가 무한 루프에 빠지면 OS가 CPU를 되찾지 못해 재부팅해야 한다</button>
+        <button class="opt">타이머 하드웨어가 비싸다</button>
+        <button class="opt">메모리를 너무 많이 쓴다</button>
+        <div class="explain"><span class="h">해설</span> 협조적 방식은 프로세스가 yield 등으로 스스로 양보하길 기대한다. 그러나 무한 루프거나 오랫동안 yield()를 부르지 않으면 OS가 통제권을 잃고, 유일한 해결책은 reboot이다. 이를 해결하는 것이 timer interrupt(비협조적 방식)다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>다음 중 "소프트웨어 인터럽트(= 예외, exception)"에 해당하지 않는 것은?</div>
+        <button class="opt">division by zero</button>
+        <button class="opt">system call (trap)</button>
+        <button class="opt" data-correct="1">디스크가 I/O 완료를 알리는 신호</button>
+        <button class="opt">권한 없는 데이터 접근(fault)</button>
+        <div class="explain"><span class="h">해설</span> 디스크의 I/O 완료 신호는 I/O 장치가 보내는 <strong>하드웨어 인터럽트(비동기)</strong>다. 나머지는 명령 실행에 의해 동기적으로 발생하는 예외(trap 또는 fault)다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>타이머 인터럽트 간격이 4ms이고 time slice가 20ms일 때, 한 time slice 안에서 발생하는 타이머 인터럽트 횟수는?</div>
+        <button class="opt">1회</button>
+        <button class="opt">4회</button>
+        <button class="opt" data-correct="1">5회</button>
+        <button class="opt">20회</button>
+        <div class="explain"><span class="h">해설</span> 20ms ÷ 4ms = 5회. 단, 문맥 교환(전환)이 일어나는 것은 보통 time slice가 끝나는 마지막 1회뿐이고, 나머지는 핸들러만 돌고 같은 프로세스를 계속 실행한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">6</span>문맥 교환(context switch) 시 현재 프로세스의 무엇을 PCB(proc-struct)에 저장하는가?</div>
+        <button class="opt">페이지 테이블 전체 내용</button>
+        <button class="opt" data-correct="1">범용 레지스터, PC, kernel stack pointer</button>
+        <button class="opt">디스크의 파일 내용</button>
+        <button class="opt">TLB 전체 항목</button>
+        <div class="explain"><span class="h">해설</span> 문맥 교환은 범용 레지스터(general-purpose registers), PC, kernel stack pointer를 PCB에 저장하고, 곧 실행될 프로세스의 값들을 복원한 뒤 그 프로세스의 커널 스택으로 전환한다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: "왜 시스템 콜은 함수 주소가 아니라 system-call number를 레지스터에 넣는가?"를 보호(protection) 관점에서 3문장으로 설명해 보세요.</summary>
+        <div class="ans">사용자가 임의의 커널 함수 주소로 직접 점프할 수 있다면, 권한 검사를 우회해 위험한 코드를 실행할 수 있어 시스템 보호가 무너진다. 대신 user 코드는 번호만 레지스터(예: eax)에 넣어 trap을 걸고, 커널은 그 번호를 검증한 뒤 자신이 신뢰하는 trap handler/디스패치 테이블을 통해 안전한 코드로만 분기한다. 따라서 번호 방식은 사용자에게 "무엇을 원하는지"만 표현하게 하고, "어디로 갈지"는 OS가 통제하게 만들어 추상화와 보안을 동시에 달성한다.</div>
+      </details>
+
+      <details class="reveal">
+        <summary>서술형 연습: 시스템 콜 시의 return-from-trap과 타이머 인터럽트 시의 return-from-trap이 "어디로 복귀하는가" 측면에서 어떻게 다른지 설명해 보세요.</summary>
+        <div class="ans">시스템 콜에서는 작업이 끝난 뒤 return-from-trap이 <strong>같은 프로세스의 trap 다음 PC(jump to PC after trap)</strong>로 복귀해, 그 프로세스가 중단됐던 지점 다음부터 이어 실행한다. 반면 타이머 인터럽트에서는 OS가 스케줄링 후 context switch(switch() 루틴)로 프로세스 A의 컨텍스트를 저장하고 B의 컨텍스트를 복원할 수 있으며, 이때 return-from-trap은 <strong>다른 프로세스 B의 PC로 복귀(into B)</strong>한다. 즉 전자는 동일 프로세스 재개, 후자는 다른 프로세스로의 전환이 가능하다는 점이 핵심 차이다.</div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong> 세 유형으로 <strong>영어로</strong> 출제됩니다. 문제는 영어, 해설·모범답안은 이해를 돕기 위해 한국어로 정리했습니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>Under this lecture's convention, mode bit = 0 means kernel mode and mode bit = 1 means user mode.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 본 강의 슬라이드는 <strong>0 = kernel mode, 1 = user mode</strong>로 정의한다. 특권 명령(privileged instruction)은 kernel mode(0)에서만 실행 가능하다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>A timer interrupt causes a context switch every single time it fires.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 타이머 인터럽트가 걸리면 OS가 깨어나 스케줄러가 "계속 돌릴지 / 바꿀지"만 판단한다. time slice가 다 차지 않았으면 문맥 교환(context switch) 없이 같은 프로세스를 계속 실행한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>A system call returns (via return-from-trap) to the PC after the trap, so the trapping instruction is executed only once.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 시스템 콜은 trap을 일으킨 명령의 <strong>"다음" 위치(PC after trap)</strong>로 복귀한다. (대조: TLB miss는 <em>같은 명령</em>을 재실행한다.)</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>The trap table can be set up by a user-mode process at any time during execution.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> trap table은 <strong>boot 시점에 kernel mode에서</strong> 한 번 설정되는 특권 동작이다. 사용자는 어떤 핸들러로 갈지 고를 수 없고, 주소는 OS가 미리 정한 trap table이 결정한다 — 이것이 보안의 핵심이다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>A hardware interrupt is synchronous, while a software interrupt (exception) is asynchronous.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 반대다. 하드웨어 인터럽트는 <strong>비동기(asynchronous)</strong>(아무 때나 발생), 소프트웨어 인터럽트=예외는 <strong>동기(synchronous)</strong>(명령 실행 시 발생)다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>The hardware uses a <span class="blank" data-a="mode bit"></span> to distinguish whether the CPU is currently in user mode or kernel mode.</li>
+          <li>To enter the kernel for a system call, the program executes a <span class="blank" data-a="trap"></span> instruction, and to come back to user mode it executes a <span class="blank" data-a="return-from-trap"></span> instruction.</li>
+          <li>User code places the desired <span class="blank" data-a="system-call number"></span> into a register (e.g., <code>eax</code> on x86) before trapping into the OS.</li>
+          <li>In the cooperative approach a process gives up the CPU by calling a system call such as <span class="blank" data-a="yield"></span>.</li>
+          <li>The non-cooperative approach relies on a hardware <span class="blank" data-a="timer interrupt"></span> to let the OS regain control of the CPU.</li>
+          <li>During a context switch, the OS saves the current process's registers, PC, and kernel <span class="blank" data-a="stack pointer"></span> into its <span class="blank" data-a="PCB (proc-struct)"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Explain the two problems that plain direct execution causes, and how Limited Direct Execution (LDE) addresses each.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 그냥 직접 실행(direct execution)은 빠르지만 OS가 통제권을 잃어 "그냥 라이브러리(just a library)"가 되어 버린다. 두 가지 문제가 있다.
+          <strong>① 제한된 연산(restricted operation):</strong> 프로세스가 I/O 같은 위험한/특권 명령을 직접 실행하면 안 된다 → 해결책은 <strong>dual-mode(user/kernel) + 특권 명령은 kernel mode에서만 + system call(trap)</strong>로 안전하게 커널 서비스를 요청하게 하는 것이다.
+          <strong>② 프로세스 전환(switching):</strong> 실행 중인 프로세스로부터 OS가 CPU를 어떻게 되찾는가 → 해결책은 <strong>타이머 인터럽트(timer interrupt)</strong>로 주기적으로 OS가 제어를 되찾는 비협조적 방식이다.
+          <div class="pts"><b>채점 포인트:</b> ① direct execution의 위험(통제권 상실) ② 문제1=제한된 연산 → dual-mode/특권명령/system call ③ 문제2=프로세스 전환 → timer interrupt ④ "빠른 직접 실행 + 최소 제한"이라는 LDE 핵심</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Why does a system call pass a system-call number in a register instead of jumping directly to a kernel function address? Explain in terms of protection.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 사용자가 임의의 커널 함수 주소로 직접 점프할 수 있다면 권한 검사를 우회해 위험한 코드를 실행할 수 있어 보호(protection)가 무너진다. 대신 user 코드는 <strong>번호만</strong> 레지스터(예: <code>eax</code>)에 넣어 trap을 걸고, 커널은 그 번호를 <strong>검증</strong>한 뒤 자신이 신뢰하는 trap handler/디스패치 테이블을 통해 안전한 코드로만 분기한다. 즉 사용자는 "무엇을 원하는지"만 표현하고 "어디로 갈지"는 OS가 통제하므로, 추상화와 보안을 동시에 얻는다.
+          <div class="pts"><b>채점 포인트:</b> ① 직접 주소 점프의 위험(권한 검사 우회) ② 번호 전달 + 커널의 번호 검증 ③ trap table/신뢰된 핸들러로만 분기 ④ 추상화+보호 동시 달성</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Compare the cooperative and non-cooperative approaches to regaining CPU control, including the key weakness of the cooperative approach.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> <strong>협조적(cooperative)</strong> 방식은 프로세스가 스스로 <code>yield</code> 같은 시스템 콜을 호출하거나 불법 동작(division by zero 등)을 일으킬 때만 제어가 OS로 넘어간다(예: 초기 Macintosh OS). 치명적 약점은 프로세스가 <strong>무한 루프</strong>에 빠지거나 오랫동안 yield하지 않으면 OS가 CPU를 영영 못 되찾아 <strong>재부팅(reboot)</strong>밖에 답이 없다는 점이다. <strong>비협조적(non-cooperative)</strong> 방식은 프로세스의 선의에 의존하지 않고 <strong>타이머 인터럽트(timer interrupt)</strong>를 사용한다: boot 때 타이머를 켜고 수 밀리초마다 인터럽트를 걸어 OS가 깨어나 스케줄링한다. 이로써 OS는 "다시 CPU에서 실행될 능력"을 보장받는다.
+          <div class="pts"><b>채점 포인트:</b> ① 협조적: yield/불법동작 시에만 제어 이전 ② 약점: 무한 루프 시 reboot뿐 ③ 비협조적: timer interrupt로 주기적 제어 회복 ④ time slice는 타이머 간격의 배수</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: LDE mode-switch timeline simulator ---- */
+(function () {
+  var modeEl  = document.getElementById("m-mode");
+  var actorEl = document.getElementById("m-actor");
+  var stepEl  = document.getElementById("m-step");
+  var logEl   = document.getElementById("m-log");
+  var laneU   = document.getElementById("lane-user");
+  var laneK   = document.getElementById("lane-kernel");
+  if (!modeEl) return;
+
+  // step: {mode:'user'|'kernel', actor:string, text:string}
+  var SCEN = {
+    syscall: {
+      name: "① 시스템 콜",
+      steps: [
+        {mode:"user",   actor:"Program (A)",   text:"Process A가 user mode에서 main() 실행 중 (mode bit = 1)."},
+        {mode:"user",   actor:"Program (A)",   text:"A가 시스템 콜 호출: system-call number를 레지스터(eax)에 넣고 trap 명령 실행."},
+        {mode:"kernel", actor:"Hardware",      text:"trap! 하드웨어가 레지스터를 kernel stack에 저장 → kernel mode로 전환(mode bit = 0) → trap handler로 점프."},
+        {mode:"kernel", actor:"OS",            text:"OS가 trap table에서 'system call' 핸들러 주소(0x8004D800)를 찾아 분기. 번호를 검증."},
+        {mode:"kernel", actor:"OS",            text:"OS가 요청한 커널 서비스 수행(Do work of syscall)."},
+        {mode:"kernel", actor:"OS",            text:"작업 완료 → return-from-trap 실행."},
+        {mode:"user",   actor:"Hardware",      text:"하드웨어가 kernel stack에서 레지스터 복원 → user mode로 전환(mode bit = 1) → trap 다음 PC로 점프."},
+        {mode:"user",   actor:"Program (A)",   text:"Process A가 중단됐던 지점 다음부터 계속 실행. (같은 프로세스로 복귀!)"}
+      ]
+    },
+    timer: {
+      name: "② 타이머 인터럽트",
+      steps: [
+        {mode:"user",   actor:"Program (A)",   text:"Process A가 user mode에서 실행 중 (mode bit = 1). 타이머는 백그라운드에서 카운팅."},
+        {mode:"kernel", actor:"Hardware",      text:"timer interrupt! 하드웨어가 regs(A)를 k-stack(A)에 저장 → kernel mode 전환(mode bit = 0) → trap handler로 점프."},
+        {mode:"kernel", actor:"OS",            text:"OS가 trap 처리 후 스케줄러 실행(Perform Scheduling): A를 계속? B로 전환?"},
+        {mode:"kernel", actor:"OS",            text:"B로 전환 결정 → switch() 루틴: regs(A)를 proc-struct(A)에 저장, regs(B)를 proc-struct(B)에서 복원."},
+        {mode:"kernel", actor:"OS",            text:"k-stack(B)로 전환하고 k-stack(B)를 regs(B)로 채움 → return-from-trap (into B)."},
+        {mode:"user",   actor:"Hardware",      text:"하드웨어가 k-stack(B)에서 regs(B) 복원 → user mode 전환(mode bit = 1) → B의 PC로 점프."},
+        {mode:"user",   actor:"Program (B)",   text:"Process B가 실행 시작. (다른 프로세스로 전환됨 — context switch 완료!)"}
+      ]
+    }
+  };
+
+  var cur = null, idx = 0;
+
+  function paint(s) {
+    modeEl.textContent  = s.mode === "kernel" ? "KERNEL" : "USER";
+    modeEl.style.color  = s.mode === "kernel" ? "var(--ku)" : "var(--tip)";
+    actorEl.textContent = s.actor;
+    // highlight lane
+    var onK = (s.mode === "kernel");
+    laneK.style.background  = onK ? "var(--ku-soft)"  : "var(--bg-elev)";
+    laneK.style.borderColor = onK ? "var(--ku)"       : "var(--border)";
+    laneU.style.background  = onK ? "var(--bg-elev)"  : "var(--tip-bg)";
+    laneU.style.borderColor = onK ? "var(--border)"   : "var(--tip)";
+  }
+
+  function load(key) {
+    cur = SCEN[key]; idx = 0;
+    laneK.style.background = "var(--bg-elev)"; laneK.style.borderColor = "var(--border)";
+    laneU.style.background = "var(--bg-elev)"; laneU.style.borderColor = "var(--border)";
+    modeEl.textContent = "USER"; modeEl.style.color = "var(--tip)";
+    actorEl.textContent = "Program";
+    stepEl.textContent = "0 / " + cur.steps.length;
+    logEl.textContent = cur.name + " 시나리오 선택됨. \"다음 단계\"를 눌러 시작하세요.";
+  }
+
+  function next() {
+    if (!cur) { logEl.textContent = "먼저 시나리오 버튼(①/②)을 선택하세요."; return; }
+    if (idx >= cur.steps.length) { logEl.textContent += "\n— 시나리오 종료. 초기화 후 다시 보거나 다른 시나리오를 선택하세요."; return; }
+    var s = cur.steps[idx];
+    paint(s);
+    var tag = s.mode === "kernel" ? "[KERNEL]" : "[USER]  ";
+    if (idx === 0) logEl.textContent = "";
+    logEl.textContent += (idx === 0 ? "" : "\n") + tag + " " + (idx + 1) + ". (" + s.actor + ") " + s.text;
+    idx++;
+    stepEl.textContent = idx + " / " + cur.steps.length;
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function reset() {
+    if (cur) load(cur === SCEN.syscall ? "syscall" : "timer");
+    else logEl.textContent = "시나리오 버튼(①/②)을 먼저 선택하세요.";
+  }
+
+  document.getElementById("sc-syscall").onclick = function () { load("syscall"); };
+  document.getElementById("sc-timer").onclick   = function () { load("timer"); };
+  document.getElementById("m-next").onclick      = next;
+  document.getElementById("m-reset").onclick     = reset;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>용어 사전 · 건축시공학 | Building Construction</title>
+<link rel="stylesheet" href="assets/style.css?v=1">
+<script>(function(){try{var t=localStorage.getItem("arch-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="glossary">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">BC</span><span>건축시공학 <small>· 용어 사전</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">GLOSSARY · 건축시공학 핵심 용어</div>
+        <h1>용어 사전</h1>
+        <div class="ko">총 <span id="gloss-count">—</span>개 용어 · 강의별 정리 · 용어 + 한국어 정의</div>
+      </section>
+
+      <div class="callout note">
+        <span class="h">사용법</span> 강의 페이지 본문에서 <span class="gloss" style="cursor:help">밑줄 친 용어</span>를 클릭하면 정의 팝오버가 뜹니다.
+        아래에서 검색하거나 강의별로 찾아볼 수도 있어요. 각 용어의 <span class="pill">N강</span> 배지를 누르면 해당 강의로 이동합니다.
+      </div>
+
+      <div class="card" style="border-left:4px solid var(--ku)">
+        <h3 style="margin-top:0;color:var(--ku)">🏗️ 하중의 흐름 <span style="font-weight:600;color:var(--text-faint);font-size:14px">슬래브 → 보 → 기둥 → 기초 → 지반</span></h3>
+        <p class="muted" style="margin-top:0"><b>모든 구조 강의를 관통하는 한 문장.</b> 위에서 받은 하중은 선형·면형 부재를 타고 아래로 모여 지반으로 흐르고, 지반은 반력으로 되받친다.</p>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0;font-size:13px;line-height:1.3">
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>슬래브</b><br><span style="font-size:10px;color:var(--text-faint)">면하중을 받음</span></span>
+          <span style="color:var(--ku);font-weight:700">─전달▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>보</b><br><span style="font-size:10px;color:var(--text-faint)">휨·전단</span></span>
+          <span style="color:var(--ku);font-weight:700">─전달▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>기둥</b><br><span style="font-size:10px;color:var(--text-faint)">축력</span></span>
+          <span style="color:var(--ku);font-weight:700">─전달▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>기초</b><br><span style="font-size:10px;color:var(--text-faint)">하중을 분산</span></span>
+          <span style="color:var(--ku);font-weight:700">─전달▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--tip-bg);border:1px solid var(--tip)"><b>지반</b><br><span style="font-size:10px;color:var(--text-faint)">반력</span></span>
+        </div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>부재</th><th>주된 역할</th><th>대표 철근/요소</th></tr></thead><tbody>
+          <tr><td>슬래브</td><td>면하중을 휨으로 받아 보로 전달</td><td>주근(단변)·온도철근(장변)</td></tr>
+          <tr><td>보</td><td>휨모멘트 + 전단력에 저항</td><td>상·하부 주근 · 스터럽</td></tr>
+          <tr><td>기둥</td><td>축력 + 휨 + 전단에 복합 저항</td><td>주근 · 띠철근</td></tr>
+          <tr><td>벽(전단벽)</td><td>수직하중 + 수평하중(지진)에 저항</td><td>수직·수평철근</td></tr>
+          <tr><td>기초</td><td>집중하중을 넓은 지반으로 분산</td><td>독립/온통기초 · 지중보</td></tr>
+        </tbody></table></div>
+        <div class="callout exam" style="margin-bottom:10px"><span class="h">관통 개념 + 예제</span>
+          <b>철근콘크리트의 역할 분담</b>: 압축은 <code>콘크리트 + 상부철근</code>, 인장은 <code>하부철근</code>. <b>철골보</b>는 압축=상부플랜지, 인장=하부플랜지, 전단=웨브.<br>
+          <b>2방향 슬래브 하중분담</b>(변장비 λ=Ly/Lx): <code>Wx = λ⁴/(1+λ⁴)·w</code> → λ=1이면 0.5w(양방향), λ=2이면 0.94w(사실상 1방향).
+        </div>
+        <div class="callout tip"><span class="h">헷갈리는 짝</span>
+          <b>큰보↔작은보</b>: 기둥-기둥 ↔ 큰보-큰보 · <b>주근↔온도철근</b>: 단변(힘) ↔ 장변(균열 방지) · <b>독립기초↔온통기초</b>: 점하중 전달 ↔ 면으로 분산·방수 유리.
+        </div>
+      </div>
+
+      <div class="gloss-search-wrap">
+        <input type="search" id="gloss-search" placeholder="용어 검색…  (예: 라멘, 스터럽, 커튼월, 일위대가, Critical Path)" aria-label="용어 검색">
+      </div>
+
+      <div id="glossary-list"></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="assets/app.js?v=1"></script>
+</body>
+</html>

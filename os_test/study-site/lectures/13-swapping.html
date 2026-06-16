@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13. Swapping (Beyond Physical Memory) | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="13-swapping">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 13</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../13_Swapping.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 13 · Virtualization · Memory</div>
+        <h1>Swapping (Beyond Physical Memory)</h1>
+        <div class="ko">스와핑 · 물리 메모리 너머</div>
+        <div class="meta">
+          <span class="chip">swap space · present bit</span>
+          <span class="chip">page fault & handler</span>
+          <span class="chip">OPT / FIFO / LRU / Clock</span>
+          <span class="chip">Belady's anomaly · thrashing</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        물리 메모리가 부족해도 큰 주소 공간을 여러 개 돌리려면 <strong>디스크의 스왑 공간(swap space)</strong>을 메모리 계층의 한 층으로 더 둔다.
+        페이지가 메모리에 없으면(<span class="term">present bit</span>=0) <span class="term">page fault</span>가 나고, OS의 <strong>page-fault handler</strong>가 디스크에서 페이지를 가져온다.
+        메모리가 꽉 차면 어떤 페이지를 내쫓을지 <strong>교체 정책(replacement policy)</strong>이 결정한다 — <strong>OPT</strong>(이상적 기준)·<strong>FIFO</strong>·<strong>Random</strong>·<strong>LRU</strong>·<strong>Clock</strong>. 성능 척도는 <strong>AMAT</strong>와 page fault 수다.
+      </div>
+
+      <ul class="objectives">
+        <li>스왑이 왜 필요한지(메모리 계층·backing store)와 swap-out/swap-in을 설명할 수 있다.</li>
+        <li>present bit → page fault → page-fault handler의 제어 흐름(HW/SW)을 단계별로 추적할 수 있다.</li>
+        <li>AMAT 공식을 세우고 hit/miss 확률로 평균 접근 시간을 계산할 수 있다.</li>
+        <li>OPT·FIFO·Random·LRU·Clock 교체 정책을 추적표로 시뮬레이션하고 hit rate를 구할 수 있다.</li>
+        <li>Belady's anomaly와 stack property, thrashing을 구분하고 그 의미를 설명할 수 있다.</li>
+      </ul>
+
+      <h2>1. 왜 물리 메모리 너머가 필요한가 <span class="en">Beyond Physical Memory</span></h2>
+      <p>지금까지 페이징을 배울 때는 한 가지 <strong>거대한 가정</strong>을 깔고 있었다: <mark>모든 페이지가 물리 메모리에 존재한다(all pages reside in physical memory)</mark>.
+         하지만 현실에서는 여러 프로세스가 동시에 큰 주소 공간을 쓰고, 그 합이 물리 메모리보다 훨씬 클 수 있다.</p>
+      <ul>
+        <li><span class="term">Swapping</span>은 <strong>물리 메모리가 충분하지 않아도</strong> 여러 개의 큰 주소 공간을 동시에 실행할 수 있게 해 준다.</li>
+        <li>이를 위해 <strong>메모리 계층(memory hierarchy)</strong>에 한 층을 더 둔다 — 당장 쓰지 않는 주소 공간 일부를 잠시 치워 둘 곳(<em>stash away</em>)이 필요하다.</li>
+        <li>현대 시스템에서 이 역할은 보통 <span class="term">hard disk drive</span>(또는 SSD)가 맡는다.</li>
+      </ul>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 640 300" role="img" aria-label="메모리 계층 피라미드: 레지스터/캐시/메인메모리/대용량저장장치">
+          <!-- pyramid -->
+          <polygon points="320,30 470,250 170,250" fill="none" stroke="var(--ku)" stroke-width="2"/>
+          <line x1="266" y1="110" x2="374" y2="110" class="dg-line" stroke-width="1.5"/>
+          <line x1="231" y1="160" x2="409" y2="160" class="dg-line" stroke-width="1.5"/>
+          <line x1="196" y1="205" x2="444" y2="205" class="dg-line" stroke-width="1.5"/>
+          <text x="320" y="92" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Registers</text>
+          <text x="320" y="140" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Cache</text>
+          <text x="320" y="187" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Main Memory</text>
+          <text x="320" y="232" text-anchor="middle" class="dg-text" font-size="11.5" font-weight="700">Mass Storage (hard disk, tape, …)</text>
+          <!-- size arrow (left, down) -->
+          <line x1="120" y1="40" x2="120" y2="250" stroke="var(--ku)" stroke-width="2.5" marker-end="url(#arD)"/>
+          <text x="100" y="150" text-anchor="middle" class="dg-text" font-size="13" font-weight="700" transform="rotate(-90 100 150)">Size ↑</text>
+          <!-- speed/cost arrow (right, up) -->
+          <line x1="520" y1="250" x2="520" y2="40" stroke="var(--ku)" stroke-width="2.5" marker-end="url(#arU)"/>
+          <text x="545" y="150" text-anchor="middle" class="dg-text" font-size="12.5" font-weight="700" transform="rotate(-90 545 150)">Speed / cost ↑</text>
+          <text x="320" y="282" text-anchor="middle" class="dg-text" font-size="12" font-style="italic">각 층은 위층의 "backing store" 역할을 한다</text>
+          <defs>
+            <marker id="arD" markerWidth="10" markerHeight="10" refX="4" refY="8" orient="auto"><path d="M0,0 L8,0 L4,8 Z" fill="var(--ku)"/></marker>
+            <marker id="arU" markerWidth="10" markerHeight="10" refX="4" refY="2" orient="auto"><path d="M0,8 L8,8 L4,0 Z" fill="var(--ku)"/></marker>
+          </defs>
+        </svg>
+        <figcaption>그림 1. 메모리 계층. 아래로 갈수록 크고 싸고 느리다. 디스크는 메인 메모리의 backing store가 되어 스왑의 무대가 된다.</figcaption>
+      </figure>
+      <div class="callout note"><span class="h">"backing store"의 의미</span> 각 층은 바로 위층의 백업 저장소다. 캐시가 미스나면 메인 메모리에서 채우고, 메인 메모리에 페이지가 없으면(=page fault) 디스크에서 채운다. 스왑은 바로 이 <strong>메인 메모리 ↔ 디스크</strong> 사이의 이동이다.</div>
+
+      <h2>2. 어떻게 스왑하나 <span class="en">How to Swap</span></h2>
+      <p>"필요 없는 부분을 메모리에서 치우고, 필요할 때 다시 가져온다"는 아이디어를 구현하는 방법은 역사적으로 셋이 있다.</p>
+      <div class="grid cols-3">
+        <div class="concept"><div class="t">Memory overlays <small>수동</small></div>
+          프로그래머가 직접 코드/데이터 조각을 메모리에 넣고 빼는 방식. <strong>OS 지원이 필요 없지만</strong> 프로그래머 부담이 크고, 특정 코드/데이터 영역에만 적용 가능.</div>
+        <div class="concept"><div class="t">Process-level swapping <small>프로세스 단위</small></div>
+          한 프로세스 <strong>전체</strong>를 잠시 backing store로 통째로 swap-out 했다가, 나중에 다시 메모리로 가져와 실행을 이어 간다.</div>
+        <div class="concept"><div class="t">Page-level swapping <small>★ 핵심</small></div>
+          <strong>페이지 단위</strong>로 메모리 밖으로 내보내고(<span class="term">swap-out</span>) 필요할 때 다시 가져온다(<span class="term">swap-in</span>). 오늘날 가상 메모리의 표준 방식.</div>
+      </div>
+      <div class="callout tip"><span class="h">핵심</span> 이 강의의 주인공은 <strong>page-level swapping</strong>이다. 페이지라는 고정 크기 단위로 swap-out / swap-in 하기 때문에 OS가 일반적으로(어떤 프로그램이든) 적용할 수 있다.</div>
+
+      <h2>3. 어디에 스왑하나 — Swap Space <span class="en">Where to Swap</span></h2>
+      <p>페이지를 치워 둘 디스크 공간을 <span class="term">swap space</span>(스왑 공간)라고 부른다.</p>
+      <ul>
+        <li>페이지를 디스크와 메모리 사이로 옮기기 위해 <strong>예약된 디스크 공간</strong>이다.</li>
+        <li>swap space의 <strong>크기</strong>가 사용 가능한 메모리 페이지의 <strong>최대 개수</strong>를 결정한다(메모리 + 스왑이 곧 사용 가능한 총량).</li>
+        <li>OS는 swap space를 <span class="term">page-sized units</span>(페이지 크기 단위)로 읽고 쓴다 — <strong>스왑 공간의 블록 크기 = 페이지 크기</strong>.</li>
+        <li>swap space는 <strong>전용 파티션(dedicated partition)</strong>일 수도, 파일 시스템 안의 <strong>파일</strong>일 수도 있다.</li>
+      </ul>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 720 250" role="img" aria-label="물리 메모리와 스왑 공간의 페이지 배치 예시">
+          <!-- Physical memory -->
+          <text x="60" y="48" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Physical</text>
+          <text x="60" y="64" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Memory</text>
+          <g font-size="11">
+            <rect x="130" y="34" width="130" height="50" class="dg-box"/><text x="195" y="28" text-anchor="middle" class="dg-text">PFN 0</text>
+            <text x="195" y="56" text-anchor="middle" class="dg-text">Proc 0</text><text x="195" y="72" text-anchor="middle" class="dg-text">[VPN 0]</text>
+            <rect x="260" y="34" width="130" height="50" class="dg-box"/><text x="325" y="28" text-anchor="middle" class="dg-text">PFN 1</text>
+            <text x="325" y="56" text-anchor="middle" class="dg-text">Proc 1</text><text x="325" y="72" text-anchor="middle" class="dg-text">[VPN 2]</text>
+            <rect x="390" y="34" width="130" height="50" class="dg-box"/><text x="455" y="28" text-anchor="middle" class="dg-text">PFN 2</text>
+            <text x="455" y="56" text-anchor="middle" class="dg-text">Proc 1</text><text x="455" y="72" text-anchor="middle" class="dg-text">[VPN 3]</text>
+            <rect x="520" y="34" width="130" height="50" class="dg-accent" opacity="0.85"/><text x="585" y="28" text-anchor="middle" class="dg-text">PFN 3</text>
+            <text x="585" y="56" text-anchor="middle" fill="#fff">Proc 2</text><text x="585" y="72" text-anchor="middle" fill="#fff">[VPN 0]</text>
+          </g>
+          <!-- Swap space -->
+          <text x="60" y="168" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Swap</text>
+          <text x="60" y="184" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Space</text>
+          <g font-size="10">
+            <rect x="130" y="154" width="65" height="50" class="dg-box"/><text x="162" y="148" text-anchor="middle" class="dg-text" font-size="9">Blk0</text><text x="162" y="174" text-anchor="middle" class="dg-text">Proc0</text><text x="162" y="190" text-anchor="middle" class="dg-text">[VPN1]</text>
+            <rect x="195" y="154" width="65" height="50" class="dg-box"/><text x="227" y="148" text-anchor="middle" class="dg-text" font-size="9">Blk1</text><text x="227" y="174" text-anchor="middle" class="dg-text">Proc0</text><text x="227" y="190" text-anchor="middle" class="dg-text">[VPN2]</text>
+            <rect x="260" y="154" width="65" height="50" fill="var(--warn-bg)" stroke="var(--warn)"/><text x="292" y="148" text-anchor="middle" class="dg-text" font-size="9">Blk2</text><text x="292" y="182" text-anchor="middle" class="dg-text">[Free]</text>
+            <rect x="325" y="154" width="65" height="50" class="dg-box"/><text x="357" y="148" text-anchor="middle" class="dg-text" font-size="9">Blk3</text><text x="357" y="174" text-anchor="middle" class="dg-text">Proc1</text><text x="357" y="190" text-anchor="middle" class="dg-text">[VPN0]</text>
+            <rect x="390" y="154" width="65" height="50" class="dg-box"/><text x="422" y="148" text-anchor="middle" class="dg-text" font-size="9">Blk4</text><text x="422" y="174" text-anchor="middle" class="dg-text">Proc1</text><text x="422" y="190" text-anchor="middle" class="dg-text">[VPN1]</text>
+            <rect x="455" y="154" width="65" height="50" class="dg-box"/><text x="487" y="148" text-anchor="middle" class="dg-text" font-size="9">Blk5</text><text x="487" y="174" text-anchor="middle" class="dg-text">Proc3</text><text x="487" y="190" text-anchor="middle" class="dg-text">[VPN0]</text>
+            <rect x="520" y="154" width="65" height="50" class="dg-box"/><text x="552" y="148" text-anchor="middle" class="dg-text" font-size="9">Blk6</text><text x="552" y="174" text-anchor="middle" class="dg-text">Proc2</text><text x="552" y="190" text-anchor="middle" class="dg-text">[VPN1]</text>
+            <rect x="585" y="154" width="65" height="50" class="dg-box"/><text x="617" y="148" text-anchor="middle" class="dg-text" font-size="9">Blk7</text><text x="617" y="174" text-anchor="middle" class="dg-text">Proc3</text><text x="617" y="190" text-anchor="middle" class="dg-text">[VPN1]</text>
+          </g>
+        </svg>
+        <figcaption>그림 2. Physical Memory and Swap Space. 같은 프로세스의 페이지가 일부는 메모리(PFN), 일부는 스왑(Block)에 흩어져 있다. 스왑 블록 크기 = 페이지 크기.</figcaption>
+      </figure>
+      <div class="callout note"><span class="h">단일 프로세스를 넘어서 <span class="en">Single Large Address</span></span> swap space를 더하면 OS는 <strong>여러 개의 동시 실행 프로세스</strong>에게 큰 가상 메모리의 환상을 제공할 수 있다. 단, OS는 함수를 호출하거나 데이터에 접근하기 <strong>전에</strong> 필요한 페이지가 메모리에 있도록 반드시 준비해야 한다 — 설령 그 페이지가 스왑으로 evict 되었더라도.</div>
+
+      <h2>4. Present Bit와 Page Fault <span class="en">Present Bit & Page Fault</span></h2>
+      <p>스왑을 지원하려면 시스템 위쪽에 약간의 장치를 더해야 한다. 핵심은 <span class="term">page table</span>의 각 PTE에 들어가는 <strong>present bit(존재 비트)</strong>다.
+         하드웨어가 PTE를 봤을 때, 그 페이지가 물리 메모리에 <em>present 하지 않다</em>는 것을 발견할 수 있다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Present bit 값</th><th>의미</th><th>결과</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">1</td><td>페이지가 물리 메모리에 존재함 (present in physical memory)</td><td>정상 접근</td></tr>
+            <tr><td class="c mono">0</td><td>메모리에 없고 디스크(스왑)에 있음 (not in memory, rather on disk)</td><td><strong style="color:var(--ku)">Page fault!</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>4.1 The Page Fault</h3>
+      <ul>
+        <li>물리 메모리에 <strong>없는</strong> 페이지를 접근하는 것 = page fault.</li>
+        <li>페이지가 present 하지 않고 디스크로 swap 되었다면, OS는 page fault를 처리(service)하기 위해 그 페이지를 다시 메모리로 swap-in 해야 한다.</li>
+        <li>이 일을 하는 특정 코드를 <span class="term">page-fault handler</span>(페이지 폴트 핸들러)라고 부른다.</li>
+      </ul>
+      <div class="callout note"><span class="h">PTE를 디스크 주소로 재활용</span> PTE는 보통 PFN을 저장하지만, present=0일 때는 <strong>같은 비트들에 디스크 주소(disk address)</strong>를 담아 둘 수 있다. 즉 "이 페이지는 스왑의 어디에 있다"를 PTE가 알려 준다.</div>
+      <div class="callout warn"><span class="h">메모리가 꽉 차 있다면? <span class="en">What If Memory Is Full</span></span> 새 페이지를 가져올 자리가 없으면 OS는 먼저 기존 페이지를 <strong>page out</strong> 해서 공간을 만든다. 무엇을 쫓아낼지 고르는 과정이 바로 <strong>page-replacement policy</strong>(아래 §6~§9에서 다룸)다.</div>
+
+      <h3>4.2 Page Fault Control Flow (개념) <span class="en">Big Picture</span></h3>
+      <figure class="diagram">
+        <svg id="anim13d1" viewBox="0 0 720 320" role="img" aria-label="페이지 폴트 제어 흐름: 참조→트랩→디스크 확인→페이지 가져오기→페이지테이블 갱신→명령 재실행">
+          <!-- OS -->
+          <rect id="anim13d1_os" x="40" y="20" width="150" height="46" rx="6" class="dg-box"/>
+          <text id="anim13d1_osT" x="115" y="48" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Operating System</text>
+          <!-- Virtual address / Load M -->
+          <rect id="anim13d1_va" x="40" y="150" width="90" height="120" rx="4" class="dg-box"/>
+          <text id="anim13d1_vaT" x="85" y="142" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">Virtual Addr</text>
+          <rect id="anim13d1_load" x="48" y="195" width="74" height="34" class="dg-accent" opacity="0.85"/>
+          <text id="anim13d1_loadT" x="85" y="216" text-anchor="middle" fill="#fff" font-size="11">Load M</text>
+          <!-- Page table -->
+          <rect id="anim13d1_pt" x="230" y="150" width="170" height="120" rx="4" class="dg-box"/>
+          <text id="anim13d1_ptT" x="315" y="288" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">Page Table</text>
+          <text x="270" y="142" text-anchor="middle" class="dg-text" font-size="9">PFN</text>
+          <text x="370" y="142" text-anchor="middle" class="dg-text" font-size="9">Present</text>
+          <rect id="anim13d1_pte" x="240" y="200" width="150" height="22" fill="var(--warn-bg)" stroke="var(--warn)"/>
+          <text id="anim13d1_pteT" x="300" y="215" text-anchor="middle" class="dg-text" font-size="9">&lt;Disk address&gt; | 0</text>
+          <!-- Secondary storage -->
+          <ellipse cx="600" cy="120" rx="55" ry="14" class="dg-box"/>
+          <rect id="anim13d1_ss" x="545" y="120" width="110" height="80" class="dg-box" stroke="none"/>
+          <ellipse cx="600" cy="200" rx="55" ry="14" class="dg-box"/>
+          <line x1="545" y1="120" x2="545" y2="200" class="dg-line"/><line x1="655" y1="120" x2="655" y2="200" class="dg-line"/>
+          <rect id="anim13d1_diskpg" x="585" y="150" width="30" height="22" fill="var(--ku-soft)" stroke="var(--ku)"/>
+          <text id="anim13d1_ssT" x="600" y="104" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">Secondary Storage</text>
+          <!-- Physical memory -->
+          <rect id="anim13d1_pm" x="455" y="230" width="80" height="70" class="dg-box"/>
+          <text id="anim13d1_pmT" x="495" y="222" text-anchor="middle" class="dg-text" font-size="10" font-weight="700">Phys. Mem</text>
+          <line x1="455" y1="252" x2="535" y2="252" class="dg-line"/><line x1="455" y1="274" x2="535" y2="274" class="dg-line"/>
+          <!-- arrows / steps -->
+          <line id="anim13d1_a1" x1="122" y1="200" x2="240" y2="208" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <text id="anim13d1_a1T" x="175" y="190" text-anchor="middle" class="dg-text" font-size="9" fill="var(--ku)" font-weight="700">1. Reference</text>
+          <line id="anim13d1_a2" x1="320" y1="200" x2="585" y2="160" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <text id="anim13d1_a2T" x="450" y="178" text-anchor="middle" class="dg-text" font-size="9" fill="var(--ku)" font-weight="700">2. Trap (page fault)</text>
+          <line id="anim13d1_a3" x1="585" y1="150" x2="190" y2="50" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <text id="anim13d1_a3T" x="380" y="40" text-anchor="middle" class="dg-text" font-size="9" fill="var(--ku)" font-weight="700">3. Check storage</text>
+          <line id="anim13d1_a4" x1="600" y1="172" x2="535" y2="240" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <text id="anim13d1_a4T" x="600" y="225" text-anchor="middle" class="dg-text" font-size="9" fill="var(--ku)" font-weight="700">4. Get page</text>
+          <line id="anim13d1_a5" x1="455" y1="265" x2="320" y2="240" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <text id="anim13d1_a5T" x="385" y="262" text-anchor="middle" class="dg-text" font-size="9" fill="var(--ku)" font-weight="700">5. Reset PT</text>
+          <line id="anim13d1_a6" x1="240" y1="180" x2="125" y2="195" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <text id="anim13d1_a6T" x="180" y="160" text-anchor="middle" class="dg-text" font-size="9" fill="var(--ku)" font-weight="700">6. Retry instr.</text>
+          <defs><marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 3. Page Fault Control Flow. ① 참조 → ② present=0이라 트랩 → ③ OS가 스왑에 페이지가 있는지 확인 → ④ 디스크에서 페이지를 메모리로 가져옴 → ⑤ PTE를 &lt;PFN&gt;|1로 갱신 → ⑥ 명령 재실행.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim13d1P">▶ 동작 보기</button><button class="btn ghost" id="anim13d1R">↺</button></div>
+      <div class="dg-cap" id="anim13d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim13d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim13d1_va","anim13d1_load","anim13d1_loadT","anim13d1_a1","anim13d1_a1T","anim13d1_pt","anim13d1_ptT"], cap:"1) 프로세스가 가상 주소를 참조(Load M)하면 하드웨어가 해당 PTE를 찾으려 페이지 테이블(page table)을 본다."},
+          {ids:["anim13d1_pte","anim13d1_pteT","anim13d1_a2","anim13d1_a2T","anim13d1_ss","anim13d1_ssT"], cap:"2) PTE의 present bit가 0 → 페이지가 메모리에 없다. 하드웨어가 트랩(trap)을 걸어 OS의 page-fault handler로 제어가 넘어간다."},
+          {ids:["anim13d1_a3","anim13d1_a3T","anim13d1_os","anim13d1_osT","anim13d1_pte","anim13d1_pteT"], cap:"3) OS는 PTE에 저장된 디스크 주소(disk address)를 읽어, 그 페이지가 스왑(secondary storage)의 어디에 있는지 확인한다."},
+          {ids:["anim13d1_diskpg","anim13d1_a4","anim13d1_a4T","anim13d1_pm","anim13d1_pmT"], cap:"4) 디스크에서 그 페이지를 물리 메모리의 빈 프레임(없으면 한 페이지 evict 후 확보)으로 읽어 온다(swap-in). 느린 I/O."},
+          {ids:["anim13d1_a5","anim13d1_a5T","anim13d1_pt","anim13d1_ptT","anim13d1_pte","anim13d1_pteT"], cap:"5) PTE를 갱신한다(reset PT): present bit=1, 변환 필드에 방금 채운 PFN을 기록한다."},
+          {ids:["anim13d1_a6","anim13d1_a6T","anim13d1_va","anim13d1_load","anim13d1_loadT"], cap:"6) 원래 명령을 재실행(retry instruction)한다. 이번엔 present=1이라 정상적으로 메모리에 접근해 끝난다."}
+        ];
+        var cap=document.getElementById("anim13d1C"), play=document.getElementById("anim13d1P"), rst=document.getElementById("anim13d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>4.3 제어 흐름 — Hardware</h3>
+      <p>TLB miss 처리(11강) 코드를 스왑까지 확장한 버전이다. <strong>present bit</strong> 분기가 새로 추가된 점에 주목하라.</p>
+      <pre class="code"><span class="ln">1</span>VPN = (VirtualAddress & VPN_MASK) >> SHIFT
+<span class="ln">2</span>(Success, TlbEntry) = <span class="fn">TLB_Lookup</span>(VPN)
+<span class="ln">3</span><span class="kw">if</span> (Success == True):                 <span class="cmt"># ── TLB Hit ──</span>
+<span class="ln">4</span>    <span class="kw">if</span> <span class="fn">CanAccess</span>(TlbEntry.ProtectBits) == True:
+<span class="ln">5</span>        Offset   = VirtualAddress & OFFSET_MASK
+<span class="ln">6</span>        PhysAddr = (TlbEntry.PFN << SHIFT) | Offset
+<span class="ln">7</span>        Register = <span class="fn">AccessMemory</span>(PhysAddr)
+<span class="ln">8</span>    <span class="kw">else</span>:
+<span class="ln">9</span>        <span class="fn">RaiseException</span>(<span class="str">PROTECTION_FAULT</span>)
+<span class="ln">10</span><span class="kw">else</span>:                                  <span class="cmt"># ── TLB Miss ──</span>
+<span class="ln">11</span>    PTEAddr = PTBR + (VPN * sizeof(PTE))
+<span class="ln">12</span>    PTE = <span class="fn">AccessMemory</span>(PTEAddr)
+<span class="ln">13</span>    <span class="kw">if</span> (PTE.Valid == False):
+<span class="ln">14</span>        <span class="fn">RaiseException</span>(<span class="str">SEGMENTATION_FAULT</span>)
+<span class="ln">15</span>    <span class="kw">else</span>:
+<span class="ln">16</span>        <span class="kw">if</span> <span class="fn">CanAccess</span>(PTE.ProtectBits) == False:
+<span class="ln">17</span>            <span class="fn">RaiseException</span>(<span class="str">PROTECTION_FAULT</span>)
+<span class="ln">18</span>        <span class="kw">elif</span> (PTE.Present == True):       <span class="cmt"># 메모리에 있음 → TLB 채우고 재시도</span>
+<span class="ln">19</span>            <span class="fn">TLB_Insert</span>(VPN, PTE.PFN, PTE.ProtectBits)
+<span class="ln">20</span>            <span class="fn">RetryInstruction</span>()
+<span class="ln">21</span>        <span class="kw">elif</span> (PTE.Present == False):      <span class="cmt"># 디스크에 있음 → 페이지 폴트!</span>
+<span class="ln">22</span>            <span class="fn">RaiseException</span>(<span class="str">PAGE_FAULT</span>)</pre>
+
+      <h3>4.4 제어 흐름 — Software (OS)</h3>
+      <p>PAGE_FAULT 예외가 OS의 page-fault handler를 호출한다. OS가 하는 일:</p>
+      <pre class="code"><span class="ln">1</span>PFN = <span class="fn">FindFreePhysicalPage</span>()           <span class="cmt"># 빈 물리 프레임을 찾는다</span>
+<span class="ln">2</span><span class="kw">if</span> (PFN == -1):                        <span class="cmt"># 빈 페이지가 없다면</span>
+<span class="ln">3</span>    PFN = <span class="fn">EvictPage</span>()                    <span class="cmt"># 교체 알고리즘 실행 → 한 페이지 쫓아냄</span>
+<span class="ln">4</span><span class="fn">DiskRead</span>(PTE.DiskAddr, PFN)            <span class="cmt"># I/O 대기 (sleep) — 디스크에서 읽어옴</span>
+<span class="ln">5</span>PTE.present = <span class="kw">True</span>                     <span class="cmt"># present bit 갱신</span>
+<span class="ln">6</span>PTE.PFN = PFN                          <span class="cmt"># 변환(PFN) 갱신</span>
+<span class="ln">7</span><span class="fn">RetryInstruction</span>()                    <span class="cmt"># 명령 재실행 → 이번엔 성공</span></pre>
+      <ul>
+        <li>OS는 faulted page가 들어갈 <strong>물리 프레임</strong>을 반드시 찾아야 한다.</li>
+        <li>빈 프레임이 없으면 <strong>replacement algorithm</strong>이 돌 때까지 기다려 일부 페이지를 메모리 밖으로 내쫓는다(kick out).</li>
+      </ul>
+      <div class="callout exam"><span class="h">시험 포인트</span> page fault 처리 중 <strong>RetryInstruction()</strong>으로 같은 명령을 다시 실행하는 이유를 묻는 문제가 단골이다. 폴트 시점에는 변환이 준비되지 않았으므로 명령을 끝낼 수 없고, 페이지를 메모리에 올려 PTE를 갱신한 뒤 재실행하면 이번엔 present=1이라 정상 진행된다.</div>
+
+      <h2>5. 캐시 관리와 AMAT <span class="en">Cache Management & AMAT</span></h2>
+      <p>메인 메모리를 <strong>가상 메모리 페이지들의 캐시</strong>로 보면, 메모리는 전체 페이지 중 일부 subset만 담고 있는 셈이다.
+         교체 정책을 고르는 목표는 <mark>cache miss(= page fault) 수를 최소화</mark>하는 것이다.
+         hit/miss 횟수를 알면 <span class="term">average memory access time (AMAT)</span>(평균 메모리 접근 시간)을 계산할 수 있다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 120" role="img" aria-label="AMAT 공식">
+          <rect x="40" y="20" width="560" height="80" rx="10" class="dg-box"/>
+          <text x="320" y="55" text-anchor="middle" class="dg-text" font-size="17" font-family="var(--mono)">AMAT = (P_Hit · T_M) + (P_Miss · (T_D + T_M))</text>
+          <text x="320" y="85" text-anchor="middle" class="dg-text" font-size="17" font-family="var(--mono)" fill="var(--ku)" font-weight="700">= T_M + (P_Miss · T_D)</text>
+        </svg>
+        <figcaption>그림 4. AMAT 공식. hit이면 메모리 한 번(T_M), miss면 디스크(T_D)까지 다녀온 뒤 메모리에서 읽는다.</figcaption>
+      </figure>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>기호</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td class="mono c">T<sub>M</sub></td><td>메모리 접근 비용 (cost of accessing memory)</td></tr>
+            <tr><td class="mono c">T<sub>D</sub></td><td>디스크 접근 비용 (cost of accessing disk)</td></tr>
+            <tr><td class="mono c">P<sub>Hit</sub></td><td>캐시에서 데이터를 찾을 확률 (a hit)</td></tr>
+            <tr><td class="mono c">P<sub>Miss</sub></td><td>캐시에서 못 찾을 확률 (a miss)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>5.1 워크드 예제 — AMAT 계산</h3>
+      <div class="card">
+        <p><strong>문제.</strong> <code>T<sub>M</sub> = 100ns</code>, <code>T<sub>D</sub> = 10ms = 10,000,000ns</code>. hit rate가 90%(P<sub>Miss</sub>=0.1)일 때와 99.9%(P<sub>Miss</sub>=0.001)일 때 AMAT는?</p>
+        <p><strong>풀이.</strong> AMAT = T<sub>M</sub> + P<sub>Miss</sub>·T<sub>D</sub></p>
+        <ul>
+          <li>① P<sub>Miss</sub>=0.1 → AMAT = 100 + 0.1 × 10,000,000 = 100 + 1,000,000 = <strong>1,000,100ns ≈ 1ms</strong></li>
+          <li>② P<sub>Miss</sub>=0.001 → AMAT = 100 + 0.001 × 10,000,000 = 100 + 10,000 = <strong>10,100ns ≈ 10.1μs</strong></li>
+        </ul>
+        <p class="muted">디스크가 메모리보다 ~10만 배 느리므로, miss 확률이 조금만 늘어도 AMAT가 폭발한다. 그래서 page fault(=miss) 수를 줄이는 교체 정책이 결정적으로 중요하다.</p>
+      </div>
+      <div class="callout warn"><span class="h">단위 주의</span> 디스크는 ms(밀리초), 메모리는 ns(나노초) 단위다. 1ms = 1,000,000ns. 계산할 때 단위를 통일하지 않으면 답이 6자리씩 틀어진다.</div>
+
+      <h2>6. 이상적 기준선 — Optimal (OPT) <span class="en">The Optimal Policy</span></h2>
+      <ul>
+        <li>전체적으로 <strong>가장 적은 miss</strong>를 만드는 정책. Belady가 제안했다.</li>
+        <li>규칙: <mark>앞으로 가장 먼 미래에(furthest in the future) 접근될 페이지를 쫓아낸다</mark>. → fewest-possible cache misses.</li>
+        <li>하지만 <strong>미래를 알아야</strong> 하므로 실제로 구현 불가능. <strong>비교 기준점(comparison point)</strong>으로만 쓴다 — "우리가 perfection에 얼마나 가까운지" 측정용.</li>
+      </ul>
+      <h3>6.1 OPT 추적 — 참조열 0 1 2 0 1 3 0 3 1 2 1 (캐시 3칸)</h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Access</th><th class="c">Hit/Miss?</th><th class="c">Evict</th><th>Resulting Cache State</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">0</td><td class="c">Miss</td><td class="c">—</td><td class="mono">0</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Miss</td><td class="c">—</td><td class="mono">0,1</td></tr>
+            <tr><td class="c mono">2</td><td class="c">Miss</td><td class="c">—</td><td class="mono">0,1,2</td></tr>
+            <tr><td class="c mono">0</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,1,2</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,1,2</td></tr>
+            <tr><td class="c mono">3</td><td class="c">Miss</td><td class="c mono">2</td><td class="mono">0,1,3</td></tr>
+            <tr><td class="c mono">0</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,1,3</td></tr>
+            <tr><td class="c mono">3</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,1,3</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,1,3</td></tr>
+            <tr><td class="c mono">2</td><td class="c">Miss</td><td class="c mono">3</td><td class="mono">0,1,2</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,1,2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Hit 6, Miss 5 → Hit rate = 6 / (6+5) = <strong>54.6%</strong>. (cold-start miss 3개 제외 시에는 더 높게도 본다.)
+         <code>2</code>를 쫓아낸 이유: 그 시점 이후 <code>2</code>가 가장 늦게 등장하기 때문. "<strong>Future is not known</strong>" — 그래서 현실의 정책은 과거(history)로 미래를 추정한다.</p>
+
+      <h2>7. 실전 정책 — FIFO / Random / LRU <span class="en">Real Policies</span></h2>
+      <p>memory pressure(메모리 압박)가 OS에게 paging out을 강제하고, 어떤 페이지를 evict 할지는 replacement policy에 캡슐화되어 있다. 같은 참조열 <code>0 1 2 0 1 3 0 3 1 2 1</code>(캐시 3칸)에 여러 정책을 돌려 보자.</p>
+
+      <h3>7.1 FIFO <span class="en">First-In, First-Out</span></h3>
+      <ul>
+        <li>페이지가 시스템에 들어올 때 <strong>큐(queue)</strong>에 넣는다. 교체 시 큐의 맨 앞(가장 먼저 들어온 "First-in") 페이지를 evict.</li>
+        <li>구현은 아주 간단하지만, <strong>각 페이지의 중요도(importance)를 판단하지 못한다</strong>.</li>
+      </ul>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Access</th><th class="c">Hit/Miss?</th><th class="c">Evict</th><th>Cache State (입력 순서)</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">0</td><td class="c">Miss</td><td class="c">—</td><td class="mono">0</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Miss</td><td class="c">—</td><td class="mono">0,1</td></tr>
+            <tr><td class="c mono">2</td><td class="c">Miss</td><td class="c">—</td><td class="mono">0,1,2</td></tr>
+            <tr><td class="c mono">0</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,1,2</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,1,2</td></tr>
+            <tr><td class="c mono">3</td><td class="c">Miss</td><td class="c mono">0</td><td class="mono">1,2,3</td></tr>
+            <tr><td class="c mono">0</td><td class="c">Miss</td><td class="c mono">1</td><td class="mono">2,3,0</td></tr>
+            <tr><td class="c mono">3</td><td class="c">Hit</td><td class="c">—</td><td class="mono">2,3,0</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Miss</td><td class="c mono">2</td><td class="mono">3,0,1</td></tr>
+            <tr><td class="c mono">2</td><td class="c">Miss</td><td class="c mono">3</td><td class="mono">0,1,2</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,1,2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn"><span class="h">FIFO의 함정</span> Hit 4, Miss 7 → Hit rate = 4/11 = <strong>36.4%</strong>. <strong>page 0이 여러 번 접근됐는데도 FIFO는 그냥 내쫓는다</strong>(입력 순서만 보기 때문). OPT(54.6%)보다 훨씬 나쁘다.</div>
+
+      <h3>7.2 Belady's Anomaly <span class="en">벨라디의 변칙</span></h3>
+      <p>보통 우리는 <strong>캐시(프레임)가 커지면 hit rate가 올라간다</strong>고 기대한다. 그런데 <strong>FIFO에서는 프레임을 늘렸는데 오히려 page fault가 더 늘어나는</strong> 기현상이 생긴다. 이를 <span class="term">Belady's anomaly</span>라 한다.</p>
+      <p>참조열 <code>1 2 3 4 1 2 5 1 2 3 4 5</code>에서:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">프레임 수</th><th class="c">FIFO Page Fault 수</th></tr></thead>
+          <tbody>
+            <tr><td class="c">3 frames</td><td class="c">9 faults (9/12)</td></tr>
+            <tr><td class="c" style="color:var(--warn);font-weight:700">4 frames</td><td class="c" style="color:var(--warn);font-weight:700">10 faults (10/12) ← 더 늘어남!</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">슬라이드의 그래프(프레임 수 vs page fault count)에서 프레임 3→4 구간에서 fault가 9→10으로 <strong>증가</strong>하는 빨간 동그라미 지점이 바로 Belady's anomaly다.</p>
+
+      <h3>7.3 Random</h3>
+      <ul>
+        <li>memory pressure 시 <strong>무작위로</strong> 한 페이지를 골라 교체한다. 똑똑하게 고르려 들지 않는다.</li>
+        <li>성능은 전적으로 <strong>운(luck)</strong>에 달려 있다.</li>
+      </ul>
+      <p>같은 참조열에서 운 좋은 한 실행은 Hit 5, Miss 6 → Hit rate = <strong>45.5%</strong>가 나오기도 한다.
+         10,000번 시뮬레이션하면 Random은 <strong>40%가 조금 넘는 확률로 OPT만큼(6 hits)</strong> 좋은 결과를 내고, 대부분 5~6 hits 근처에 분포한다.</p>
+
+      <h3>7.4 Using History — recency vs frequency</h3>
+      <p>FIFO/Random의 한계는 <strong>과거(history)</strong>를 안 쓴다는 것. 과거 정보는 두 종류다:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>과거 정보</th><th>의미</th><th class="c">알고리즘</th></tr></thead>
+          <tbody>
+            <tr><td><strong>recency</strong> (최근성)</td><td>최근에 접근한 페이지일수록 다시 접근될 가능성이 높다</td><td class="c" style="color:var(--ku);font-weight:700">LRU</td></tr>
+            <tr><td><strong>frequency</strong> (빈도)</td><td>여러 번 접근된 페이지는 분명 가치가 있으니 쉽게 쫓지 말자</td><td class="c" style="color:var(--ku);font-weight:700">LFU</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>7.5 LRU <span class="en">Least Recently Used</span></h3>
+      <ul>
+        <li>과거에 <strong>가장 오랫동안 안 쓰인</strong> 페이지를 교체한다. <strong>과거로 미래를 예측</strong>(OPT는 미래를 직접 보지만, LRU는 과거로 추정).</li>
+        <li>지역성(locality)이 있으면 LRU는 OPT를 잘 <strong>근사(approximate)</strong>한다.</li>
+        <li>Belady's anomaly를 겪지 <strong>않는다</strong> — <span class="term">stack property</span> 때문: <em>N개 프레임에 있는 페이지는 N+1개 프레임에도 반드시 있다</em>.</li>
+        <li>단점: 구현이 <strong>어렵다</strong>(어떤 페이지가 접근됐는지 계속 추적해야 함). 또 frequency는 고려하지 않아서 <strong>순환(circular) 접근</strong> 같은 워크로드는 잘 못 다룬다.</li>
+      </ul>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Access</th><th class="c">Hit/Miss?</th><th class="c">Evict</th><th>Cache State (왼쪽=LRU, 오른쪽=MRU)</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">0</td><td class="c">Miss</td><td class="c">—</td><td class="mono">0</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Miss</td><td class="c">—</td><td class="mono">0,1</td></tr>
+            <tr><td class="c mono">2</td><td class="c">Miss</td><td class="c">—</td><td class="mono">0,1,2</td></tr>
+            <tr><td class="c mono">0</td><td class="c">Hit</td><td class="c">—</td><td class="mono">1,2,0</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Hit</td><td class="c">—</td><td class="mono">2,0,1</td></tr>
+            <tr><td class="c mono">3</td><td class="c">Miss</td><td class="c mono">2</td><td class="mono">0,1,3</td></tr>
+            <tr><td class="c mono">0</td><td class="c">Hit</td><td class="c">—</td><td class="mono">1,3,0</td></tr>
+            <tr><td class="c mono">3</td><td class="c">Hit</td><td class="c">—</td><td class="mono">1,0,3</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Hit</td><td class="c">—</td><td class="mono">0,3,1</td></tr>
+            <tr><td class="c mono">2</td><td class="c">Miss</td><td class="c mono">0</td><td class="mono">3,1,2</td></tr>
+            <tr><td class="c mono">1</td><td class="c">Hit</td><td class="c">—</td><td class="mono">3,2,1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Hit 6, Miss 5 → Hit rate = <strong>54.6%</strong>. 이 참조열에서는 LRU가 OPT와 같은 결과를 낸다(지역성이 있기 때문).</p>
+      <div class="callout note"><span class="h">stack property 시각화</span> 슬라이드에서 같은 참조열을 3프레임으로 돌릴 때(PF 10/12)와 5프레임으로 돌릴 때(PF 5/12)를 겹쳐 보면, 3프레임에서 메모리에 있던 페이지가 5프레임 버전(검은 선 위쪽 3칸)에 그대로 포함된다. 그래서 프레임을 늘리면 fault가 절대 늘지 않는다 = anomaly 없음.</div>
+
+      <h2>8. 워크로드별 비교 <span class="en">Workload Examples</span></h2>
+      <p>정책의 우열은 <strong>워크로드(접근 패턴)에 따라 달라진다</strong>. 세 가지 대표 워크로드로 OPT/LRU/FIFO/RAND를 비교한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>워크로드</th><th>설명</th><th>결과</th></tr></thead>
+          <tbody>
+            <tr><td><strong>No-Locality</strong> (무지역성)</td><td>100개 unique 페이지 중 매번 <strong>무작위</strong>로 접근</td><td>LRU=FIFO=RAND 셋이 똑같다(지역성이 없으니 history가 무의미). OPT만 앞선다. <strong>캐시가 전체(100)를 담을 만큼 크면 어느 정책이든 동일</strong>.</td></tr>
+            <tr><td><strong>80-20</strong></td><td>참조의 <strong>80%가 20%의 hot 페이지</strong>에, 나머지 20%가 80% 페이지에 (= 지역성 있음)</td><td><strong>LRU가 FIFO/RAND보다 우수</strong> — hot 페이지를 더 잘 붙잡고 있기 때문. OPT가 여전히 최고.</td></tr>
+            <tr><td><strong>Looping-Sequential</strong> (순환)</td><td>0→1→…→49를 반복(50 unique 페이지를 10,000회)</td><td>캐시가 49 이하이면 <strong>LRU/FIFO는 hit rate 0%</strong>(막 쫓아낸 페이지를 곧바로 다시 찾음 — 최악). 흥미롭게도 <strong>RAND가 더 낫다</strong>. 캐시≥50이면 모두 100%.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> "어떤 워크로드에서 LRU가 FIFO보다 명백히 나은가?" → <strong>80-20(지역성 있는) 워크로드</strong>. "LRU/FIFO가 최악(0%)이 되는 워크로드?" → <strong>looping-sequential</strong>이고, 이때는 오히려 Random이 낫다. 캐시가 워크로드 전체를 담으면 정책 차이가 사라진다는 점도 자주 출제된다.</div>
+
+      <h2>9. LRU 근사 — Clock Algorithm <span class="en">Approximating LRU</span></h2>
+      <h3>9.1 왜 근사가 필요한가</h3>
+      <p>완벽한 LRU는 <strong>모든 메모리 참조마다</strong> 회계 작업(accounting)을 해야 한다. 예를 들어 접근할 때마다 PTE의 time 필드를 갱신하는 식인데, 그러면 "절대적으로 가장 오래된" 페이지를 찾으려고 <strong>모든 페이지를 스캔</strong>해야 해서 <mark>매우 비싸다(very expensive)</mark>. 질문: <em>꼭 절대 최고령 페이지를 찾아야 하나?</em> → 아니다. "충분히 오래된" 페이지면 된다.</p>
+      <h3>9.2 Use bit (= reference bit = accessed bit)</h3>
+      <ul>
+        <li>약간의 하드웨어 지원을 둔다: PTE에 <span class="term">use bit</span>(사용 비트)를 포함.</li>
+        <li>페이지가 <strong>참조될 때마다 MMU가 use bit를 1로</strong> 설정한다.</li>
+        <li>단, <strong>MMU는 절대 이 비트를 0으로 지우지 않는다</strong> — 그것은 <strong>OS의 책임</strong>이다.</li>
+      </ul>
+      <h3>9.3 Clock Algorithm (= second-chance) 동작</h3>
+      <p>모든 페이지를 <strong>원형 리스트(circular list)</strong>로 배열하고, <strong>시계 바늘(clock hand)</strong>이 한 페이지를 가리킨다. page fault가 나면 바늘이 가리키는 페이지의 use bit를 검사한다.</p>
+      <figure class="diagram">
+        <svg id="anim13d2" viewBox="0 0 560 300" role="img" aria-label="클락 알고리즘: 원형으로 배치된 페이지와 시계 바늘">
+          <circle cx="190" cy="150" r="115" fill="none" stroke="var(--border-strong)" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <!-- pages A..H around circle -->
+          <g font-size="12" font-weight="700">
+            <rect id="anim13d2_A" x="172" y="22" width="36" height="28" class="dg-box"/><text x="190" y="41" text-anchor="middle" class="dg-text">A</text>
+            <rect id="anim13d2_B" x="255" y="52" width="36" height="28" class="dg-box"/><text x="273" y="71" text-anchor="middle" class="dg-text">B</text>
+            <rect id="anim13d2_C" x="287" y="136" width="36" height="28" class="dg-box"/><text x="305" y="155" text-anchor="middle" class="dg-text">C</text>
+            <rect id="anim13d2_D" x="255" y="220" width="36" height="28" class="dg-box"/><text x="273" y="239" text-anchor="middle" class="dg-text">D</text>
+            <rect id="anim13d2_E" x="172" y="250" width="36" height="28" class="dg-box"/><text x="190" y="269" text-anchor="middle" class="dg-text">E</text>
+            <rect id="anim13d2_F" x="89" y="220" width="36" height="28" class="dg-box"/><text x="107" y="239" text-anchor="middle" class="dg-text">F</text>
+            <rect id="anim13d2_G" x="57" y="136" width="36" height="28" class="dg-box"/><text x="75" y="155" text-anchor="middle" class="dg-text">G</text>
+            <rect id="anim13d2_H" x="89" y="52" width="36" height="28" class="dg-box"/><text x="107" y="71" text-anchor="middle" class="dg-text">H</text>
+          </g>
+          <!-- use bits (use=1 except D=0). _u? = current value text -->
+          <g font-size="10" font-weight="700">
+            <text x="190" y="14" text-anchor="middle" class="dg-text">use=1</text>
+            <text id="anim13d2_uB" x="300" y="46" text-anchor="middle" class="dg-text">use=1</text>
+            <text id="anim13d2_uC" x="333" y="155" text-anchor="middle" class="dg-text">use=1</text>
+            <text id="anim13d2_uD" x="273" y="262" text-anchor="middle" class="dg-text" fill="var(--ku)">use=0</text>
+            <text x="190" y="290" text-anchor="middle" class="dg-text">use=1</text>
+            <text x="47" y="262" text-anchor="middle" class="dg-text">use=1</text>
+            <text x="30" y="155" text-anchor="middle" class="dg-text">use=1</text>
+            <text x="47" y="46" text-anchor="middle" class="dg-text">use=1</text>
+          </g>
+          <!-- clock hand: positions at B, C, D (script reveals one at a time) -->
+          <line id="anim13d2_hB" x1="190" y1="150" x2="248" y2="92" stroke="var(--ku)" stroke-width="3" marker-end="url(#arK)"/>
+          <line id="anim13d2_hC" x1="190" y1="150" x2="283" y2="150" stroke="var(--ku)" stroke-width="3" marker-end="url(#arK)"/>
+          <line id="anim13d2_hD" x1="190" y1="150" x2="248" y2="208" stroke="var(--ku)" stroke-width="3" marker-end="url(#arK)"/>
+          <circle cx="190" cy="150" r="5" fill="var(--ku)"/>
+          <defs><marker id="arK" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="var(--ku)"/></marker></defs>
+        </svg>
+        <figcaption>그림 5. The Clock page replacement algorithm. 바늘이 한 페이지씩 시계 방향으로 돌며 검사한다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim13d2P">▶ 동작 보기</button><button class="btn ghost" id="anim13d2R">↺</button></div>
+      <div class="dg-cap" id="anim13d2C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim13d2"); if(!svg) return;
+        var hB=document.getElementById("anim13d2_hB"), hC=document.getElementById("anim13d2_hC"), hD=document.getElementById("anim13d2_hD");
+        var uB=document.getElementById("anim13d2_uB"), uC=document.getElementById("anim13d2_uC");
+        // each step: which hand is active, what the use texts read, ids to highlight, caption
+        var steps=[
+          {hand:hB, uB:"use=1", uC:"use=1", ids:["anim13d2_B","anim13d2_hB","anim13d2_uB"], cap:"1) page fault 발생. 바늘이 가리키는 페이지 B의 use bit를 검사한다 → B의 use bit = 1."},
+          {hand:hB, uB:"use=0", uC:"use=1", ids:["anim13d2_B","anim13d2_hB","anim13d2_uB"], cap:"2) use bit=1이므로 evict하지 않는다. B에게 \"한 번 더 기회(second chance)\"를 주어 use bit를 0으로 지운 뒤 바늘을 한 칸 전진."},
+          {hand:hC, uB:"use=0", uC:"use=1", ids:["anim13d2_C","anim13d2_hC","anim13d2_uC"], cap:"3) 다음 페이지 C를 검사 → use bit = 1. 역시 evict 대신 0으로 지우고 바늘을 다시 전진."},
+          {hand:hD, uB:"use=0", uC:"use=0", ids:["anim13d2_D","anim13d2_hD","anim13d2_uD"], cap:"4) 다음 페이지 D를 검사 → use bit = 0. 최근에 안 쓰인 페이지다 → D를 희생양(victim)으로 evict하고 탐색을 끝낸다."}
+        ];
+        var cap=document.getElementById("anim13d2C"), play=document.getElementById("anim13d2P"), rst=document.getElementById("anim13d2R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function hands(active){ [hB,hC,hD].forEach(function(h){ if(h) h.setAttribute("opacity", h===active?"1":"0"); }); }
+        function reset(){ hands(hB); if(uB)uB.textContent="use=1"; if(uC)uC.textContent="use=1"; }
+        function show(k){ clearHl(); var s=steps[k]; hands(s.hand); if(uB)uB.textContent=s.uB; if(uC)uC.textContent=s.uC; s.ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+s.cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1){i=-1;reset();} timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); reset(); cap.className="dg-cap"; i=-1; };
+        reset();
+      })();</script>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Use bit</th><th>동작 (action)</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">0</td><td><strong>이 페이지를 evict</strong> (최근에 안 쓰였으므로 희생양)</td></tr>
+            <tr><td class="c mono">1</td><td><strong>use bit를 0으로 지우고(clear) 바늘을 한 칸 전진</strong> — "한 번 더 기회(second chance)"를 준다</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>알고리즘은 <strong>use bit=0인 페이지를 찾을 때까지</strong> 계속 돈다. 성능은 perfect LRU만큼은 아니지만, <strong>history를 전혀 안 쓰는 정책(FIFO/RAND)보다는 확실히 낫다</strong>(80-20 그래프에서 Clock 곡선이 LRU 바로 아래, FIFO/RAND보다 위에 위치).</p>
+
+      <h3>9.4 Dirty Page 고려 — Extended Clock</h3>
+      <p>하드웨어는 <span class="term">modified bit</span>(= dirty bit)도 둔다.</p>
+      <ul>
+        <li>페이지가 <strong>modified(dirty)</strong>면 evict할 때 디스크에 <strong>write back 해야</strong> 한다(비쌈).</li>
+        <li>수정 안 된(clean) 페이지는 디스크의 사본과 동일하므로 <strong>그냥 버려도 됨(eviction is free)</strong>.</li>
+        <li>그래서 일부 VM 시스템은 dirty보다 <strong>clean 페이지를 우선 evict</strong>한다. extended clock의 희생자 우선순위:</li>
+      </ul>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">우선순위</th><th class="c">Use bit</th><th class="c">Modified bit</th><th>동작</th></tr></thead>
+          <tbody>
+            <tr><td class="c">1</td><td class="c mono">0</td><td class="c mono">0</td><td><strong>Best to evict</strong> (안 쓰이고 깨끗함 → 공짜로 버림)</td></tr>
+            <tr><td class="c">2</td><td class="c mono">0</td><td class="c mono">1</td><td>위 같은 페이지가 없으면 이걸 evict (안 쓰이지만 dirty → write-back 필요)</td></tr>
+            <tr><td class="c">3</td><td class="c mono">1</td><td class="c mono">0</td><td>use bit를 지우고 바늘 전진</td></tr>
+            <tr><td class="c">4</td><td class="c mono">1</td><td class="c mono">1</td><td>use bit를 지우고 바늘 전진</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>10. 인터랙티브: 교체 정책 시뮬레이터 <span class="en">Interactive</span></h2>
+      <p>참조열과 프레임 수를 입력하면 <strong>FIFO · LRU · OPT</strong>를 동시에 돌려 각 정책의 page fault 수와 hit rate를 한눈에 비교한다.
+         <strong>Belady 시연</strong> 버튼으로 FIFO에서 프레임 3↔4의 fault 수 역전(9 vs 10)도 직접 확인할 수 있다.</p>
+
+      <div class="sim" id="rep-sim">
+        <div class="sim-title">Page Replacement Simulator (FIFO / LRU / OPT)</div>
+        <div class="sim-sub">참조열은 공백/콤마로 구분. 새 페이지의 첫 접근 또는 evict된 뒤 재접근 = <b>fault(miss)</b>, 메모리에 있으면 <b>hit</b>.</div>
+        <div class="controls" style="align-items:flex-end">
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-soft);flex:1;min-width:220px">참조열 (reference string)
+            <input id="rs-ref" type="text" value="0 1 2 0 1 3 0 3 1 2 1" class="nav-search" style="margin:0;width:100%">
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-soft)">프레임 수
+            <input id="rs-frames" type="number" min="1" max="8" value="3" class="nav-search" style="margin:0;width:90px">
+          </label>
+        </div>
+        <div class="controls">
+          <button class="btn" id="rs-run">▶ 실행</button>
+          <button class="btn ghost" id="rs-belady">🔴 Belady 시연 (1 2 3 4 1 2 5 1 2 3 4 5)</button>
+          <button class="btn ghost" id="rs-reset">↺ 기본값</button>
+        </div>
+        <div class="stats" id="rs-stats"></div>
+        <div id="rs-tables"></div>
+        <div class="log" id="rs-log">대기 중… 참조열과 프레임 수를 정한 뒤 "실행"을 누르세요.</div>
+      </div>
+      <div class="callout tip"><span class="h">실험해 보기</span> 기본 참조열·3프레임에서 FIFO=7 miss, LRU=5 miss, OPT=5 miss가 나온다(LRU가 이 경우 OPT와 동률). "Belady 시연"을 눌러 프레임을 3과 4로 바꿔 보면 FIFO만 fault가 9→10으로 <strong>늘어나는</strong> 반면, LRU/OPT는 절대 늘지 않음(stack property)을 확인할 수 있다.</div>
+
+      <h2>11. 언제 가져오나 & 쓰기 묶기 <span class="en">Page Selection & I/O Clustering</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Demand paging <small>기본</small></div>
+          OS는 언제 페이지를 메모리로 가져올지 정해야 한다. 기본은 <strong>필요할 때 가져오는</strong>(load when needed) demand paging.</div>
+        <div class="concept"><div class="t">Prefetching <small>선반입</small></div>
+          OS가 "곧 쓸 것 같다"고 추측해 <strong>미리(ahead of time)</strong> 가져온다. 예: Page 1을 올릴 때 곧 쓰일 Page 2도 함께 메모리로.</div>
+      </div>
+      <h3>11.1 Clustering (Grouping) of I/O Writes</h3>
+      <ul>
+        <li>또 다른 정책은 OS가 페이지를 <strong>디스크에 어떻게 쓰느냐</strong>를 결정한다.</li>
+        <li>많은 시스템이 여러 <strong>pending writes</strong>(밀린 쓰기)를 메모리에 모았다가 <strong>한 번의 큰 write 연산</strong>으로 디스크에 쓴다.</li>
+        <li>이유: 디스크는 <strong>작은 쓰기 여러 번</strong>보다 <strong>큰 쓰기 한 번(single large write)</strong>이 훨씬 효율적이기 때문.</li>
+      </ul>
+      <figure class="diagram">
+        <svg viewBox="0 0 560 240" role="img" aria-label="여러 pending write를 한 번의 큰 쓰기로 묶어 디스크에 쓰는 그림">
+          <!-- physical memory -->
+          <text x="280" y="120" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">Physical Memory</text>
+          <g font-size="9">
+            <rect x="60" y="60" width="38" height="44" class="dg-accent" opacity="0.85"/><text x="79" y="86" text-anchor="middle" fill="#fff">P1</text>
+            <rect x="98" y="60" width="38" height="44" class="dg-accent" opacity="0.85"/><text x="117" y="86" text-anchor="middle" fill="#fff">P2</text>
+            <rect x="136" y="60" width="38" height="44" class="dg-accent" opacity="0.85"/><text x="155" y="86" text-anchor="middle" fill="#fff">P3</text>
+            <rect x="174" y="60" width="38" height="44" class="dg-accent" opacity="0.85"/><text x="193" y="86" text-anchor="middle" fill="#fff">P4</text>
+            <rect x="212" y="60" width="38" height="44" class="dg-box"/><text x="231" y="86" text-anchor="middle" class="dg-text">P5</text>
+            <rect x="250" y="60" width="170" height="44" class="dg-box"/><text x="335" y="86" text-anchor="middle" class="dg-text">…</text>
+            <rect x="420" y="60" width="38" height="44" class="dg-box"/><text x="439" y="86" text-anchor="middle" class="dg-text">Pn</text>
+          </g>
+          <text x="135" y="48" text-anchor="middle" class="dg-text" font-size="10" fill="var(--ku)" font-weight="700">Pending writes</text>
+          <line x1="79" y1="40" x2="79" y2="58" stroke="var(--ku)" stroke-width="2" marker-end="url(#arW)"/>
+          <line x1="117" y1="40" x2="117" y2="58" stroke="var(--ku)" stroke-width="2" marker-end="url(#arW)"/>
+          <line x1="155" y1="40" x2="155" y2="58" stroke="var(--ku)" stroke-width="2" marker-end="url(#arW)"/>
+          <line x1="193" y1="40" x2="193" y2="58" stroke="var(--ku)" stroke-width="2" marker-end="url(#arW)"/>
+          <!-- disk -->
+          <ellipse cx="240" cy="160" rx="60" ry="13" class="dg-box"/>
+          <rect x="180" y="160" width="120" height="56" class="dg-box" stroke="none"/>
+          <ellipse cx="240" cy="216" rx="60" ry="13" class="dg-box"/>
+          <line x1="180" y1="160" x2="180" y2="216" class="dg-line"/><line x1="300" y1="160" x2="300" y2="216" class="dg-line"/>
+          <g font-size="8">
+            <rect x="195" y="172" width="22" height="30" class="dg-accent" opacity="0.6"/><text x="206" y="190" text-anchor="middle" fill="#fff">P1</text>
+            <rect x="217" y="172" width="22" height="30" class="dg-accent" opacity="0.6"/><text x="228" y="190" text-anchor="middle" fill="#fff">P2</text>
+            <rect x="239" y="172" width="22" height="30" class="dg-accent" opacity="0.6"/><text x="250" y="190" text-anchor="middle" fill="#fff">P3</text>
+            <rect x="261" y="172" width="22" height="30" class="dg-accent" opacity="0.6"/><text x="272" y="190" text-anchor="middle" fill="#fff">P4</text>
+          </g>
+          <line x1="135" y1="104" x2="220" y2="168" class="dg-line" stroke-width="2" marker-end="url(#arW)"/>
+          <text x="120" y="150" text-anchor="middle" class="dg-text" font-size="9" fill="var(--ku)" font-weight="700">one write</text>
+          <defs><marker id="arW" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--ku)"/></marker></defs>
+        </svg>
+        <figcaption>그림 6. Clustering of writes. 밀린 페이지 쓰기 P1~P4를 모아 한 번의 큰 write로 디스크에 기록 → 작은 쓰기 여러 번보다 효율적.</figcaption>
+      </figure>
+
+      <h2>12. Thrashing <span class="en">스래싱</span></h2>
+      <ul>
+        <li>메모리가 <strong>oversubscribed</strong>(초과 할당)되어, 실행 중인 프로세스 집합의 메모리 요구량이 가용 물리 메모리를 <strong>초과</strong>한 상태.</li>
+        <li>잦은 page replacement 때문에 시스템이 <strong>실질적인 진척(real progress)을 거의 못 낸다</strong>. 이 상태를 <span class="term">thrashing</span>이라 한다.</li>
+        <li>대응: 시스템이 <strong>일부 프로세스를 실행하지 않기로</strong> 결정 → 줄어든 프로세스 집합의 working set이 메모리에 들어맞게 한다.</li>
+        <li>예: Linux는 메모리가 oversubscribed 되면 <strong>out-of-memory killer</strong>를 실행해 메모리를 많이 쓰는 프로세스를 죽인다.</li>
+      </ul>
+      <figure class="diagram">
+        <svg viewBox="0 0 520 240" role="img" aria-label="멀티프로그래밍 정도에 따른 CPU 이용률 곡선과 스래싱 구간">
+          <line x1="60" y1="200" x2="480" y2="200" class="dg-line" stroke-width="1.5" marker-end="url(#arT)"/>
+          <line x1="60" y1="200" x2="60" y2="30" class="dg-line" stroke-width="1.5" marker-end="url(#arT)"/>
+          <text x="60" y="22" text-anchor="middle" class="dg-text" font-size="10" font-weight="700">CPU Util.</text>
+          <text x="380" y="228" text-anchor="middle" class="dg-text" font-size="10" font-weight="700">Degree of multiprogramming</text>
+          <!-- rise then collapse -->
+          <path d="M60,195 Q180,60 320,70 L350,75" fill="none" stroke="var(--ku)" stroke-width="2.5"/>
+          <path d="M350,75 Q370,95 380,200" fill="none" stroke="var(--ku)" stroke-width="2.5"/>
+          <!-- thrashing region -->
+          <line x1="350" y1="40" x2="420" y2="40" stroke="var(--warn)" stroke-width="2" marker-start="url(#arTs)" marker-end="url(#arTe)"/>
+          <text x="385" y="32" text-anchor="middle" class="dg-text" font-size="11" fill="var(--warn)" font-weight="800">Thrashing</text>
+          <line x1="350" y1="40" x2="350" y2="75" stroke="var(--warn)" stroke-width="1" stroke-dasharray="3 3"/>
+          <defs>
+            <marker id="arT" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker>
+            <marker id="arTs" markerWidth="8" markerHeight="8" refX="1" refY="3" orient="auto"><path d="M8,0 L1,3 L8,6 Z" fill="var(--warn)"/></marker>
+            <marker id="arTe" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--warn)"/></marker>
+          </defs>
+        </svg>
+        <figcaption>그림 7. 멀티프로그래밍 정도를 높이면 CPU 이용률이 오르다가, 어느 지점을 넘으면 thrashing으로 급락한다.</figcaption>
+      </figure>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>Swapping</td><td>물리 메모리가 부족해도 큰 주소 공간을 다수 실행. backing store(디스크)에 페이지를 swap-out/swap-in.</td></tr>
+            <tr><td>Swap space</td><td>페이지를 치워 두는 디스크 공간. 블록 크기 = 페이지 크기. 크기가 사용 가능한 페이지 최대 수를 결정.</td></tr>
+            <tr><td>Present bit</td><td>PTE 비트. 1=메모리에 있음, 0=디스크에 있음 → 접근 시 <strong>page fault</strong>.</td></tr>
+            <tr><td>Page-fault handler</td><td>빈 프레임 확보(없으면 EvictPage) → DiskRead → PTE 갱신(present=1, PFN) → RetryInstruction.</td></tr>
+            <tr><td>AMAT</td><td>T<sub>M</sub> + P<sub>Miss</sub>·T<sub>D</sub>. 디스크가 ~10만 배 느려서 miss 수가 성능을 지배.</td></tr>
+            <tr><td>OPT</td><td>가장 먼 미래에 쓰일 페이지 evict. 미래를 알아야 함 → 비교 기준선.</td></tr>
+            <tr><td>FIFO</td><td>먼저 들어온 것 evict. 단순하지만 중요도 무시 + <strong>Belady's anomaly</strong> 발생.</td></tr>
+            <tr><td>Random</td><td>무작위 evict. 운에 좌우. looping 워크로드에선 의외로 LRU/FIFO보다 나음.</td></tr>
+            <tr><td>LRU</td><td>가장 오래 안 쓰인 것 evict. 지역성 있으면 OPT 근사. stack property로 anomaly 없음. 구현 비쌈.</td></tr>
+            <tr><td>Clock</td><td>use bit로 LRU 근사(second-chance). extended clock은 dirty bit로 clean 페이지 우선 evict.</td></tr>
+            <tr><td>기타 정책</td><td>demand paging vs prefetching, write clustering(큰 쓰기 한 번), thrashing & OOM killer.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>PTE의 present bit가 0이고 그 페이지를 접근하면 무슨 일이 일어나는가?</div>
+        <button class="opt">아무 일도 없이 0을 읽는다</button>
+        <button class="opt" data-correct="1">page fault가 발생하고 OS가 디스크에서 페이지를 가져온다</button>
+        <button class="opt">protection fault가 발생해 프로세스가 종료된다</button>
+        <button class="opt">TLB에 즉시 삽입된다</button>
+        <div class="explain"><span class="h">해설</span> present=0은 "메모리에 없고 디스크에 있다"는 뜻. 하드웨어가 PAGE_FAULT 예외를 일으키면 OS의 page-fault handler가 빈 프레임을 확보하고 DiskRead로 페이지를 swap-in, PTE를 갱신한 뒤 명령을 재실행한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>T<sub>M</sub>=100ns, T<sub>D</sub>=10ms일 때 hit rate가 90%(P<sub>Miss</sub>=0.1)이면 AMAT는 약 얼마인가?</div>
+        <button class="opt">약 100ns</button>
+        <button class="opt">약 10,100ns</button>
+        <button class="opt" data-correct="1">약 1,000,100ns (≈1ms)</button>
+        <button class="opt">약 10ms 정확히</button>
+        <div class="explain"><span class="h">해설</span> AMAT = T<sub>M</sub> + P<sub>Miss</sub>·T<sub>D</sub> = 100 + 0.1×10,000,000 = 1,000,100ns ≈ 1ms. 디스크가 ns 대비 10만 배 느려 miss가 AMAT를 지배한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>Belady's anomaly가 발생할 수 있는 교체 정책은?</div>
+        <button class="opt">LRU</button>
+        <button class="opt">OPT</button>
+        <button class="opt" data-correct="1">FIFO</button>
+        <button class="opt">stack property를 가진 모든 정책</button>
+        <div class="explain"><span class="h">해설</span> FIFO는 프레임을 늘려도 fault가 늘 수 있다(예: 3프레임 9 faults → 4프레임 10 faults). LRU/OPT는 stack property(N프레임에 있는 페이지는 N+1프레임에도 있음)를 만족해 anomaly가 없다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>Clock(second-chance) 알고리즘에서 바늘이 가리키는 페이지의 use bit가 1이면?</div>
+        <button class="opt">즉시 evict 한다</button>
+        <button class="opt" data-correct="1">use bit를 0으로 지우고 바늘을 다음 페이지로 전진시킨다</button>
+        <button class="opt">디스크에 write back 한 뒤 evict 한다</button>
+        <button class="opt">present bit를 0으로 만든다</button>
+        <div class="explain"><span class="h">해설</span> use bit=1은 최근에 쓰였다는 뜻이므로 한 번 더 기회를 준다 — bit를 0으로 clear하고 바늘을 전진. use bit=0인 페이지를 만날 때까지 반복하고, 그 페이지를 evict 한다. (MMU는 bit를 1로만 세팅; 0으로 지우는 것은 OS의 책임.)</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>extended clock에서 가장 먼저(best) evict 대상이 되는 페이지의 상태는?</div>
+        <button class="opt">use=1, modified=1</button>
+        <button class="opt">use=1, modified=0</button>
+        <button class="opt">use=0, modified=1</button>
+        <button class="opt" data-correct="1">use=0, modified=0</button>
+        <div class="explain"><span class="h">해설</span> use=0(최근 안 쓰임) & modified=0(clean)이면 디스크 사본과 동일하므로 write-back 없이 공짜로 버릴 수 있다 → 최우선 희생자. dirty 페이지는 write back 비용이 있어 후순위다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">6</span>여러 pending write를 모아 한 번의 큰 디스크 쓰기로 처리하는 정책의 이름과 이유는?</div>
+        <button class="opt">Prefetching — 미래 접근을 미리 가져오려고</button>
+        <button class="opt" data-correct="1">Clustering(grouping) — 큰 쓰기 한 번이 작은 쓰기 여러 번보다 효율적이라서</button>
+        <button class="opt">Demand paging — 필요할 때만 쓰려고</button>
+        <button class="opt">Thrashing — 메모리 압박을 줄이려고</button>
+        <div class="explain"><span class="h">해설</span> Clustering은 디스크의 특성상 단일 대형 write가 다수의 소형 write보다 빠르기 때문에 밀린 쓰기를 메모리에 모았다가 한 번에 기록한다. Prefetching은 "읽기"를 미리 가져오는 별개의 정책이다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: "지역성이 있는 80-20 워크로드에서 LRU가 FIFO보다 나은 이유"를 3~4문장으로 설명해 보세요.</summary>
+        <div class="ans">80-20 워크로드는 참조의 80%가 20%의 hot 페이지에 몰린다(=강한 지역성). LRU는 최근에 자주 쓰인 hot 페이지를 캐시에 계속 붙잡아 두므로, 다음 접근도 대부분 그 hot 페이지여서 hit이 된다. 반면 FIFO는 입력 순서만 보기 때문에 자주 쓰이는 hot 페이지라도 오래됐다는 이유로 쫓아내 버려, 곧 다시 그 페이지를 찾으며 miss가 늘어난다. 따라서 지역성이 있는 워크로드에서는 history(recency)를 활용하는 LRU가 FIFO·Random보다 높은 hit rate를 낸다. (단 캐시가 전체 워크로드를 담을 만큼 크면 정책 차이는 사라진다.)</div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>When a page's present bit is 0, the page is in physical memory and can be accessed normally.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> present bit가 <strong>0</strong>이면 페이지가 메모리에 없고 디스크(swap)에 있어 <strong>page fault</strong>가 발생한다. present=<strong>1</strong>일 때만 메모리에 존재해 정상 접근이 가능하다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>The size of the swap space limits the maximum number of memory pages that can be in use by the system.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> swap space의 크기가 사용 가능한 메모리 페이지의 <strong>최대 개수</strong>를 결정한다(메모리 + 스왑이 곧 사용 가능한 총량).</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>The Optimal (OPT) replacement policy can be implemented in a real system because it only relies on past accesses.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> OPT는 <strong>가장 먼 미래(furthest in the future)</strong>에 접근될 페이지를 쫓아내므로 미래를 알아야 한다. 따라서 실제로는 구현 불가능하며 비교 기준점(comparison point)으로만 쓴다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>LRU never suffers from Belady's anomaly because it satisfies the stack property.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> LRU는 <strong>stack property</strong>(N개 프레임에 있는 페이지는 N+1개 프레임에도 반드시 존재)를 만족하므로 프레임을 늘리면 fault가 절대 늘지 않는다 → Belady's anomaly가 없다. 반면 FIFO는 anomaly를 겪는다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>The MMU sets a page's use (reference) bit to 1 on access, but it never clears it back to 0.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> 페이지가 참조될 때마다 MMU가 use bit를 1로 설정하지만, 이 비트를 <strong>0으로 지우는 것은 OS의 책임</strong>이다(예: Clock 알고리즘이 second chance를 줄 때).</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>Reserved disk space used to move pages between memory and disk is called the <span class="blank" data-a="swap space"></span>, and the OS reads and writes it in <span class="blank" data-a="page-sized units"></span>.</li>
+          <li>Accessing a page that is not present in physical memory causes a <span class="blank" data-a="page fault"></span>, which is serviced by the OS code called the <span class="blank" data-a="page-fault handler"></span>.</li>
+          <li>Ignoring protection, average memory access time can be written as AMAT = T_M + (<span class="blank" data-a="P_Miss"></span> · T_D).</li>
+          <li>The optimal policy evicts the page that will be accessed <span class="blank" data-a="furthest in the future"></span>.</li>
+          <li>The Clock algorithm gives a page a "second chance" by clearing its <span class="blank" data-a="use bit"></span> when it is set to 1.</li>
+          <li>By default the OS brings a page into memory only when it is needed, a strategy called <span class="blank" data-a="demand paging"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Describe the control flow that occurs when the hardware detects present=0, from the trap up to retrying the instruction. Why must the instruction be retried?</summary>
+        <div class="ans"><strong>모범답안.</strong> 하드웨어가 PTE에서 present=0을 보면 <strong>PAGE_FAULT</strong> 예외(trap)를 일으켜 OS의 <strong>page-fault handler</strong>를 부른다. OS는 빈 물리 프레임을 찾고(없으면 replacement algorithm으로 한 페이지를 evict), PTE에 저장된 disk address에서 페이지를 메모리로 <strong>swap-in(DiskRead)</strong> 한 뒤, PTE의 present bit를 1로, PFN을 갱신하고 명령을 <strong>재실행(RetryInstruction)</strong> 한다. 재실행이 필요한 이유는 fault 시점에는 변환이 준비되지 않아 명령을 끝낼 수 없었기 때문이며, 페이지를 올려 PTE를 갱신한 뒤 다시 실행하면 이번엔 present=1이라 정상 진행된다.
+          <div class="pts"><b>채점 포인트:</b> ① present=0 → trap(PAGE_FAULT)로 page-fault handler 호출 ② 빈 프레임 확보(필요 시 evict) ③ disk address에서 swap-in 후 present/PFN 갱신 ④ 재실행 이유(폴트 시점엔 변환 미준비 → 갱신 후 재시도하면 hit)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Compute AMAT when T_M = 100ns and T_D = 10ms for a 90% hit rate and a 99.9% hit rate, and explain what the comparison implies.</summary>
+        <div class="ans"><strong>모범답안.</strong> 공식 AMAT = T_M + P_Miss · T_D 이고 T_D = 10ms = 10,000,000ns 이다. ① P_Miss=0.1 → 100 + 0.1 × 10,000,000 = <strong>1,000,100ns ≈ 1ms</strong>. ② P_Miss=0.001 → 100 + 0.001 × 10,000,000 = <strong>10,100ns ≈ 10.1μs</strong>. 디스크가 메모리보다 약 10만 배 느리기 때문에, miss 확률이 조금만 늘어도 AMAT가 폭발적으로 커진다. 그래서 page fault(=miss) 수를 줄이는 교체 정책이 결정적으로 중요하다. (단위를 ns로 통일하지 않으면 답이 크게 틀어진다.)
+          <div class="pts"><b>채점 포인트:</b> ① 올바른 공식(T_M + P_Miss·T_D) ② 단위 변환(10ms=10,000,000ns) ③ 두 결과(≈1ms, ≈10.1μs) ④ 함의(디스크가 ~10만 배 느려 miss가 AMAT를 지배 → fault 최소화가 핵심)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Explain Belady's anomaly. Which policy exhibits it, which does not, and what property explains the difference?</summary>
+        <div class="ans"><strong>모범답안.</strong> 보통 캐시(프레임)를 늘리면 hit rate가 오르고 page fault가 줄어든다고 기대하지만, <strong>FIFO</strong>에서는 프레임을 늘렸는데 오히려 page fault가 더 늘어나는 경우가 있다 — 이를 <strong>Belady's anomaly</strong>라 한다(예: 참조열 1 2 3 4 1 2 5 1 2 3 4 5에서 3프레임 9 faults → 4프레임 10 faults). 반면 <strong>LRU</strong>는 이 변칙을 겪지 않는데, 이는 <strong>stack property</strong>(N개 프레임에 있는 페이지 집합이 N+1개 프레임에도 반드시 포함됨) 덕분에 프레임을 늘리면 fault가 절대 늘지 않기 때문이다.
+          <div class="pts"><b>채점 포인트:</b> ① 정의(프레임↑인데 fault↑) ② 발생 정책=FIFO(예시 수치) ③ 미발생 정책=LRU ④ 이유=stack property</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: Page replacement simulator (FIFO / LRU / OPT) ---- */
+(function () {
+  var refEl = document.getElementById("rs-ref");
+  if (!refEl) return;
+  var framesEl = document.getElementById("rs-frames");
+  var statsEl  = document.getElementById("rs-stats");
+  var tablesEl = document.getElementById("rs-tables");
+  var logEl    = document.getElementById("rs-log");
+
+  function parseRef(s) {
+    return (s || "").split(/[\s,]+/).filter(function (x) { return x !== ""; })
+      .map(function (x) { return x.trim(); });
+  }
+
+  // Each policy returns { rows:[{access,hitmiss,evict,state}], hits, misses }
+  function simFIFO(ref, k) {
+    var mem = [], rows = [], hits = 0, misses = 0; // mem in insertion order
+    for (var i = 0; i < ref.length; i++) {
+      var p = ref[i], evict = "—", hm;
+      if (mem.indexOf(p) !== -1) { hm = "Hit"; hits++; }
+      else {
+        hm = "Miss"; misses++;
+        if (mem.length >= k) { evict = mem.shift(); }   // oldest out
+        mem.push(p);
+      }
+      rows.push({ access: p, hitmiss: hm, evict: evict, state: mem.slice() });
+    }
+    return { rows: rows, hits: hits, misses: misses };
+  }
+
+  function simLRU(ref, k) {
+    var mem = [], rows = [], hits = 0, misses = 0; // mem: [LRU ... MRU]
+    for (var i = 0; i < ref.length; i++) {
+      var p = ref[i], evict = "—", hm, idx = mem.indexOf(p);
+      if (idx !== -1) {                  // hit -> move to MRU end
+        hm = "Hit"; hits++;
+        mem.splice(idx, 1); mem.push(p);
+      } else {
+        hm = "Miss"; misses++;
+        if (mem.length >= k) { evict = mem.shift(); }  // LRU is at front
+        mem.push(p);
+      }
+      rows.push({ access: p, hitmiss: hm, evict: evict, state: mem.slice() });
+    }
+    return { rows: rows, hits: hits, misses: misses };
+  }
+
+  function simOPT(ref, k) {
+    var mem = [], rows = [], hits = 0, misses = 0;
+    for (var i = 0; i < ref.length; i++) {
+      var p = ref[i], evict = "—", hm;
+      if (mem.indexOf(p) !== -1) { hm = "Hit"; hits++; }
+      else {
+        hm = "Miss"; misses++;
+        if (mem.length >= k) {
+          // evict page whose next use is furthest in the future (or never)
+          var victim = null, victimDist = -1;
+          for (var m = 0; m < mem.length; m++) {
+            var nextUse = Infinity;
+            for (var j = i + 1; j < ref.length; j++) { if (ref[j] === mem[m]) { nextUse = j; break; } }
+            if (nextUse > victimDist) { victimDist = nextUse; victim = mem[m]; }
+          }
+          var vi = mem.indexOf(victim); evict = victim; mem.splice(vi, 1);
+        }
+        mem.push(p);
+      }
+      rows.push({ access: p, hitmiss: hm, evict: evict, state: mem.slice() });
+    }
+    return { rows: rows, hits: hits, misses: misses };
+  }
+
+  function pct(h, m) { var t = h + m; return t ? Math.round(h / t * 1000) / 10 : 0; }
+
+  function renderStats(results) {
+    statsEl.innerHTML = "";
+    results.forEach(function (r) {
+      var d = document.createElement("div");
+      d.className = "stat";
+      d.innerHTML = "<div class='v'>" + r.res.misses + "</div><div class='l'>" + r.name +
+        " faults · hit " + pct(r.res.hits, r.res.misses) + "%</div>";
+      statsEl.appendChild(d);
+    });
+  }
+
+  function renderTable(name, res) {
+    var html = "<h4 style='margin-top:18px'>" + name + " — " + res.misses + " faults / " +
+      (res.hits + res.misses) + " accesses · hit rate " + pct(res.hits, res.misses) + "%</h4>";
+    html += "<div class='tbl-wrap'><table class='tbl'><thead><tr>" +
+      "<th class='c'>Access</th><th class='c'>Hit/Miss?</th><th class='c'>Evict</th><th>Cache State</th></tr></thead><tbody>";
+    res.rows.forEach(function (row) {
+      var color = row.hitmiss === "Hit" ? "var(--tip)" : "var(--warn)";
+      html += "<tr><td class='c mono'>" + esc(row.access) + "</td>" +
+        "<td class='c' style='color:" + color + ";font-weight:700'>" + row.hitmiss + "</td>" +
+        "<td class='c mono'>" + esc(row.evict) + "</td>" +
+        "<td class='mono'>" + row.state.map(esc).join(",") + "</td></tr>";
+    });
+    html += "</tbody></table></div>";
+    return html;
+  }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  function run() {
+    var ref = parseRef(refEl.value);
+    var k = Math.max(1, Math.min(8, parseInt(framesEl.value, 10) || 1));
+    framesEl.value = k;
+    if (ref.length === 0) { logEl.textContent = "참조열이 비어 있습니다."; statsEl.innerHTML = ""; tablesEl.innerHTML = ""; return; }
+    var fifo = simFIFO(ref, k), lru = simLRU(ref, k), opt = simOPT(ref, k);
+    var results = [
+      { name: "FIFO", res: fifo },
+      { name: "LRU",  res: lru },
+      { name: "OPT",  res: opt }
+    ];
+    renderStats(results);
+    tablesEl.innerHTML = results.map(function (r) { return renderTable(r.name, r.res); }).join("");
+    logEl.textContent = "참조열(" + ref.length + "개), 프레임 " + k + "칸 → " +
+      "FIFO " + fifo.misses + " / LRU " + lru.misses + " / OPT " + opt.misses + " faults. " +
+      "OPT가 항상 최소(또는 동률)임을 확인하세요.";
+  }
+
+  document.getElementById("rs-run").onclick = run;
+  document.getElementById("rs-reset").onclick = function () {
+    refEl.value = "0 1 2 0 1 3 0 3 1 2 1"; framesEl.value = 3; run();
+  };
+  document.getElementById("rs-belady").onclick = function () {
+    refEl.value = "1 2 3 4 1 2 5 1 2 3 4 5"; framesEl.value = 3; run();
+    logEl.textContent += "\n💡 Belady 시연: 프레임을 3으로 두면 FIFO=9 faults. 프레임을 4로 바꿔 다시 실행하면 FIFO=10 faults로 '늘어난다' (Belady's anomaly). LRU/OPT는 절대 늘지 않는다.";
+  };
+  run(); // initial
+})();
+</script>
+</body>
+</html>

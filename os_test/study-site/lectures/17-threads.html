@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17. Threads (Concurrency Intro) | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="17-threads">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 17</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../17_Threads.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 17 · Concurrency</div>
+        <h1>Threads (Concurrency Intro)</h1>
+        <div class="ko">스레드 · 동시성 입문</div>
+        <div class="meta">
+          <span class="chip">Thread · 주소 공간 공유</span>
+          <span class="chip">Race condition</span>
+          <span class="chip">Critical section · Lock</span>
+          <span class="chip">POSIX Threads (pthread)</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        <span class="term">스레드(thread)</span>는 하나의 프로세스 안에서 동시에 실행되는 여러 실행 흐름이다.
+        스레드들은 <strong>주소 공간(address space)을 공유</strong>하지만 각자 <strong>레지스터와 스택</strong>은 따로 갖는다.
+        공유 데이터를 여러 스레드가 동시에 건드리면 실행 순서(인터리빙)에 따라 결과가 달라지는
+        <span class="term">경쟁 상태(race condition)</span>가 생긴다. 이를 막으려면 공유 데이터를 만지는
+        <span class="term">임계 영역(critical section)</span>을 <strong>락(lock)</strong>으로 보호해 한 번에 한 스레드만 들어가도록(상호 배제) 해야 한다.
+      </div>
+
+      <ul class="objectives">
+        <li>프로세스만으로 동시성을 구현할 때의 한계와, 스레드가 왜 “싼” 해결책인지 설명할 수 있다.</li>
+        <li>스레드가 무엇을 공유하고(주소 공간) 무엇을 따로 갖는지(레지스터·스택·PC) 구분할 수 있다.</li>
+        <li>커널 수준 스레드와 사용자 수준 스레드의 장단점을 비교할 수 있다.</li>
+        <li>race condition이 발생하는 명령 인터리빙을 추적해 lost update를 설명할 수 있다.</li>
+        <li>critical section, 원자성(atomicity), 상호 배제(mutual exclusion), lock의 관계를 설명할 수 있다.</li>
+        <li><code>pthread_create</code>·<code>pthread_join</code>으로 스레드를 만들고 결과를 받는 코드를 작성할 수 있다.</li>
+      </ul>
+
+      <h2>1. 왜 동시성인가 <span class="en">Why Concurrency</span></h2>
+      <p>강의의 큰 그림에서 우리는 이제 <strong>Virtualization(CPU·Memory)</strong>을 끝내고
+         <strong>Concurrency(동시성)</strong> 파트로 들어왔다. 그 첫 주제가 바로 <span class="term">스레드(thread)</span>다.</p>
+
+      <h3>1.1 복숭아 비유 <span class="en">The Peach Example</span></h3>
+      <p>슬라이드의 직관적인 예시: 테이블에 복숭아가 잔뜩 있고, 먹으려는 사람(<span class="term">users</span>)도 많다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">방법 ① 동시에 집기 <small>concurrent</small></div>
+          여러 사람이 “눈으로 복숭아를 찾고 → 손을 뻗어 집는다”를 <strong>동시에</strong> 한다.
+          빠르지만 <strong>두 사람이 같은 복숭아를 집으려는 충돌</strong>(concurrency problem)이 생긴다.</div>
+        <div class="concept"><div class="t">방법 ② 한 명씩 <small>serialized</small></div>
+          한 번에 한 사람만 집게 하면 충돌은 없지만 <strong>너무 느리다</strong>(too slow). 병렬성을 잃는다.</div>
+      </div>
+      <div class="callout note"><span class="h">핵심 긴장 관계</span> 동시성은 <strong>속도(병렬성)</strong>를 주지만, 공유 자원(복숭아 = 공유 데이터)에 대한 <strong>충돌</strong>을 일으킨다. 이 강의 파트 전체가 “충돌 없이 빠르게”를 위한 도구들이다.</div>
+
+      <h3>1.2 프로세스 추상화의 한계 <span class="en">Motivation</span></h3>
+      <p>프로세스(process)는 새 프로그램을 실행하는 멋진 추상화이고, OS는 프로세스들 사이에 <strong>보호(protection)와 격리(isolation)</strong>를 제공한다.
+         하지만 <strong>동시성</strong>을 지원하기에는 프로세스 추상화에 여러 한계가 있다.</p>
+      <ul>
+        <li>하나의 프로세스는 <strong>멀티코어(multi-core)의 이득을 볼 수 없다</strong>(혼자서는 코어 하나만 쓴다).</li>
+        <li>협력하는 프로세스를 여러 개 띄워 프로그램을 짜는 것은 <strong>매우 번거롭다(cumbersome)</strong>.</li>
+        <li>프로세스 간 <strong>통신 비용(communication overhead)이 크다</strong>(주소 공간이 분리돼 있어 IPC 필요).</li>
+        <li>새 프로세스를 만드는 비용이 <strong>비싸다(expensive to create)</strong>.</li>
+        <li>프로세스 간 <strong>컨텍스트 스위치 비용이 비싸다</strong>(주소 공간 전환 = 페이지 테이블/TLB 교체).</li>
+      </ul>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div><strong>핵심 질문:</strong> 한 프로세스 <em>안에서</em> 동시성을 <strong>싸게(cheaply)</strong> 늘리려면 어떻게 해야 할까? → 답이 바로 <strong>스레드</strong>다.</div>
+      </div>
+
+      <h2>2. 스레드란 무엇인가 <span class="en">What is a Thread</span></h2>
+      <p><span class="term">스레드(thread)</span>는 <strong>하나의 실행 중인 프로세스</strong>를 위한 새로운 추상화다.
+         프로세스를 “한 줄로 흐르는 실행”이 아니라, <strong>여러 실행 흐름이 동시에 흐르는 것</strong>으로 보게 해 준다.</p>
+
+      <h3>2.1 스레드가 “따로” 갖는 것 vs “공유”하는 것</h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">스레드마다 따로 <small>per-thread</small></div>
+          <ul style="margin:6px 0 0">
+            <li><strong>Thread ID</strong> (TID)</li>
+            <li><strong>레지스터 집합(set of registers)</strong> — <span class="term">PC</span>(program counter) &amp; <span class="term">SP</span>(stack pointer) 포함</li>
+            <li><strong>스택(stack)</strong> — 지역 변수·함수 인자·반환값</li>
+          </ul>
+        </div>
+        <div class="concept"><div class="t">스레드끼리 공유 <small>shared</small></div>
+          <ul style="margin:6px 0 0">
+            <li><strong>주소 공간(address space) 전체</strong></li>
+            <li>코드(code), 힙(heap), 전역 변수</li>
+            <li>열린 파일 디스크립터, PID 등 프로세스 자원</li>
+          </ul>
+        </div>
+      </div>
+      <p><span class="term">멀티 스레드 프로그램(multi-threaded program)</span>은 실행 지점(point of execution)이
+         하나가 아니라 <strong>여러 개</strong>다 → <strong>여러 개의 PC</strong>가 동시에 존재한다.
+         그리고 모든 스레드는 <mark>같은 주소 공간을 공유(share)</mark>한다.</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 720 250" role="img" aria-label="단일 스레드 프로세스 vs 멀티 스레드 프로세스">
+          <!-- single threaded process -->
+          <rect x="20" y="30" width="300" height="150" rx="10" class="dg-box"/>
+          <text x="170" y="22" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Single-threaded Process</text>
+          <circle cx="170" cy="105" r="48" fill="none" stroke="var(--ku)" stroke-width="2"/>
+          <path d="M170 70 q -10 18 0 35 q 10 17 0 35" fill="none" stroke="var(--ku)" stroke-width="2.5"/>
+          <text x="170" y="170" text-anchor="middle" class="dg-text" font-size="11">1 thread · 1 PC</text>
+          <rect x="20" y="180" width="300" height="0"/>
+          <!-- multi threaded process -->
+          <rect x="400" y="30" width="300" height="150" rx="10" class="dg-box"/>
+          <text x="550" y="22" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Multi-threaded Process</text>
+          <circle cx="550" cy="105" r="48" fill="none" stroke="var(--ku)" stroke-width="2"/>
+          <path d="M535 70 q -8 18 0 35 q 8 17 0 35" fill="none" stroke="var(--ku)" stroke-width="2"/>
+          <path d="M550 70 q -8 18 0 35 q 8 17 0 35" fill="none" stroke="var(--ku)" stroke-width="2"/>
+          <path d="M565 70 q -8 18 0 35 q 8 17 0 35" fill="none" stroke="var(--ku)" stroke-width="2"/>
+          <text x="550" y="170" text-anchor="middle" class="dg-text" font-size="11">N threads · N PCs · shared AS</text>
+          <!-- kernel bar under both -->
+          <rect x="20" y="200" width="680" height="34" rx="6" class="dg-accent" opacity="0.85"/>
+          <text x="360" y="222" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Kernel</text>
+        </svg>
+        <figcaption>그림 1. 단일 스레드 프로세스는 실행 흐름이 1개, 멀티 스레드 프로세스는 여러 개. 모든 스레드는 같은 주소 공간을 공유한다.</figcaption>
+      </figure>
+
+      <h3>2.2 가장 단순한 사용 예 <span class="en">Using Threads</span></h3>
+      <p>새 스레드를 만들어 <code>hello()</code> 함수를 실행시키는 가장 간단한 예. <code>main</code> 스레드와 새 스레드가
+         <strong>동시에</strong> 진행되므로 출력 순서는 보장되지 않는다.</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt">#include &lt;stdio.h&gt;</span>
+<span class="ln">2</span><span class="cmt">#include &lt;pthread.h&gt;</span>
+<span class="ln">3</span>
+<span class="ln">4</span><span class="kw">void</span> *<span class="fn">hello</span>(<span class="kw">void</span> *arg) {
+<span class="ln">5</span>    <span class="fn">printf</span>(<span class="str">"hello, world\n"</span>);
+<span class="ln">6</span>    <span class="cmt">// ...</span>
+<span class="ln">7</span>}
+<span class="ln">8</span>
+<span class="ln">9</span><span class="kw">int</span> <span class="fn">main</span>() {
+<span class="ln">10</span>    pthread_t tid;
+<span class="ln">11</span>    <span class="fn">pthread_create</span>(&amp;tid, NULL, hello, NULL);  <span class="cmt">// 새 스레드 시작</span>
+<span class="ln">12</span>    <span class="fn">printf</span>(<span class="str">"hello from main thread\n"</span>);
+<span class="ln">13</span>    <span class="cmt">// ...</span>
+<span class="ln">14</span>}</pre>
+
+      <h2>3. 스레드 간 컨텍스트 스위치 <span class="en">Context Switch Between Threads</span></h2>
+      <p>각 스레드는 자기만의 <strong>program counter</strong>와 <strong>레지스터 집합(set of registers)</strong>을 갖는다.
+         그래서 각 스레드의 상태를 저장하기 위해 하나 이상의 <span class="term">TCB</span>(Thread Control Block, 스레드 제어 블록)가 필요하다.
+         (프로세스의 PCB에 대응되는 스레드 버전이다.)</p>
+      <p>실행 중인 스레드 T1에서 다른 스레드 T2로 전환할 때:</p>
+      <ul>
+        <li>T1의 <strong>레지스터 상태를 저장(save)</strong>한다.</li>
+        <li>T2의 <strong>레지스터 상태를 복원(restore)</strong>한다.</li>
+        <li><mark>주소 공간(address space)은 그대로 유지된다(remains the same)</mark>.</li>
+      </ul>
+      <div class="callout tip"><span class="h">왜 스레드 전환이 더 싼가</span> 프로세스 전환은 주소 공간까지 바꿔야 해서 <strong>페이지 테이블 교체 + TLB flush</strong> 같은 비싼 작업이 따라온다. 같은 프로세스의 스레드끼리는 주소 공간이 그대로이므로 <strong>레지스터만 갈아끼우면 끝</strong>이다. 그래서 스레드 컨텍스트 스위치가 더 가볍다.</div>
+
+      <h2>4. 스레드의 스택 <span class="en">One Stack per Thread</span></h2>
+      <p>스레드가 각자 자기 스택을 가지므로, <strong>스레드마다 스택이 하나씩(one stack per thread)</strong> 존재한다.
+         단일 스레드 주소 공간과 비교하면, 멀티 스레드 주소 공간에는 <strong>스택 영역이 여러 개</strong> 들어간다.</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 720 320" role="img" aria-label="단일 스레드 주소 공간과 두 스레드 주소 공간 비교">
+          <!-- single threaded -->
+          <text x="150" y="20" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">A Single-Threaded AS</text>
+          <rect x="60" y="30" width="180" height="40" class="dg-box"/>
+          <text x="150" y="55" text-anchor="middle" class="dg-text" font-size="11">Program Code</text>
+          <rect x="60" y="70" width="180" height="34" class="dg-box"/>
+          <text x="150" y="92" text-anchor="middle" class="dg-text" font-size="11">Heap ↓</text>
+          <rect x="60" y="104" width="180" height="150" class="dg-box" opacity="0.5"/>
+          <text x="150" y="182" text-anchor="middle" class="dg-text" font-size="11" font-style="italic">(free)</text>
+          <rect x="60" y="254" width="180" height="36" class="dg-accent" opacity="0.85"/>
+          <text x="150" y="277" text-anchor="middle" fill="#fff" font-size="11">Stack (1) ↑</text>
+          <text x="38" y="44" text-anchor="end" class="dg-text" font-size="9">0KB</text>
+          <text x="38" y="284" text-anchor="end" class="dg-text" font-size="9">16KB</text>
+
+          <!-- two threaded -->
+          <text x="540" y="20" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Two-Threaded AS</text>
+          <rect x="450" y="30" width="180" height="40" class="dg-box"/>
+          <text x="540" y="55" text-anchor="middle" class="dg-text" font-size="11">Program Code</text>
+          <rect x="450" y="70" width="180" height="34" class="dg-box"/>
+          <text x="540" y="92" text-anchor="middle" class="dg-text" font-size="11">Heap ↓</text>
+          <rect x="450" y="104" width="180" height="74" class="dg-box" opacity="0.5"/>
+          <text x="540" y="146" text-anchor="middle" class="dg-text" font-size="11" font-style="italic">(free)</text>
+          <rect x="450" y="178" width="180" height="36" class="dg-accent" opacity="0.85"/>
+          <text x="540" y="201" text-anchor="middle" fill="#fff" font-size="11">Stack (2) ↑</text>
+          <rect x="450" y="214" width="180" height="36" class="dg-box" opacity="0.5"/>
+          <text x="540" y="237" text-anchor="middle" class="dg-text" font-size="10" font-style="italic">(free)</text>
+          <rect x="450" y="250" width="180" height="40" class="dg-accent" opacity="0.85"/>
+          <text x="540" y="274" text-anchor="middle" fill="#fff" font-size="11">Stack (1) ↑</text>
+          <text x="428" y="44" text-anchor="end" class="dg-text" font-size="9">0KB</text>
+          <text x="428" y="284" text-anchor="end" class="dg-text" font-size="9">16KB</text>
+        </svg>
+        <figcaption>그림 2. 두 스레드 주소 공간에는 스택이 2개 들어간다. 코드·힙은 공유, 스택만 분리. (힙은 아래로, 스택은 위로 자란다.)</figcaption>
+      </figure>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>세그먼트</th><th>역할</th><th>공유 여부</th></tr></thead>
+          <tbody>
+            <tr><td>Code (text)</td><td>명령어(instructions)가 사는 곳</td><td>공유</td></tr>
+            <tr><td>Heap</td><td><code>malloc</code>된 동적 데이터 구조 (아래로 grow)</td><td>공유</td></tr>
+            <tr><td>Stack</td><td>지역 변수·함수 인자·반환값 (위로 grow)</td><td><strong>스레드마다 별도</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>5. 프로세스 vs 스레드 <span class="en">Processes vs. Threads</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>구분</th><th>프로세스(Process)</th><th>스레드(Thread)</th></tr></thead>
+          <tbody>
+            <tr><td>소속</td><td>스레드를 담는 <strong>컨테이너</strong></td><td>하나의 프로세스에 <strong>묶임(bound)</strong> (한 프로세스에 여러 스레드 가능)</td></tr>
+            <tr><td>데이터 공유</td><td>주소 공간 분리 → 공유 비쌈(IPC 필요)</td><td>같은 주소 공간 → <strong>공유가 싸다(cheap)</strong></td></tr>
+            <tr><td>스케줄링 단위</td><td>—</td><td><strong>CPU 스케줄링의 단위</strong></td></tr>
+            <tr><td>보유 자원</td><td>PID, 주소 공간, 열린 파일 디스크립터, 작업 디렉터리 등</td><td>TID, 레지스터, 스택</td></tr>
+            <tr><td>성질</td><td><strong>정적(static)</strong> — 실행의 그릇</td><td><strong>동적(dynamic)</strong> — 실제 실행 흐름</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note"><span class="h">정리</span> “프로세스는 스레드가 실행되는 <strong>컨테이너(containers)</strong>다.” 자원은 프로세스가 들고 있고, 실제로 CPU에서 도는 것은 스레드다.</div>
+
+      <h2>6. 멀티스레딩의 이점 <span class="en">Benefits of Multi-threading</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">싼 동시성 <small>cheap</small></div>큰 작업을 여러 협력 스레드로 나눠 <strong>프로그램 구조를 쉽게 개선</strong>한다.</div>
+        <div class="concept"><div class="t">높은 처리량 <small>throughput</small></div>계산(computation)과 <strong>I/O를 겹쳐(overlap)</strong> 진행해 처리량을 높인다.</div>
+        <div class="concept"><div class="t">좋은 응답성 <small>responsiveness</small></div>동시 이벤트를 빠르게 처리(예: 웹 서버).</div>
+        <div class="concept"><div class="t">쉬운 자원 공유 <small>resource sharing</small></div>같은 주소 공간을 쓰므로 공유가 쉽고 싸다.</div>
+        <div class="concept"><div class="t">멀티코어 활용 <small>multi-cores</small></div>여러 코어를 활용하는 <strong>병렬 프로그램(parallel program)</strong>을 만들 수 있다.</div>
+      </div>
+
+      <h2>7. 커널 수준 스레드 vs 사용자 수준 스레드 <span class="en">Kernel-level vs User-level</span></h2>
+      <p>스레드를 누가 관리하느냐에 따라 두 가지 구현 방식이 있다.</p>
+      <div class="tabs">
+        <div class="tab-btns">
+          <button class="tab-btn active">Kernel-level — OS 관리</button>
+          <button class="tab-btn">User-level — 라이브러리 관리</button>
+        </div>
+        <div class="tab-panel active">
+          <p><strong>커널 수준 스레드(Kernel-level threads)</strong> = <span class="term">OS-managed</span>. OS가 스레드와 프로세스를 모두 관리한다.</p>
+          <ul>
+            <li>모든 스레드 연산이 <strong>커널 안에 구현(implemented in the kernel)</strong>된다 → 스레드 생성·관리에 <strong>시스템 콜</strong>이 필요.</li>
+            <li>그래도 스레드 생성이 프로세스 생성보다는 싸다.</li>
+            <li>OS가 모든 스레드를 직접 스케줄한다. 커널에 <strong>프로세스 테이블 + 스레드 테이블</strong>이 있다.</li>
+            <li>예: Linux, Solaris, Mac OS X, AIX, HP-UX …</li>
+          </ul>
+          <p><strong>한계(Limitations):</strong></p>
+          <ul>
+            <li>스레드 연산이 전부 시스템 콜이라 <strong>여전히 비쌀 수 있다(too expensive)</strong>.</li>
+            <li>각 스레드마다 <strong>커널 상태(kernel state)를 유지</strong>해야 한다 → 동시 스레드 수에 제한이 생기고, OS가 스레드 수 증가에 잘 확장(scale)돼야 한다.</li>
+            <li>모든 프로그래머·언어·런타임을 지원해야 하므로 <strong>범용적(general)일 수밖에 없다</strong>(특정 앱에 최적화 어려움).</li>
+          </ul>
+        </div>
+        <div class="tab-panel">
+          <p><strong>사용자 수준 스레드(User-level threads)</strong> = 스레드가 <strong>사용자 레벨에서 구현</strong>된다.</p>
+          <ul>
+            <li>프로그램에 링크된 <strong>라이브러리(run-time system)</strong>가 스레드를 관리한다. 스레드는 <strong>OS에 보이지 않는다(invisible to the OS)</strong>.</li>
+            <li>모든 스레드 연산이 단순 <strong>함수 호출(procedure call)</strong>로 처리된다 → <strong>커널 개입 없음</strong>.</li>
+            <li><strong>작고 빠르다(small &amp; fast)</strong> — 커널 수준보다 <strong>10~100배 빠름</strong>.</li>
+            <li>각 프로세스가 자기 스레드를 직접 스케줄한다. <strong>이식성(portable)</strong>이 좋고 앱 요구에 맞게 <strong>튜닝(tunable)</strong> 가능.</li>
+          </ul>
+          <p><strong>한계(Limitations):</strong></p>
+          <ul>
+            <li>보통 <strong>비선점(non-preemptive) 스케줄링</strong>에 의존 → 각 스레드가 명시적으로 CPU를 <strong>양보(yield)</strong>해야 전환이 일어난다.</li>
+            <li>OS가 사용자 수준 스레드를 모르므로 <strong>나쁜 결정</strong>을 내릴 수 있다 — 예: 유휴 스레드만 있는 프로세스를 스케줄하거나, 한 스레드가 I/O를 시작하면 <strong>프로세스 전체가 블록</strong>됨.</li>
+            <li><strong>멀티코어를 활용하지 못한다</strong>(OS가 보기엔 프로세스 하나라 코어 하나만).</li>
+          </ul>
+          <div class="callout warn"><span class="h">함정</span> 사용자 수준 스레드는 빠르지만, 한 스레드가 블로킹 I/O 시스템 콜을 하면 OS는 “프로세스가 블록됐다”고 보고 나머지 스레드도 전부 멈춘다. 멀티코어 병렬성도 얻지 못한다.</div>
+        </div>
+      </div>
+
+      <h2>8. 경쟁 상태 <span class="en">Race Condition</span></h2>
+      <p>여기서부터가 동시성의 진짜 위험이다. <span class="term">경쟁 상태(race condition)</span>란
+         <strong>프로그램의 결과가 여러 스레드가 공유 자원에 접근하는 타이밍(timing)에 의존</strong>해 버리는 동시성 버그다.
+         즉, 같은 코드라도 스레드 실행 순서(인터리빙)에 따라 결과가 달라진다.</p>
+
+      <h3>8.1 예제 코드 <span class="en">counter = counter + 1</span></h3>
+      <p>전역 <code>counter</code>가 50으로 시작하고, 두 스레드가 각각 한 번씩 <code>counter+1</code>을 한다. 우리는 결과가 <strong>52</strong>이길 기대한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">static volatile int</span> counter = <span class="num">50</span>;
+<span class="ln">2</span>
+<span class="ln">3</span><span class="kw">void</span> *<span class="fn">mythread</span>() {
+<span class="ln">4</span>    counter = counter + <span class="num">1</span>;   <span class="cmt">// 겉보기엔 한 줄, 실제론 3개 명령</span>
+<span class="ln">5</span>}
+<span class="ln">6</span>
+<span class="ln">7</span><span class="kw">int</span> <span class="fn">main</span>(<span class="kw">void</span>) {
+<span class="ln">8</span>    pthread_t p1, p2;
+<span class="ln">9</span>    <span class="fn">pthread_create</span>(&amp;p1, NULL, mythread, NULL);
+<span class="ln">10</span>    <span class="fn">pthread_create</span>(&amp;p2, NULL, mythread, NULL);
+<span class="ln">11</span>    <span class="cmt">// ....</span>
+<span class="ln">12</span>}</pre>
+      <p><code>counter = counter + 1</code>은 한 줄처럼 보이지만, 기계어로는 <strong>3개의 명령</strong>으로 나뉜다:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>단계</th><th>어셈블리</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td>load</td><td class="mono">mov 0x8049a1c, %eax</td><td>메모리의 counter 값을 레지스터 <code>%eax</code>로 읽기</td></tr>
+            <tr><td>add</td><td class="mono">add $0x1, %eax</td><td>레지스터 값에 1을 더하기</td></tr>
+            <tr><td>store</td><td class="mono">mov %eax, 0x8049a1c</td><td>레지스터 값을 메모리 counter에 다시 쓰기</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn"><span class="h">핵심</span> 이 <strong>load → add → store</strong> 3개 명령 사이 어디서든 인터럽트가 발생해 다른 스레드로 전환될 수 있다. 그래서 한 줄짜리 증가 연산이 <strong>원자적(atomic)이지 않다</strong>.</div>
+
+      <h3>8.2 나쁜 인터리빙 추적 <span class="en">The Bad Interleaving</span></h3>
+      <p>슬라이드의 추적표: T1이 load·add까지 한 뒤(<code>%eax=51</code>이지만 아직 store 전) 인터럽트되어 T2가 끼어들면, T2가 50을 읽어 51을 저장하고,
+         되돌아온 T1도 자기 레지스터의 51을 저장한다. <strong>두 번 증가했는데 결과는 51</strong> — 한 번의 증가가 사라졌다(lost update).</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>OS</th><th>Thread1</th><th>Thread2</th><th class="c">PC</th><th class="c">%eax</th><th class="c">counter</th></tr></thead>
+          <tbody>
+            <tr><td></td><td>before critical section</td><td></td><td class="c mono">100</td><td class="c mono">0</td><td class="c mono">50</td></tr>
+            <tr><td></td><td class="mono">mov 0x..1c, %eax</td><td></td><td class="c mono">105</td><td class="c mono">50</td><td class="c mono">50</td></tr>
+            <tr><td></td><td class="mono">add $0x1, %eax</td><td></td><td class="c mono">108</td><td class="c mono">51</td><td class="c mono">50</td></tr>
+            <tr><td>interrupt → save T1, restore T2</td><td></td><td></td><td class="c mono">100</td><td class="c mono">0</td><td class="c mono">50</td></tr>
+            <tr><td></td><td></td><td class="mono">mov 0x..1c, %eax</td><td class="c mono">105</td><td class="c mono">50</td><td class="c mono">50</td></tr>
+            <tr><td></td><td></td><td class="mono">add $0x1, %eax</td><td class="c mono">108</td><td class="c mono">51</td><td class="c mono">50</td></tr>
+            <tr><td></td><td></td><td class="mono">mov %eax, 0x..1c</td><td class="c mono">113</td><td class="c mono">51</td><td class="c mono">51</td></tr>
+            <tr><td>interrupt → save T2, restore T1</td><td></td><td></td><td class="c mono">108</td><td class="c mono">51</td><td class="c mono">51</td></tr>
+            <tr><td></td><td class="mono">mov %eax, 0x..1c</td><td></td><td class="c mono">113</td><td class="c mono">51</td><td class="c mono"><strong>51</strong> ❌</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note"><span class="h">왜 51인가</span> 복원된 T1의 <code>%eax</code>에는 인터럽트 전 값인 <strong>51</strong>이 그대로 들어 있다. T2가 이미 counter를 51로 만든 사실을 T1은 모른다. T1이 자기 51을 덮어쓰므로 T2의 증가가 사라진다. 기대값 52 대신 51.</div>
+
+      <h3>8.3 인터리빙 시뮬레이터 <span class="en">Interactive · Race Demo</span></h3>
+      <p>두 스레드가 각각 <code>counter+1</code>(load/add/store 3명령)을 실행할 때, 명령 인터리빙 순서를 바꿔 가며 최종 결과가 어떻게 달라지는지 직접 확인해 보자.
+         <strong>인터리빙에 따라 결과가 51이 되기도, 52가 되기도 한다</strong> — 이것이 race condition의 본질이다.</p>
+
+      <div class="sim" id="race-sim">
+        <div class="sim-title">Race Condition Interleaving Simulator</div>
+        <div class="sim-sub">시작값 <code>counter = 50</code>. 각 스레드의 다음 명령을 골라 실행하세요. T1·T2 모두 <b>load → add → store</b>를 한 번씩 합니다.</div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="rc-counter">50</div><div class="l">counter (메모리)</div></div>
+          <div class="stat"><div class="v" id="rc-eax1" style="color:var(--note)">–</div><div class="l">T1 %eax</div></div>
+          <div class="stat"><div class="v" id="rc-eax2" style="color:var(--warn)">–</div><div class="l">T2 %eax</div></div>
+          <div class="stat"><div class="v" id="rc-final">?</div><div class="l">최종 결과</div></div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="rc-t1">▶ T1 다음 명령</button>
+          <button class="btn" id="rc-t2" style="background:var(--warn)">▶ T2 다음 명령</button>
+          <button class="btn ghost" id="rc-good">😀 안전한 순서(→52)</button>
+          <button class="btn ghost" id="rc-bad">💥 나쁜 순서(→51)</button>
+          <button class="btn ghost" id="rc-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="rc-log">대기 중… T1/T2 버튼으로 명령을 직접 인터리빙하거나, 프리셋 버튼으로 결과 차이를 확인하세요.</div>
+      </div>
+      <div class="callout tip"><span class="h">관찰 포인트</span> 두 스레드가 <strong>겹치지 않고</strong> 순서대로 실행되면(load,add,store 다 끝나고 다음 스레드) 항상 52. 하지만 T1이 store 하기 <strong>전에</strong> T2가 load 하면, 둘 다 같은 50을 읽어 결국 51이 된다. <strong>결과가 “타이밍”에 의존</strong> = race condition.</div>
+
+      <h2>9. 임계 영역과 락 <span class="en">Critical Section &amp; Locks</span></h2>
+      <h3>9.1 임계 영역 <span class="en">Critical Section</span></h3>
+      <p><span class="term">임계 영역(critical section)</span>이란 <strong>공유 데이터에 접근하는 코드 조각</strong>으로,
+         <strong>두 개 이상의 스레드가 동시에 실행하면 안 되는</strong> 부분이다(예: <code>counter = counter + 1</code>).</p>
+      <ul>
+        <li>여러 스레드가 임계 영역을 동시에 실행하면 <strong>race condition</strong>이 생긴다.</li>
+        <li>따라서 임계 영역에 대해 <strong>원자성(atomicity)</strong>을 보장해야 한다 = <strong>상호 배제(mutual exclusion)</strong>.</li>
+      </ul>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">원자성 <small>Atomicity</small></div>
+          “All or nothing.” 임계 영역이 <strong>하나의 명령처럼(as a single unit)</strong> 통째로 실행되는 것처럼 보이면 atomic하다고 한다.</div>
+        <div class="concept"><div class="t">상호 배제 <small>Mutual Exclusion</small></div>
+          한 스레드가 임계 영역 안에 있으면 <strong>다른 스레드들은 들어오지 못하도록</strong> 막는 성질.</div>
+      </div>
+
+      <h3>9.2 락 <span class="en">Locks</span></h3>
+      <p><span class="term">락(lock)</span>은 임계 영역이 <strong>하나의 원자적 명령처럼 실행되도록</strong> 보장하는 도구다
+         (= 여러 명령을 atomic하게 실행). 임계 영역 앞에서 <code>lock()</code>, 뒤에서 <code>unlock()</code>을 호출한다.</p>
+      <pre class="code"><span class="ln">1</span>lock_t mutex;
+<span class="ln">2</span><span class="cmt">. . .</span>
+<span class="ln">3</span><span class="fn">lock</span>(&amp;mutex);
+<span class="ln">4</span>balance = balance + <span class="num">1</span>;   <span class="cmt">// ← 임계 영역 (critical section)</span>
+<span class="ln">5</span><span class="fn">unlock</span>(&amp;mutex);</pre>
+      <figure class="diagram">
+        <svg id="anim17d1" viewBox="0 0 640 170" role="img" aria-label="락으로 임계 영역을 보호하는 흐름">
+          <rect id="anim17d1_lock" x="30" y="30" width="120" height="44" rx="8" class="dg-box"/>
+          <text id="anim17d1_lockT" x="90" y="57" text-anchor="middle" class="dg-text" font-size="12">lock(&amp;mutex)</text>
+          <rect id="anim17d1_cs" x="210" y="22" width="200" height="60" rx="8" class="dg-accent" opacity="0.9"/>
+          <text id="anim17d1_csT" x="310" y="46" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Critical Section</text>
+          <text id="anim17d1_csT2" x="310" y="66" text-anchor="middle" fill="#fff" font-size="11">balance = balance + 1</text>
+          <rect id="anim17d1_unlock" x="470" y="30" width="140" height="44" rx="8" class="dg-box"/>
+          <text id="anim17d1_unlockT" x="540" y="57" text-anchor="middle" class="dg-text" font-size="12">unlock(&amp;mutex)</text>
+          <line id="anim17d1_l1" x1="150" y1="52" x2="210" y2="52" class="dg-line" stroke-width="2" marker-end="url(#ar2)"/>
+          <line id="anim17d1_l2" x1="410" y1="52" x2="470" y2="52" class="dg-line" stroke-width="2" marker-end="url(#ar2)"/>
+          <text id="anim17d1_mut" x="310" y="120" text-anchor="middle" class="dg-text" font-size="11" font-style="italic">한 번에 한 스레드만 이 구간에 진입 (mutual exclusion)</text>
+          <defs><marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 3. lock으로 둘러싼 임계 영역에는 한 번에 한 스레드만 들어간다 → race condition 방지.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim17d1P">▶ 동작 보기</button><button class="btn ghost" id="anim17d1R">↺</button></div>
+      <div class="dg-cap" id="anim17d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim17d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim17d1_lock","anim17d1_lockT"], cap:"1) 임계 영역에 들어가기 전 lock(&mutex)을 호출한다 — 락을 획득(acquire)한다. 다른 스레드가 이미 들고 있으면 풀릴 때까지 기다린다."},
+          {ids:["anim17d1_lock","anim17d1_lockT","anim17d1_l1","anim17d1_cs","anim17d1_csT","anim17d1_csT2"], cap:"2) 락을 얻은 스레드만 임계 영역(critical section)에 진입한다 — balance = balance + 1 같은 공유 데이터 접근을 수행한다."},
+          {ids:["anim17d1_cs","anim17d1_csT","anim17d1_csT2","anim17d1_mut"], cap:"3) 이 구간에는 한 번에 한 스레드만 들어갈 수 있다 — 상호 배제(mutual exclusion)가 보장되어 인터리빙(race)이 끼어들 수 없다."},
+          {ids:["anim17d1_cs","anim17d1_l2","anim17d1_unlock","anim17d1_unlockT"], cap:"4) 임계 영역을 마치면 unlock(&mutex)으로 락을 해제(release)한다 — 대기하던 다음 스레드가 이제 락을 얻어 진입할 수 있다."}
+        ];
+        var cap=document.getElementById("anim17d1C"), play=document.getElementById("anim17d1P"), rst=document.getElementById("anim17d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+      <div class="callout exam"><span class="h">시험 포인트</span> ① <strong>race condition → critical section → mutual exclusion → lock</strong>으로 이어지는 논리 흐름을 한 문장으로 설명할 수 있어야 한다. ② <code>counter = counter + 1</code>이 <strong>load/add/store 3명령</strong>으로 쪼개져 원자적이지 않다는 점이 race condition의 근본 원인이다. ③ 락의 목표는 “여러 명령을 <strong>하나의 원자적 명령처럼</strong>(atomically) 실행”하는 것.</div>
+
+      <h2>10. 스레드 API <span class="en">POSIX Threads (Pthreads)</span></h2>
+      <h3>10.1 인터페이스 <span class="en">Threads Interface</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Pthreads <small>POSIX Threads</small></div>
+          <ul style="margin:6px 0 0">
+            <li>POSIX 표준 <strong>IEEE 1003.1c</strong> API (스레드 생성·동기화).</li>
+            <li>API는 스레드 <strong>라이브러리의 동작(behavior)을 명세</strong>할 뿐, <strong>구현은 라이브러리 개발자에게</strong> 달려 있다.</li>
+            <li><strong>커널 수준 스레드</strong>를 지원.</li>
+            <li>Unix 계열에서 일반적: Linux, Mac OS X, Solaris, FreeBSD, NetBSD, OpenBSD …</li>
+          </ul>
+        </div>
+        <div class="concept"><div class="t">Windows <small>Win32/Win64</small></div>
+          Microsoft Windows는 <strong>자체 Thread API</strong>(Win32/Win64 threads)를 가진다.</div>
+      </div>
+
+      <h3>10.2 스레드 생성 <span class="en">pthread_create</span></h3>
+      <pre class="code"><span class="ln">1</span><span class="cmt">#include &lt;pthread.h&gt;</span>
+<span class="ln">2</span>
+<span class="ln">3</span><span class="kw">int</span> <span class="fn">pthread_create</span>(
+<span class="ln">4</span>        pthread_t*        thread,                  <span class="cmt">// 이 스레드와 상호작용할 핸들</span>
+<span class="ln">5</span>        <span class="kw">const</span> pthread_attr_t* attr,                  <span class="cmt">// 스레드 속성 (스택 크기, 우선순위...)</span>
+<span class="ln">6</span>        <span class="kw">void</span>*             (*start_routine)(<span class="kw">void</span>*), <span class="cmt">// 시작 함수</span>
+<span class="ln">7</span>        <span class="kw">void</span>*             arg);                    <span class="cmt">// 시작 함수에 넘길 인자</span></pre>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>인자</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">thread</td><td>이 스레드와 상호작용할 때 쓰는 핸들(handle).</td></tr>
+            <tr><td class="mono">attr</td><td>스레드가 가질 속성 지정 — 스택 크기, 스케줄링 우선순위 등. 기본값이면 <code>NULL</code>.</td></tr>
+            <tr><td class="mono">start_routine</td><td>이 스레드가 실행을 시작할 <strong>함수</strong>.</td></tr>
+            <tr><td class="mono">arg</td><td>그 함수에 넘길 인자. <strong>void 포인터</strong>라서 <em>어떤 타입의 인자든</em> 넘길 수 있다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>10.3 예제: 스레드 생성 <span class="en">Creating a Thread</span></h3>
+      <p>구조체로 두 개의 정수 인자를 한꺼번에 넘기는 예. <code>void *</code>를 통해 <code>&amp;args</code>를 전달하고, 스레드 함수에서 원래 타입으로 캐스팅한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt">#include &lt;pthread.h&gt;</span>
+<span class="ln">2</span><span class="kw">typedef struct</span> __myarg_t { <span class="kw">int</span> a; <span class="kw">int</span> b; } myarg_t;
+<span class="ln">3</span>
+<span class="ln">4</span><span class="kw">void</span> *<span class="fn">mythread</span>(<span class="kw">void</span> *arg) {
+<span class="ln">5</span>    myarg_t *m = (myarg_t *) arg;     <span class="cmt">// void* → myarg_t* 캐스팅</span>
+<span class="ln">6</span>    <span class="fn">printf</span>(<span class="str">"%d %d\n"</span>, m-&gt;a, m-&gt;b);
+<span class="ln">7</span>    <span class="kw">return</span> NULL;
+<span class="ln">8</span>}
+<span class="ln">9</span>
+<span class="ln">10</span><span class="kw">int</span> <span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[]) {
+<span class="ln">11</span>    pthread_t p;  <span class="kw">int</span> rc;
+<span class="ln">12</span>    myarg_t args;
+<span class="ln">13</span>    args.a = <span class="num">10</span>; args.b = <span class="num">20</span>;
+<span class="ln">14</span>    rc = <span class="fn">pthread_create</span>(&amp;p, NULL, mythread, &amp;args);  <span class="cmt">// 인자 주소 전달</span>
+<span class="ln">15</span>    <span class="cmt">// ...</span>
+<span class="ln">16</span>}</pre>
+
+      <h3>10.4 스레드 완료 대기 <span class="en">pthread_join</span></h3>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> <span class="fn">pthread_join</span>(pthread_t thread, <span class="kw">void</span> **value_ptr);</pre>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>인자</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">thread</td><td>어느 스레드를 기다릴지(to wait for) 지정.</td></tr>
+            <tr><td class="mono">value_ptr</td><td>스레드의 <strong>반환값(return value)</strong>을 받을 포인터. <code>pthread_join()</code>이 이 값을 바꿔 주므로 <strong>그 값을 가리키는 포인터(이중 포인터)</strong>를 넘겨야 한다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>10.5 예제: 완료 대기 &amp; 반환값 받기 <span class="en">Waiting for Completion</span></h3>
+      <p>스레드가 <code>malloc</code>으로 결과 구조체를 할당해 반환하고, <code>main</code>은 <code>pthread_join</code>으로 그 포인터를 받아 출력한다.</p>
+      <pre class="code"><span class="ln">11</span><span class="kw">typedef struct</span> __myret_t { <span class="kw">int</span> x; <span class="kw">int</span> y; } myret_t;
+<span class="ln">16</span><span class="kw">void</span> *<span class="fn">mythread</span>(<span class="kw">void</span> *arg) {
+<span class="ln">17</span>    myarg_t *m = (myarg_t *) arg;
+<span class="ln">18</span>    <span class="fn">printf</span>(<span class="str">"%d %d\n"</span>, m-&gt;a, m-&gt;b);
+<span class="ln">19</span>    myret_t *r = <span class="fn">malloc</span>(<span class="kw">sizeof</span>(myret_t)); <span class="cmt">// 힙에 할당 (안전)</span>
+<span class="ln">20</span>    r-&gt;x = <span class="num">1</span>; r-&gt;y = <span class="num">2</span>;
+<span class="ln">22</span>    <span class="kw">return</span> (<span class="kw">void</span> *) r;                 <span class="cmt">// 포인터 반환</span>
+<span class="ln">23</span>}
+<span class="ln">25</span><span class="kw">int</span> <span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[]) {
+<span class="ln">27</span>    pthread_t p;  myret_t *m;
+<span class="ln">30</span>    myarg_t args; args.a = <span class="num">10</span>; args.b = <span class="num">20</span>;
+<span class="ln">33</span>    <span class="fn">pthread_create</span>(&amp;p, NULL, mythread, &amp;args);
+<span class="ln">34</span>    <span class="fn">pthread_join</span>(p, (<span class="kw">void</span> **) &amp;m);   <span class="cmt">// p가 끝날 때까지 대기, 반환값 회수</span>
+<span class="ln">35</span>    <span class="fn">printf</span>(<span class="str">"returned %d %d\n"</span>, m-&gt;x, m-&gt;y);
+<span class="ln">36</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">37</span>}</pre>
+
+      <h3>10.6 위험한 코드 <span class="en">Dangerous Code</span></h3>
+      <p>스레드에서 값을 <strong>어떻게 반환하는지</strong> 조심해야 한다. 아래는 잘못된 예다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> *<span class="fn">mythread</span>(<span class="kw">void</span> *arg) {
+<span class="ln">2</span>    myarg_t *m = (myarg_t *) arg;
+<span class="ln">3</span>    <span class="fn">printf</span>(<span class="str">"%d %d\n"</span>, m-&gt;a, m-&gt;b);
+<span class="ln">4</span>    myret_t r;            <span class="cmt">// ← ALLOCATED ON STACK: BAD!</span>
+<span class="ln">5</span>    r.x = <span class="num">1</span>; r.y = <span class="num">2</span>;
+<span class="ln">7</span>    <span class="kw">return</span> (<span class="kw">void</span> *) &amp;r;     <span class="cmt">// 스택 지역 변수의 주소 반환</span>
+<span class="ln">8</span>}</pre>
+      <div class="callout warn"><span class="h">왜 위험한가</span> 지역 변수 <code>r</code>은 스레드의 <strong>스택(stack)</strong>에 할당된다. 함수가 <code>return</code>하면 <code>r</code>은 <strong>자동으로 해제(de-allocated)</strong>되므로, 그 주소를 받은 쪽은 <strong>이미 사라진 메모리</strong>를 가리킨다(dangling pointer). → 올바른 방법은 <code>malloc</code>으로 <strong>힙에 할당</strong>해 반환하는 것(10.5 예제처럼).</div>
+
+      <h3>10.7 더 간단한 인자 전달 <span class="en">Simpler Argument Passing</span></h3>
+      <p>구조체 없이 <strong>정수 하나</strong>만 주고받을 때는 값을 직접 <code>void *</code>로 캐스팅해 넘길 수 있다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> *<span class="fn">mythread</span>(<span class="kw">void</span> *arg) {
+<span class="ln">2</span>    <span class="kw">int</span> m = (<span class="kw">int</span>) arg;          <span class="cmt">// void* → int</span>
+<span class="ln">3</span>    <span class="fn">printf</span>(<span class="str">"%d\n"</span>, m);
+<span class="ln">4</span>    <span class="kw">return</span> (<span class="kw">void</span> *) (arg + <span class="num">1</span>);  <span class="cmt">// 정수를 직접 반환</span>
+<span class="ln">5</span>}
+<span class="ln">7</span><span class="kw">int</span> <span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[]) {
+<span class="ln">8</span>    pthread_t p;  <span class="kw">int</span> rc, m;
+<span class="ln">10</span>    <span class="fn">pthread_create</span>(&amp;p, NULL, mythread, (<span class="kw">void</span> *) <span class="num">100</span>);
+<span class="ln">11</span>    <span class="fn">pthread_join</span>(p, (<span class="kw">void</span> **) &amp;m);
+<span class="ln">12</span>    <span class="fn">printf</span>(<span class="str">"returned %d\n"</span>, m);  <span class="cmt">// returned 101</span>
+<span class="ln">13</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">14</span>}</pre>
+      <div class="callout note"><span class="h">결과</span> <code>100</code>을 넘기고 스레드가 <code>arg + 1 = 101</code>을 반환하므로 출력은 <code>returned 101</code>. 정수처럼 포인터 크기에 들어가는 작은 값은 이렇게 직접 캐스팅으로 주고받는 관용구가 흔하다.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>Thread</td><td>한 프로세스 안의 여러 실행 흐름. 동시성을 <strong>싸게</strong> 얻는 추상화.</td></tr>
+            <tr><td>공유 vs 분리</td><td>주소 공간(코드·힙)은 <strong>공유</strong>, 레지스터·PC·<strong>스택은 스레드마다 별도</strong>.</td></tr>
+            <tr><td>컨텍스트 스위치</td><td>레지스터만 save/restore, 주소 공간은 그대로 → 프로세스 전환보다 가볍다.</td></tr>
+            <tr><td>Kernel vs User 스레드</td><td>커널=OS관리·시스템콜·범용 / 사용자=라이브러리·빠름(10~100x)·멀티코어 못 씀·블로킹 I/O에 약함.</td></tr>
+            <tr><td>Race condition</td><td>결과가 스레드 실행 <strong>타이밍</strong>에 의존하는 버그. <code>counter+1</code>이 load/add/store로 쪼개져 발생.</td></tr>
+            <tr><td>Critical section</td><td>공유 데이터를 만지는, 동시 실행되면 안 되는 코드. <strong>원자성·상호 배제</strong> 필요.</td></tr>
+            <tr><td>Lock</td><td>임계 영역을 <strong>하나의 원자적 명령처럼</strong> 실행. <code>lock()</code>~<code>unlock()</code>으로 보호.</td></tr>
+            <tr><td>Pthreads</td><td><code>pthread_create</code>(생성)·<code>pthread_join</code>(완료 대기·반환값 회수). 반환값은 <strong>스택 말고 힙</strong>으로.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>같은 프로세스에 속한 두 스레드가 <strong>공유하지 않는</strong> 것은?</div>
+        <button class="opt">코드(text) 세그먼트</button>
+        <button class="opt">힙(heap)</button>
+        <button class="opt" data-correct="1">스택(stack)과 레지스터(PC, SP 포함)</button>
+        <button class="opt">전역 변수</button>
+        <div class="explain"><span class="h">해설</span> 스레드는 주소 공간(코드·힙·전역)은 공유하지만, <strong>스택과 레지스터 집합(PC·SP 포함)은 스레드마다 별도</strong>로 갖는다. 그래서 멀티 스레드 주소 공간에는 스택이 여러 개 들어간다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span><code>counter = counter + 1</code>이 race condition을 일으킬 수 있는 근본 이유는?</div>
+        <button class="opt">counter가 음수가 될 수 있어서</button>
+        <button class="opt" data-correct="1">load / add / store 세 명령으로 쪼개져 원자적이지 않기 때문</button>
+        <button class="opt">컴파일러가 코드를 지워서</button>
+        <button class="opt">스레드가 너무 느려서</button>
+        <div class="explain"><span class="h">해설</span> 한 줄처럼 보여도 기계어로는 <strong>load → add → store</strong> 3명령이다. 이 사이에 인터럽트로 다른 스레드가 끼어들면 두 스레드가 같은 옛 값을 읽어 한 번의 증가가 사라진다(lost update).</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>임계 영역(critical section)에 한 번에 한 스레드만 들어가도록 보장하는 성질은?</div>
+        <button class="opt">지역성(locality)</button>
+        <button class="opt">선점(preemption)</button>
+        <button class="opt" data-correct="1">상호 배제(mutual exclusion)</button>
+        <button class="opt">병렬성(parallelism)</button>
+        <div class="explain"><span class="h">해설</span> 상호 배제는 “한 스레드가 임계 영역 안에 있으면 다른 스레드는 들어오지 못한다”는 성질이다. 이를 통해 임계 영역이 원자적(all-or-nothing)으로 실행되는 것처럼 보이게 만든다. 락(lock)이 이를 구현한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>사용자 수준 스레드(user-level threads)의 단점으로 <strong>옳은</strong> 것은?</div>
+        <button class="opt">커널 수준 스레드보다 항상 느리다</button>
+        <button class="opt" data-correct="1">한 스레드의 블로킹 I/O가 프로세스 전체를 멈추고, 멀티코어를 못 쓴다</button>
+        <button class="opt">스레드 생성에 반드시 시스템 콜이 필요하다</button>
+        <button class="opt">OS가 각 스레드를 직접 스케줄한다</button>
+        <div class="explain"><span class="h">해설</span> 사용자 수준 스레드는 OS에 보이지 않아 빠르지만, OS가 “프로세스 하나”로만 보기 때문에 한 스레드가 블로킹 I/O를 하면 프로세스 전체가 블록되고 여러 코어를 활용하지 못한다. 시스템 콜 없이 함수 호출로 처리하는 것은 오히려 장점이다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>스레드 함수에서 결과를 반환할 때 <code>return (void *) &amp;r;</code> (r은 지역 변수)가 위험한 이유는?</div>
+        <button class="opt">void 포인터는 반환할 수 없어서</button>
+        <button class="opt">r의 값이 너무 커서</button>
+        <button class="opt" data-correct="1">r은 스택에 있어 함수가 끝나면 해제되므로, 받은 쪽이 사라진 메모리를 가리킨다</button>
+        <button class="opt">malloc보다 느려서</button>
+        <div class="explain"><span class="h">해설</span> 지역 변수 <code>r</code>은 스레드 스택에 할당되어 함수 반환 시 자동 해제(de-allocated)된다. 그 주소를 넘기면 dangling pointer가 된다. 올바른 방법은 <code>malloc</code>으로 힙에 할당해 반환하는 것이다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: “race condition을 lock으로 해결하는 과정”을 race condition → critical section → mutual exclusion → lock 순서로 4문장 안에 설명해 보세요.</summary>
+        <div class="ans">
+          <p>① 두 스레드가 공유 변수 <code>counter</code>를 동시에 증가시키면, <code>counter+1</code>이 load/add/store로 쪼개지는 탓에 실행 타이밍에 따라 한 번의 증가가 사라지는 <strong>race condition</strong>이 생긴다.</p>
+          <p>② 이렇게 공유 데이터를 만져서 동시에 실행되면 안 되는 코드 구간이 <strong>critical section</strong>이다.</p>
+          <p>③ 이 구간은 한 번에 한 스레드만 실행하도록 <strong>mutual exclusion(상호 배제)</strong>을 보장해야 race가 사라진다.</p>
+          <p>④ 이를 구현하는 도구가 <strong>lock</strong>으로, <code>lock()</code>~<code>unlock()</code>으로 critical section을 감싸 여러 명령을 하나의 원자적 명령처럼 실행시킨다.</p>
+        </div>
+      </details>
+
+      <details class="reveal">
+        <summary>서술형 연습: 같은 일을 “프로세스 여러 개”가 아니라 “스레드 여러 개”로 하면 좋은 이유 3가지를 들어 보세요.</summary>
+        <div class="ans">
+          <p>① <strong>생성·컨텍스트 스위치 비용이 싸다</strong> — 주소 공간을 새로 만들거나 교체할 필요가 없어 레지스터만 갈아끼우면 된다.</p>
+          <p>② <strong>데이터 공유가 싸고 쉽다</strong> — 같은 주소 공간을 쓰므로 IPC 없이 전역 변수·힙으로 바로 공유할 수 있다.</p>
+          <p>③ <strong>멀티코어 활용과 I/O 겹침</strong> — 여러 스레드가 여러 코어에서 동시에 돌고, 계산과 I/O를 겹쳐 처리량과 응답성을 높인다. (단, 공유로 인한 race condition은 lock으로 관리해야 한다.)</p>
+        </div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>Threads within the same process share the address space but each thread has its own set of registers and its own stack.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 같은 프로세스의 스레드들은 주소 공간(코드·힙·전역)을 <strong>공유</strong>하지만, 레지스터 집합(PC·SP 포함)과 <strong>스택(stack)은 스레드마다 별도</strong>로 갖는다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>A context switch between two threads of the same process must change (switch) the address space.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 같은 프로세스의 스레드끼리 전환할 때는 <strong>주소 공간이 그대로 유지(remains the same)</strong>되고 레지스터만 save/restore 하면 된다. 그래서 프로세스 전환(페이지 테이블 교체 + TLB flush)보다 가볍다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>The statement <code>counter = counter + 1</code> is a single atomic machine instruction, so it cannot cause a race condition.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 한 줄처럼 보여도 기계어로는 <strong>load → add → store</strong> 3개 명령으로 쪼개지므로 <strong>원자적(atomic)이지 않다</strong>. 이 사이에 다른 스레드가 끼어들면 race condition으로 lost update가 발생한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>User-level threads can take advantage of multiple cores, running truly in parallel on multi-core hardware.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 사용자 수준 스레드(user-level threads)는 <strong>OS에 보이지 않아(invisible to the OS)</strong> 멀티코어를 활용하지 못한다. OS가 보기엔 프로세스 하나라 코어 하나만 쓴다. 또 한 스레드의 블로킹 I/O가 프로세스 전체를 멈춘다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>A lock is used so that a critical section executes as if it were a single atomic instruction, providing mutual exclusion.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 락(lock)은 임계 영역(critical section)을 <strong>하나의 원자적 명령처럼</strong> 실행되도록 보장해 상호 배제(mutual exclusion)를 제공한다. <code>lock()</code>~<code>unlock()</code>으로 감싼다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>Threads in one process share the <span class="blank" data-a="address space"></span>, but each thread has its own registers and its own <span class="blank" data-a="stack"></span>.</li>
+          <li>The per-thread state (program counter and registers) is saved in a structure called the <span class="blank" data-a="TCB"></span> (Thread Control Block).</li>
+          <li>A bug whose result depends on the timing/interleaving of threads accessing shared data is called a <span class="blank" data-a="race condition"></span>.</li>
+          <li>A piece of code that accesses shared data and must not be executed by more than one thread at a time is called a <span class="blank" data-a="critical section"></span>.</li>
+          <li>User-level threads are managed by a <span class="blank" data-a="library"></span> and are invisible to the OS, while <span class="blank" data-a="kernel"></span>-level threads require system calls.</li>
+          <li>To create a new thread you call <span class="blank" data-a="pthread_create"></span>, and to wait for it to finish you call <span class="blank" data-a="pthread_join"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. List what threads of the same process share and what each thread keeps private, and explain why a thread context switch is cheaper than a process context switch.</summary>
+        <div class="ans"><strong>모범답안.</strong> 같은 프로세스의 스레드들은 <strong>주소 공간(address space)</strong> 전체 — 코드(code), 힙(heap), 전역 변수, 열린 파일 디스크립터 등 — 를 공유한다. 반면 각 스레드는 <strong>Thread ID(TID), 레지스터 집합(PC·SP 포함), 스택(stack)</strong>을 따로 갖는다. 스레드 전환은 레지스터 상태만 save/restore 하면 되고 <strong>주소 공간은 그대로 유지</strong>되므로, 프로세스 전환에서 필요한 <strong>페이지 테이블 교체와 TLB flush</strong> 같은 비싼 작업이 없어 더 가볍다.
+          <div class="pts"><b>채점 포인트:</b> ① 공유 항목(주소 공간=코드·힙·전역) ② 개별 항목(TID·레지스터/PC·스택) ③ 전환 시 주소 공간 유지·레지스터만 교체 ④ 프로세스 전환은 페이지 테이블/TLB 비용 발생</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Using the example where two threads each execute <code>counter = counter + 1</code> starting from counter = 50, explain why a "lost update" can occur and what final value results.</summary>
+        <div class="ans"><strong>모범답안.</strong> <code>counter = counter + 1</code>은 <strong>load → add → store</strong> 3개 명령으로 나뉜다. T1이 load·add까지 해서 <code>%eax = 51</code>인 상태(아직 store 전)에서 인터럽트되어 T2로 전환되면, T2는 메모리의 옛 값 50을 읽어 51을 저장한다. 다시 T1으로 돌아오면 T1의 <code>%eax</code>에는 인터럽트 전 값 51이 그대로 남아 있어 그 51을 다시 store 한다. 결국 두 번 증가했는데도 <strong>결과는 52가 아니라 51</strong>이 되어 한 번의 증가가 사라진다(lost update). 원인은 increment가 <strong>원자적이지 않아</strong> 3명령 사이에 인터리빙이 끼어들 수 있기 때문이다(=race condition).
+          <div class="pts"><b>채점 포인트:</b> ① increment가 load/add/store 3명령으로 분해됨 ② store 전에 인터럽트되어 T2가 옛 값(50)을 읽음 ③ 복원된 T1이 자기 레지스터의 51을 덮어씀 ④ 기대 52 대신 결과 51 = lost update</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Compare kernel-level threads and user-level threads in terms of who manages them, cost/speed, and their main limitations.</summary>
+        <div class="ans"><strong>모범답안.</strong> <strong>커널 수준 스레드(kernel-level)</strong>는 <strong>OS가 관리</strong>하며 스레드 연산이 커널 안에 구현되어 생성·관리에 <strong>시스템 콜</strong>이 필요하다. OS가 모든 스레드를 직접 스케줄하지만, 시스템 콜 비용 때문에 여전히 비쌀 수 있고 각 스레드마다 커널 상태를 유지해야 해 스레드 수에 제약이 있으며 범용적일 수밖에 없다. <strong>사용자 수준 스레드(user-level)</strong>는 프로그램에 링크된 <strong>라이브러리(run-time system)가 관리</strong>하고 OS에 보이지 않으며, 모든 연산이 단순 함수 호출이라 커널 수준보다 <strong>10~100배 빠르고</strong> 이식성·튜닝성이 좋다. 그러나 한 스레드의 <strong>블로킹 I/O가 프로세스 전체를 블록</strong>시키고, OS가 스레드를 모르므로 나쁜 스케줄링 결정을 내릴 수 있으며 <strong>멀티코어를 활용하지 못한다</strong>.
+          <div class="pts"><b>채점 포인트:</b> ① 관리 주체(커널=OS / 사용자=라이브러리) ② 비용/속도(커널=시스템 콜로 비쌈 / 사용자=함수 호출, 10~100배 빠름) ③ 커널 한계(스레드 상태 유지·확장성·범용성) ④ 사용자 한계(블로킹 I/O로 전체 블록·멀티코어 미활용)</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: Race-condition interleaving simulator ---- */
+(function () {
+  var log = document.getElementById("rc-log");
+  if (!log) return;
+
+  // state
+  var counter, eax1, eax2, step1, step2, done;
+  // step: 0=not started(needs load), 1=loaded(needs add), 2=added(needs store), 3=done
+  var STEP_NAMES = ["load (mov mem→%eax)", "add ($0x1,%eax)", "store (mov %eax→mem)", "완료"];
+
+  function reset(silent) {
+    counter = 50; eax1 = null; eax2 = null; step1 = 0; step2 = 0; done = false;
+    if (!silent) log.textContent = "대기 중… T1/T2 버튼으로 명령을 직접 인터리빙하거나, 프리셋 버튼으로 결과 차이를 확인하세요.";
+    render();
+  }
+
+  function render() {
+    document.getElementById("rc-counter").textContent = counter;
+    document.getElementById("rc-eax1").textContent = (eax1 === null ? "–" : eax1);
+    document.getElementById("rc-eax2").textContent = (eax2 === null ? "–" : eax2);
+    var bothDone = (step1 === 3 && step2 === 3);
+    var fin = document.getElementById("rc-final");
+    if (bothDone) {
+      fin.textContent = counter;
+      fin.style.color = (counter === 52 ? "var(--tip)" : "var(--warn)");
+    } else {
+      fin.textContent = "?";
+      fin.style.color = "var(--ku)";
+    }
+    document.getElementById("rc-t1").disabled = (step1 === 3);
+    document.getElementById("rc-t2").disabled = (step2 === 3);
+  }
+
+  // execute one micro-step of a thread; returns log line
+  function micro(tn) {
+    var isT1 = (tn === 1);
+    var step = isT1 ? step1 : step2;
+    var line;
+    if (step === 0) {            // load
+      var v = counter;
+      if (isT1) eax1 = v; else eax2 = v;
+      line = "T" + tn + ": load   → %eax = " + v + "  (counter=" + counter + ")";
+    } else if (step === 1) {     // add
+      if (isT1) eax1 = eax1 + 1; else eax2 = eax2 + 1;
+      line = "T" + tn + ": add    → %eax = " + (isT1 ? eax1 : eax2);
+    } else if (step === 2) {     // store
+      counter = isT1 ? eax1 : eax2;
+      line = "T" + tn + ": store  → counter = " + counter;
+    }
+    if (isT1) step1++; else step2++;
+    return line;
+  }
+
+  function append(line) {
+    if (log.textContent.indexOf("대기 중") === 0) log.textContent = "";
+    log.textContent += (log.textContent ? "\n" : "") + line;
+    if (step1 === 3 && step2 === 3) {
+      log.textContent += "\n— 종료: counter = " + counter +
+        (counter === 52 ? "  ✅ 기대값(52)과 일치!" : "  ❌ lost update! (기대 52, 실제 " + counter + ")");
+    }
+    log.scrollTop = log.scrollHeight;
+    render();
+  }
+
+  document.getElementById("rc-t1").onclick = function () { if (step1 < 3) append(micro(1)); };
+  document.getElementById("rc-t2").onclick = function () { if (step2 < 3) append(micro(2)); };
+
+  function runSeq(seq, title) {
+    reset(true);
+    log.textContent = "▶ " + title;
+    var i = 0;
+    var timer = setInterval(function () {
+      if (i >= seq.length) { clearInterval(timer); return; }
+      append(micro(seq[i])); i++;
+    }, 500);
+  }
+  // good: T1 fully then T2 fully → 52
+  document.getElementById("rc-good").onclick = function () {
+    runSeq([1,1,1,2,2,2], "안전한 순서: T1(load,add,store) → T2(load,add,store)");
+  };
+  // bad: T1 load,add → T2 load,add,store → T1 store → 51
+  document.getElementById("rc-bad").onclick = function () {
+    runSeq([1,1,2,2,2,1], "나쁜 순서: T1 load·add → T2 load·add·store → T1 store (lost update)");
+  };
+  document.getElementById("rc-reset").onclick = function () { reset(false); };
+
+  reset(false);
+})();
+</script>
+</body>
+</html>

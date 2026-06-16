@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. Segmentation | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="08-segmentation">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 08</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../08_Segmentation.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 08 · Virtualization · Memory</div>
+        <h1>Segmentation</h1>
+        <div class="ko">세그먼테이션 — 주소 공간을 논리 조각으로 나눠 따로 배치하기</div>
+        <div class="meta">
+          <span class="chip">base &amp; bounds per segment</span>
+          <span class="chip">주소 변환 (offset + base)</span>
+          <span class="chip">segmentation fault</span>
+          <span class="chip">단편화(fragmentation)</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        하나의 base/bound로 주소 공간 전체를 통째로 옮기면, 사이의 큰 <strong>빈 공간(free)</strong>까지 물리 메모리를 차지해 낭비된다.
+        <span class="term">Segmentation</span>은 주소 공간을 <strong>code · heap · stack</strong> 같은 논리 세그먼트로 나누고,
+        <strong>세그먼트마다 별도의 base/bound</strong>를 둬서 물리 메모리의 서로 다른 위치에 흩어 놓는다.
+        덕분에 빈 공간을 물리 메모리에 둘 필요가 없어지고(sparse allocation), 코드 공유도 쉬워진다. 다만 세그먼트는 <strong>연속(contiguous)</strong> 할당이라 <strong>외부 단편화(external fragmentation)</strong>가 생긴다.
+      </div>
+
+      <ul class="objectives">
+        <li>base-and-bound 방식이 왜 낭비(wasteful)이고 유연하지 못한지(not flexible) 설명할 수 있다.</li>
+        <li>세그먼트별 base/bound로 가상 주소를 물리 주소로 변환(offset + base)할 수 있다.</li>
+        <li>가상 주소의 상위 비트로 세그먼트를 선택하는 explicit 방식과 SEG_MASK/SHIFT를 계산할 수 있다.</li>
+        <li>거꾸로 자라는 스택(negative growth)의 음수 offset 변환을 직접 계산할 수 있다.</li>
+        <li>protection bits, 공유(sharing), coarse/fine-grained, 내부·외부 단편화와 compaction을 비교할 수 있다.</li>
+      </ul>
+
+      <h2>1. 왜 segmentation인가 <span class="en">Inefficiency of Base &amp; Bound</span></h2>
+      <p>이전 강의의 <span class="term">base and bound</span>(동적 재배치)는 주소 공간 <strong>전체</strong>를 물리 메모리의 한 연속 영역에 통째로 올린다.
+         그런데 전형적인 주소 공간은 위쪽에 작은 <strong>code</strong>와 <strong>heap</strong>, 맨 아래에 <strong>stack</strong>이 있고, 그 사이에 거대한 <mark>(free) 빈 공간</mark>이 있다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">wasteful <small>낭비</small></div>
+          주소 공간 중간의 “free” 공간이 실제로는 비어 있는데도 <strong>물리 메모리를 그대로 차지</strong>한다. base/bound 한 쌍으로는 그 구멍을 비워둘 방법이 없다.</div>
+        <div class="concept"><div class="t">not flexible <small>유연하지 못함</small></div>
+          주소 공간이 <strong>물리 메모리보다 크면</strong> 통째로 올릴 수 없어 프로그램을 실행하기 어렵다.</div>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 560 300" role="img" aria-label="base-and-bound 주소 공간의 큰 빈 공간">
+          <!-- address space column -->
+          <rect x="60" y="20" width="150" height="40" rx="4" class="dg-box"/>
+          <text x="135" y="44" text-anchor="middle" class="dg-text" font-size="12">Program Code</text>
+          <rect x="60" y="60" width="150" height="40" class="dg-box" opacity="0.5"/>
+          <rect x="60" y="100" width="150" height="40" rx="0" class="dg-box"/>
+          <text x="135" y="124" text-anchor="middle" class="dg-text" font-size="12">Heap</text>
+          <rect x="60" y="140" width="150" height="110" class="dg-box" opacity="0.5"/>
+          <text x="135" y="200" text-anchor="middle" class="dg-text" font-size="13" font-style="italic">(free)</text>
+          <line x1="135" y1="150" x2="135" y2="175" class="dg-line" stroke-width="2" marker-end="url(#a2)"/>
+          <line x1="135" y1="240" x2="135" y2="215" class="dg-line" stroke-width="2" marker-end="url(#a2)"/>
+          <rect x="60" y="250" width="150" height="32" rx="4" class="dg-box"/>
+          <text x="135" y="271" text-anchor="middle" class="dg-text" font-size="12">Stack</text>
+          <!-- y labels -->
+          <text x="52" y="26" text-anchor="end" class="dg-text" font-size="10">0KB</text>
+          <text x="52" y="106" text-anchor="end" class="dg-text" font-size="10">5KB</text>
+          <text x="52" y="146" text-anchor="end" class="dg-text" font-size="10">6KB</text>
+          <text x="52" y="256" text-anchor="end" class="dg-text" font-size="10">14KB</text>
+          <text x="52" y="286" text-anchor="end" class="dg-text" font-size="10">16KB</text>
+          <!-- callout -->
+          <text x="260" y="120" class="dg-text" font-size="13" font-weight="700" fill="var(--ku)">⟵ 이 거대한 (free) 영역이</text>
+          <text x="260" y="142" class="dg-text" font-size="13" font-weight="700" fill="var(--ku)">물리 메모리를 낭비한다</text>
+          <text x="260" y="172" class="dg-text" font-size="12">base/bound 한 쌍으로는</text>
+          <text x="260" y="190" class="dg-text" font-size="12">중간을 비울 수 없음</text>
+          <defs><marker id="a2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 1. 주소 공간 0–16KB 중 code(0–2KB)·heap(~6KB)만 쓰고 나머지는 free. 그래도 물리 메모리를 차지한다.</figcaption>
+      </figure>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div><strong>해결 아이디어:</strong> 주소 공간을 <strong>논리 단위(logical segment)</strong>로 쪼개서, 각 조각만 물리 메모리에 올리고 <strong>빈 공간은 아예 올리지 말자.</strong></div>
+      </div>
+
+      <h2>2. Segmentation이란 <span class="en">Generalized Base &amp; Bound</span></h2>
+      <p><span class="term">Segmentation</span>은 주소 공간을 여러 개의 <strong>논리 세그먼트(logical segment)</strong>로 나눈다.</p>
+      <ul>
+        <li>세그먼트는 그저 <strong>특정 길이를 가진 주소 공간의 연속된 한 부분</strong>(a contiguous portion)일 뿐이다.</li>
+        <li>각 세그먼트는 주소 공간 속의 <strong>하나의 논리 개체(logical entity)</strong>에 대응한다.</li>
+        <li>논리적으로 다른 세그먼트: <strong>code · heap · stack</strong> 세 가지.</li>
+        <li>핵심: 각 세그먼트를 <strong>물리 메모리의 서로 다른 부분</strong>에 따로 배치할 수 있다.</li>
+        <li>그래서 <strong>base와 bound가 세그먼트마다(per each segment)</strong> 존재한다 — 이전엔 주소 공간당 하나였던 것이 이제 세그먼트당 하나로 늘어났다.</li>
+      </ul>
+      <div class="callout note"><span class="h">용어</span> base(시작 물리 주소) + size/bound(세그먼트 크기, 경계). “MMU 안에 base/bound 쌍이 <strong>세 세트</strong> 있다”고 이해하면 된다.</div>
+
+      <h3>2.1 물리 메모리에 세그먼트 배치하기 <span class="en">Placing Segments</span></h3>
+      <p>예제 주소 공간(16KB)을 다음 세그먼트 레지스터로 물리 메모리(64KB)에 배치한다. 이 표는 강의 전체에서 계속 쓰이는 <strong>기준 예제</strong>다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Segment</th><th class="c">Base</th><th class="c">Size</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">Code</td><td class="mono c">32K</td><td class="mono c">2K</td></tr>
+            <tr><td class="mono">Heap</td><td class="mono c">34K</td><td class="mono c">2K</td></tr>
+            <tr><td class="mono">Stack</td><td class="mono c">28K</td><td class="mono c">2K</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="diagram">
+        <svg id="anim8d2" viewBox="0 0 620 360" role="img" aria-label="주소 공간의 세그먼트가 물리 메모리의 다른 위치로 매핑됨">
+          <!-- Address space -->
+          <text id="anim8d2_as" x="95" y="16" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">Address Space</text>
+          <rect id="anim8d2_cs" x="40" y="24" width="110" height="26" rx="3" class="dg-accent" opacity="0.85"/>
+          <text id="anim8d2_csl" x="95" y="42" text-anchor="middle" fill="#fff" font-size="11">Code</text>
+          <rect id="anim8d2_asfree1" x="40" y="50" width="110" height="40" class="dg-box" opacity="0.5"/>
+          <rect id="anim8d2_hs" x="40" y="90" width="110" height="26" class="dg-box"/>
+          <text id="anim8d2_hsl" x="95" y="108" text-anchor="middle" class="dg-text" font-size="11">Heap</text>
+          <rect id="anim8d2_asfree2" x="40" y="116" width="110" height="150" class="dg-box" opacity="0.45"/>
+          <text id="anim8d2_freel" x="95" y="195" text-anchor="middle" class="dg-text" font-size="12" font-style="italic">(free)</text>
+          <rect id="anim8d2_ss" x="40" y="266" width="110" height="30" rx="3" class="dg-box"/>
+          <text id="anim8d2_ssl" x="95" y="285" text-anchor="middle" class="dg-text" font-size="11">Stack</text>
+          <text x="34" y="30" text-anchor="end" class="dg-text" font-size="9">0KB</text>
+          <text x="34" y="296" text-anchor="end" class="dg-text" font-size="9">16KB</text>
+
+          <!-- Physical memory -->
+          <text id="anim8d2_pm" x="400" y="16" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">Physical Memory</text>
+          <rect id="anim8d2_os" x="345" y="24" width="110" height="70" rx="3" fill="var(--ku)" opacity="0.55"/>
+          <text id="anim8d2_osl" x="400" y="62" text-anchor="middle" fill="#fff" font-size="11">Operating System</text>
+          <rect x="345" y="94" width="110" height="44" class="dg-box" opacity="0.45"/>
+          <text x="400" y="120" text-anchor="middle" class="dg-text" font-size="10">(not in use)</text>
+          <rect id="anim8d2_sp" x="345" y="138" width="110" height="22" rx="3" class="dg-box"/>
+          <text id="anim8d2_spl" x="400" y="154" text-anchor="middle" class="dg-text" font-size="10">Stack</text>
+          <rect x="345" y="160" width="110" height="30" class="dg-box" opacity="0.45"/>
+          <text x="400" y="180" text-anchor="middle" class="dg-text" font-size="10">(not in use)</text>
+          <rect id="anim8d2_cp" x="345" y="190" width="110" height="22" rx="3" class="dg-accent" opacity="0.85"/>
+          <text id="anim8d2_cpl" x="400" y="206" text-anchor="middle" fill="#fff" font-size="10">Code</text>
+          <rect id="anim8d2_hp" x="345" y="212" width="110" height="22" class="dg-box"/>
+          <text id="anim8d2_hpl" x="400" y="228" text-anchor="middle" class="dg-text" font-size="10">Heap</text>
+          <rect x="345" y="234" width="110" height="62" class="dg-box" opacity="0.45"/>
+          <text x="400" y="270" text-anchor="middle" class="dg-text" font-size="10">(not in use)</text>
+          <text x="339" y="30" text-anchor="end" class="dg-text" font-size="9">0KB</text>
+          <text x="339" y="100" text-anchor="end" class="dg-text" font-size="9">16KB</text>
+          <text id="anim8d2_l28" x="339" y="155" text-anchor="end" class="dg-text" font-size="9">28KB</text>
+          <text id="anim8d2_l32" x="339" y="206" text-anchor="end" class="dg-text" font-size="9">32KB</text>
+          <text id="anim8d2_l34" x="339" y="234" text-anchor="end" class="dg-text" font-size="9">34KB</text>
+          <text x="339" y="296" text-anchor="end" class="dg-text" font-size="9">48KB</text>
+
+          <!-- mapping arrows -->
+          <line id="anim8d2_arrC" x1="150" y1="37" x2="345" y2="201" class="dg-line" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a3)"/>
+          <line id="anim8d2_arrH" x1="150" y1="103" x2="345" y2="223" class="dg-line" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a3)"/>
+          <line id="anim8d2_arrS" x1="150" y1="281" x2="345" y2="149" class="dg-line" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a3)"/>
+          <defs><marker id="a3" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--ku)"/></marker></defs>
+        </svg>
+        <figcaption>그림 2. 세 세그먼트가 물리 메모리의 서로 다른 위치(Code 32K, Heap 34K, Stack 28K)에 흩어져 배치된다. 사이의 free는 물리 메모리에 올리지 않는다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim8d2P">▶ 동작 보기</button><button class="btn ghost" id="anim8d2R">↺</button></div>
+      <div class="dg-cap" id="anim8d2C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim8d2"); if(!svg) return;
+        var steps=[
+          {ids:["anim8d2_as","anim8d2_cs","anim8d2_csl","anim8d2_hs","anim8d2_hsl","anim8d2_ss","anim8d2_ssl","anim8d2_freel"], cap:"주소 공간(address space)에는 code · heap · stack 세 세그먼트가 있고, 그 사이는 거대한 (free) 빈 공간이다."},
+          {ids:["anim8d2_cs","anim8d2_csl","anim8d2_arrC","anim8d2_cp","anim8d2_cpl","anim8d2_l32"], cap:"Code 세그먼트를 물리 메모리(physical memory)의 base=32K 위치에 배치한다."},
+          {ids:["anim8d2_hs","anim8d2_hsl","anim8d2_arrH","anim8d2_hp","anim8d2_hpl","anim8d2_l34"], cap:"Heap 세그먼트를 base=34K 위치에 배치한다 — code 바로 뒤가 아니어도 무방하다."},
+          {ids:["anim8d2_ss","anim8d2_ssl","anim8d2_arrS","anim8d2_sp","anim8d2_spl","anim8d2_l28"], cap:"Stack 세그먼트를 base=28K 위치에 배치한다. 세 세그먼트가 서로 다른 곳에 흩어진다."},
+          {ids:["anim8d2_freel","anim8d2_asfree1","anim8d2_asfree2"], cap:"주소 공간 사이의 (free) 빈 공간은 물리 메모리에 올리지 않는다 → sparse allocation으로 낭비 제거."}
+        ];
+        var cap=document.getElementById("anim8d2C"), play=document.getElementById("anim8d2P"), rst=document.getElementById("anim8d2R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+      <div class="callout tip"><span class="h">핵심 공식</span> <strong>physical address = offset + base</strong>, 그리고 <strong>offset = virtual address − (segment의 시작 가상 주소)</strong>. 두 식이 이 강의의 전부라고 해도 과언이 아니다.</div>
+
+      <h2>3. 주소 변환 <span class="en">Address Translation</span></h2>
+      <p>가상 주소를 그대로 “virtual address + base” 하면 <strong>안 된다.</strong> 먼저 세그먼트 안에서의 <strong>offset</strong>을 구하고, 거기에 base를 더해야 한다.</p>
+
+      <h3>3.1 예제 A — Code 세그먼트, VA 100</h3>
+      <p>code 세그먼트는 주소 공간의 <strong>가상 주소 0</strong>에서 시작한다. 따라서 VA 100의 offset은 그대로 <code>100</code>.</p>
+      <div class="card">
+        <p style="margin:0">offset = 100 − 0 = <strong>100</strong><br>
+        physical = offset + base = 100 + 32K = <strong style="color:var(--ku)">32868</strong> (= 100 + 32768)</p>
+      </div>
+
+      <h3>3.2 예제 B — Heap 세그먼트, VA 4200</h3>
+      <p>heap 세그먼트는 주소 공간의 <strong>가상 주소 4096</strong>에서 시작한다(4KB). 그래서 VA 4200을 그냥 base에 더하면 틀린다.</p>
+      <div class="card">
+        <p style="margin:0">offset = 4200 − 4096 = <strong>104</strong><br>
+        physical = offset + base = 104 + 34K = <strong style="color:var(--ku)">34920</strong> (= 104 + 34816)</p>
+      </div>
+      <div class="callout warn"><span class="h">함정</span> <strong>virtual address + base 는 올바른 물리 주소가 아니다.</strong> 만약 4200 + 34816 = 39016 으로 계산하면 오답. 반드시 “시작 가상 주소를 빼서 offset부터” 구해야 한다.</div>
+
+      <figure class="diagram">
+        <svg id="anim8d1" viewBox="0 0 600 230" role="img" aria-label="heap 가상주소 4200을 offset 104로 바꾼 뒤 base를 더하는 과정">
+          <rect id="anim8d1_e1" x="30" y="40" width="150" height="40" rx="4" class="dg-box"/>
+          <text id="anim8d1_e2" x="105" y="58" text-anchor="middle" class="dg-text" font-size="11">VA 4200 (heap)</text>
+          <text x="105" y="74" text-anchor="middle" class="dg-text" font-size="10" font-style="italic">data</text>
+          <text x="105" y="30" text-anchor="middle" class="dg-text" font-size="10">Address Space</text>
+
+          <rect id="anim8d1_e4" x="240" y="40" width="130" height="40" rx="6" fill="none" stroke="var(--ku)" stroke-width="2"/>
+          <text id="anim8d1_e5" x="305" y="56" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">offset =</text>
+          <text id="anim8d1_e6" x="305" y="72" text-anchor="middle" class="dg-text" font-size="12">4200 − 4096 = 104</text>
+          <line id="anim8d1_e3" x1="180" y1="60" x2="240" y2="60" class="dg-line" stroke-width="1.6" marker-end="url(#a4)"/>
+
+          <rect id="anim8d1_e8" x="240" y="120" width="130" height="40" rx="6" fill="none" stroke="var(--ku)" stroke-width="2"/>
+          <text id="anim8d1_e9" x="305" y="136" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">phys =</text>
+          <text id="anim8d1_e10" x="305" y="152" text-anchor="middle" class="dg-text" font-size="12">104 + 34K = 34920</text>
+          <line id="anim8d1_e7" x1="305" y1="80" x2="305" y2="120" class="dg-line" stroke-width="1.6" marker-end="url(#a4)"/>
+
+          <rect id="anim8d1_e12" x="430" y="40" width="140" height="120" rx="4" class="dg-box" opacity="0.5"/>
+          <rect id="anim8d1_e13" x="430" y="80" width="140" height="40" class="dg-accent" opacity="0.4"/>
+          <text x="500" y="64" text-anchor="middle" class="dg-text" font-size="10">Code (32K)</text>
+          <text id="anim8d1_e14" x="500" y="104" text-anchor="middle" class="dg-text" font-size="10">Heap (34K)</text>
+          <text id="anim8d1_e15" x="436" y="78" class="dg-text" font-size="9">34920 →</text>
+          <line id="anim8d1_e11" x1="370" y1="140" x2="430" y2="100" class="dg-line" stroke-width="1.6" marker-end="url(#a4)"/>
+          <text x="500" y="30" text-anchor="middle" class="dg-text" font-size="10">Physical Memory</text>
+          <defs><marker id="a4" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 3. VA 4200 → offset 104 → +34K → 물리 주소 34920. 핵심은 “시작 가상 주소(4096) 빼기”.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim8d1P">▶ 동작 보기</button><button class="btn ghost" id="anim8d1R">↺</button></div>
+      <div class="dg-cap" id="anim8d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim8d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim8d1_e1","anim8d1_e2"], cap:"heap 세그먼트의 가상 주소(virtual address) 4200을 변환하려 한다. 출발은 주소 공간(address space) 속 VA."},
+          {ids:["anim8d1_e3","anim8d1_e4","anim8d1_e5","anim8d1_e6"], cap:"먼저 offset 계산: VA에서 세그먼트 시작 주소(4096)를 뺀다 → offset = 4200 − 4096 = 104."},
+          {ids:["anim8d1_e7","anim8d1_e8","anim8d1_e9","anim8d1_e10"], cap:"offset에 heap의 base(34K)를 더한다 → physical address = 104 + 34K = 34920."},
+          {ids:["anim8d1_e11","anim8d1_e12","anim8d1_e13","anim8d1_e14","anim8d1_e15"], cap:"계산된 물리 주소 34920이 물리 메모리(physical memory)의 Heap 영역(34K~)을 가리킨다."}
+        ];
+        var cap=document.getElementById("anim8d1C"), play=document.getElementById("anim8d1P"), rst=document.getElementById("anim8d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>3.3 Segmentation Fault (out of bounds) <span class="en">Violation</span></h3>
+      <p>heap이 4KB~6KB만 유효한데, <strong>7KB</strong>처럼 heap 끝을 넘어선 <strong>illegal address</strong>를 참조하면 어떻게 될까?</p>
+      <ul>
+        <li>하드웨어가 “이 주소는 세그먼트 <strong>경계를 벗어났다(out of bounds)</strong>”를 감지한다.</li>
+        <li>OS는 <span class="term">segmentation fault</span>(세그멘테이션 오류/위반)를 발생시킨다.</li>
+      </ul>
+      <div class="callout exam"><span class="h">시험 포인트</span> “segfault”라는 이름은 바로 이 <strong>segmentation</strong> 메커니즘에서 유래했다. <strong>offset이 해당 세그먼트의 size(bound)보다 크거나 같으면</strong> → fault. (offset &ge; bound 검사)</div>
+
+      <h2>4. 어느 세그먼트인지 어떻게 아는가 <span class="en">Which Segment?</span></h2>
+      <p>변환을 하려면 먼저 “이 가상 주소가 <strong>code/heap/stack 중 어디</strong>에 속하는가”를 알아야 한다. 그래야 그 세그먼트의 base/size를 골라 쓴다.</p>
+      <div class="card">
+        <p style="margin:0 0 6px"><strong>전체 흐름 (heap, VA 4200 예시):</strong></p>
+        <p style="margin:0">① offset = virtual address − segment start = 4200 − 4096 = <strong>104</strong><br>
+        ② <strong>offset이 size보다 큰가?</strong> 104 &lt; 2K(2048) → 아니오(N)<br>
+        ③ physical = offset + base of segment = 104 + 34K = <strong style="color:var(--ku)">34920</strong> ✅<br>
+        <span class="muted">만약 ②에서 Yes였다면 → <strong>segmentation fault</strong></span></p>
+      </div>
+
+      <h3>4.1 Explicit 방식 — 상위 비트로 세그먼트 선택 <span class="en">Top Bits</span></h3>
+      <p><span class="term">Explicit approach</span>: 가상 주소의 <strong>top few bits(상위 몇 비트)</strong>로 주소 공간을 세그먼트로 쪼갠다. 14비트 가상 주소에서 <strong>상위 2비트 = 세그먼트 선택</strong>, 나머지 12비트 = offset.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Segment</th><th class="c">bits (상위 2비트)</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">Code</td><td class="mono c">00</td></tr>
+            <tr><td class="mono" style="color:var(--ku)">Heap</td><td class="mono c" style="color:var(--ku)">01</td></tr>
+            <tr><td class="mono">— (unused)</td><td class="mono c">10</td></tr>
+            <tr><td class="mono">Stack</td><td class="mono c">11</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 620 150" role="img" aria-label="14비트 가상주소에서 상위 2비트는 세그먼트, 하위 12비트는 offset">
+          <text x="20" y="30" class="dg-text" font-size="11">VA 4200 =</text>
+          <!-- 14 bit boxes -->
+          <g font-family="var(--mono)">
+          <!-- bit numbers -->
+          <text x="100" y="22" class="dg-text" font-size="9">13</text>
+          <text x="135" y="22" class="dg-text" font-size="9">12</text>
+          <text x="170" y="22" class="dg-text" font-size="9">11</text>
+          <text x="205" y="22" class="dg-text" font-size="9">10</text>
+          <text x="243" y="22" class="dg-text" font-size="9">9</text>
+          <text x="278" y="22" class="dg-text" font-size="9">8</text>
+          <text x="313" y="22" class="dg-text" font-size="9">7</text>
+          <text x="348" y="22" class="dg-text" font-size="9">6</text>
+          <text x="383" y="22" class="dg-text" font-size="9">5</text>
+          <text x="418" y="22" class="dg-text" font-size="9">4</text>
+          <text x="453" y="22" class="dg-text" font-size="9">3</text>
+          <text x="488" y="22" class="dg-text" font-size="9">2</text>
+          <text x="523" y="22" class="dg-text" font-size="9">1</text>
+          <text x="558" y="22" class="dg-text" font-size="9">0</text>
+          </g>
+          <!-- boxes with bits 01000001101000 -->
+          <g>
+            <rect x="92" y="30" width="35" height="34" class="dg-accent" opacity="0.8"/>
+            <rect x="127" y="30" width="35" height="34" class="dg-accent" opacity="0.8"/>
+            <rect x="162" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="197" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="232" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="267" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="302" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="337" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="372" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="407" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="442" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="477" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="512" y="30" width="35" height="34" class="dg-box"/>
+            <rect x="547" y="30" width="35" height="34" class="dg-box"/>
+          </g>
+          <g font-family="var(--mono)" font-size="13" font-weight="700">
+            <text x="109" y="52" text-anchor="middle" fill="#fff">0</text>
+            <text x="144" y="52" text-anchor="middle" fill="#fff">1</text>
+            <text x="179" y="52" text-anchor="middle" class="dg-text">0</text>
+            <text x="214" y="52" text-anchor="middle" class="dg-text">0</text>
+            <text x="249" y="52" text-anchor="middle" class="dg-text">0</text>
+            <text x="284" y="52" text-anchor="middle" class="dg-text">0</text>
+            <text x="319" y="52" text-anchor="middle" class="dg-text">0</text>
+            <text x="354" y="52" text-anchor="middle" class="dg-text">1</text>
+            <text x="389" y="52" text-anchor="middle" class="dg-text">1</text>
+            <text x="424" y="52" text-anchor="middle" class="dg-text">0</text>
+            <text x="459" y="52" text-anchor="middle" class="dg-text">1</text>
+            <text x="494" y="52" text-anchor="middle" class="dg-text">0</text>
+            <text x="529" y="52" text-anchor="middle" class="dg-text">0</text>
+            <text x="564" y="52" text-anchor="middle" class="dg-text">0</text>
+          </g>
+          <!-- brackets -->
+          <path d="M92,72 L92,82 L162,82 L162,72" fill="none" stroke="var(--ku)" stroke-width="1.6"/>
+          <text x="127" y="100" text-anchor="middle" class="dg-text" font-size="11" fill="var(--ku)" font-weight="700">Segment = 01 (Heap)</text>
+          <path d="M162,72 L162,82 L582,82 L582,72" fill="none" stroke="var(--text-soft)" stroke-width="1.6"/>
+          <text x="372" y="100" text-anchor="middle" class="dg-text" font-size="11">Offset (12 bits)</text>
+          <text x="372" y="124" text-anchor="middle" class="dg-text" font-size="10" font-style="italic">하위 12비트 = 0000 0110 1000 = 104</text>
+        </svg>
+        <figcaption>그림 4. VA 4200 = <code>01000001101000</code>. 상위 2비트 <code>01</code>=heap, 하위 12비트=offset(104). 비트만 보고 세그먼트와 offset이 한 번에 나온다.</figcaption>
+      </figure>
+
+      <h3>4.2 하드웨어 알고리즘 (의사코드) <span class="en">Hardware Pseudocode</span></h3>
+      <pre class="code"><span class="ln">1</span><span class="cmt">// get top 2 bits of 14-bit VA</span>
+<span class="ln">2</span>Segment = (VirtualAddress & SEG_MASK) >> SEG_SHIFT
+<span class="ln">3</span><span class="cmt">// now get offset</span>
+<span class="ln">4</span>Offset  = VirtualAddress & OFFSET_MASK
+<span class="ln">5</span><span class="kw">if</span> (Offset >= Bounds[Segment])
+<span class="ln">6</span>    <span class="fn">RaiseException</span>(PROTECTION_FAULT)   <span class="cmt">// out of bounds!</span>
+<span class="ln">7</span><span class="kw">else</span>
+<span class="ln">8</span>    PhysAddr = Base[Segment] + Offset
+<span class="ln">9</span>    Register = <span class="fn">AccessMemory</span>(PhysAddr)</pre>
+      <div class="grid cols-3">
+        <div class="concept"><div class="t">SEG_MASK</div><code>0x3000</code><br><span class="mono" style="font-size:12px">11000000000000</span><br>상위 2비트만 추출</div>
+        <div class="concept"><div class="t">SEG_SHIFT</div><code>12</code><br>추출한 2비트를 맨 아래로 내려 세그먼트 번호(0~3)로 만듦</div>
+        <div class="concept"><div class="t">OFFSET_MASK</div><code>0xFFF</code><br><span class="mono" style="font-size:12px">00111111111111</span><br>하위 12비트만 추출</div>
+      </div>
+      <div class="callout note"><span class="h">왜 이렇게?</span> <code>&amp; SEG_MASK</code>로 상위 2비트만 남기고, <code>&gt;&gt; SEG_SHIFT(12)</code>로 0~3 범위 인덱스를 얻어 <code>Base[]</code>/<code>Bounds[]</code> 배열을 참조한다. offset은 <code>&amp; OFFSET_MASK</code>로 하위 12비트만 떼면 끝. 12비트 offset이므로 한 세그먼트 최대 크기는 2<sup>12</sup> = <strong>4KB</strong>.</div>
+
+      <h2>5. 인터랙티브: 세그먼트 주소 변환기 <span class="en">Interactive</span></h2>
+      <p>아래 시뮬레이터에 14비트 가상 주소를 넣으면, 하드웨어가 하는 일을 그대로 따라간다: 상위 2비트로 세그먼트 선택 → offset 추출(<strong>stack은 음수 방향</strong>으로 보정) → bound 검사 → 물리 주소 계산. 기준 표(Code 32K/2K, Heap 34K/2K, Stack 28K/2K, 음수 성장)를 사용한다.</p>
+
+      <div class="sim" id="seg-sim">
+        <div class="sim-title">Segment Address Translator</div>
+        <div class="sim-sub">14-bit VA → 상위 2비트(00 code · 01 heap · 11 stack) + 하위 12비트 offset. Stack은 "거꾸로 자람"이라 음수 offset으로 변환.</div>
+        <div class="range-row" style="flex-wrap:wrap;gap:14px">
+          <label>가상 주소(VA):
+            <input type="number" id="seg-va" value="4200" min="0" max="16383" style="width:110px;margin-left:6px;padding:7px 9px;border-radius:9px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text);font-family:var(--mono)">
+          </label>
+          <span class="muted" style="font-size:12.5px">예시: <code>100</code>(code) · <code>4200</code>(heap) · <code>7168</code>(7KB, heap 범위초과) · <code>15360</code>(15KB, stack)</span>
+        </div>
+        <div id="seg-bits" style="font-family:var(--mono);font-size:13px;margin:12px 0;letter-spacing:1px"></div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="seg-name" style="font-size:18px">—</div><div class="l">Segment</div></div>
+          <div class="stat"><div class="v" id="seg-off">—</div><div class="l">Offset (보정 후)</div></div>
+          <div class="stat"><div class="v" id="seg-base">—</div><div class="l">Base</div></div>
+          <div class="stat"><div class="v" id="seg-phys">—</div><div class="l">Physical Addr</div></div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="seg-go">▶ 변환</button>
+          <button class="btn ghost" id="seg-ex1">Code (100)</button>
+          <button class="btn ghost" id="seg-ex2">Heap (4200)</button>
+          <button class="btn ghost" id="seg-ex3">Stack (15360)</button>
+          <button class="btn ghost" id="seg-ex4">Fault (7168)</button>
+        </div>
+        <div class="log" id="seg-log">VA를 입력하고 "변환"을 누르세요.</div>
+      </div>
+      <div class="callout tip"><span class="h">직접 확인</span> <code>15360</code>(=15KB)을 넣어 보면 stack의 음수 보정으로 <strong>27KB(27648)</strong>가 나오고, <code>7168</code>(=7KB)은 heap 범위(4KB~6KB)를 넘어 <strong>segmentation fault</strong>가 뜬다. 6.2절에서 stack 계산을 손으로 따라가 보자.</div>
+
+      <h2>6. 스택 세그먼트 — 거꾸로 자란다 <span class="en">Stack Grows Backward</span></h2>
+      <p>code/heap은 주소가 <strong>커지는 방향(positive)</strong>으로 자라지만, <strong>stack은 거꾸로(backward, negative)</strong> 자란다. 그래서 변환에 <strong>추가 하드웨어 지원</strong>이 필요하다.</p>
+      <ul>
+        <li>하드웨어가 세그먼트가 <strong>어느 방향으로 자라는지</strong>를 검사해야 한다.</li>
+        <li>방향 비트 <strong>Grows Positive?</strong>: <strong>1 = 양(positive) 방향</strong>, <strong>0 = 음(negative) 방향</strong>.</li>
+      </ul>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Segment</th><th class="c">Base</th><th class="c">Size</th><th class="c">Grows Positive?</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">Code</td><td class="mono c">32K</td><td class="mono c">2K</td><td class="c">1</td></tr>
+            <tr><td class="mono">Heap</td><td class="mono c">34K</td><td class="mono c">2K</td><td class="c">1</td></tr>
+            <tr><td class="mono" style="color:var(--ku)">Stack</td><td class="mono c">28K</td><td class="mono c">2K</td><td class="c" style="color:var(--ku)">0</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>6.1 물리 메모리에서의 모습</h3>
+      <p>stack의 base는 28KB이고, <strong>아래(작은 주소) 방향</strong>으로 자란다(예: 28KB → 26KB). 즉 stack이 차지하는 물리 영역은 base보다 <strong>작은 주소 쪽</strong>에 있다.</p>
+
+      <h3>6.2 음수 offset 워크드 예제 <span class="en">Worked Example</span></h3>
+      <p>가상 주소 <strong>15KB</strong>를 stack 세그먼트로 변환해 보자. (15KB = 15360)</p>
+      <div class="card">
+        <p style="margin:0 0 6px"><strong>① 비트 분해:</strong> 15KB = <code>11 1100 0000 0000</code></p>
+        <ul style="margin:6px 0">
+          <li>상위 2비트 = <code>11</code> → <strong>Stack</strong> 선택</li>
+          <li>하위 12비트(raw offset) = <code>1100 0000 0000</code> = <strong>3KB</strong></li>
+        </ul>
+        <p style="margin:6px 0"><strong>② 최대 세그먼트 크기:</strong> 12비트 offset이므로 max segment size = 2<sup>12</sup> = <strong>4KB</strong></p>
+        <p style="margin:6px 0"><strong>③ 음수 offset 보정:</strong> Correct negative offset = raw offset − max size = 3KB − 4KB = <strong style="color:var(--ku)">−1KB</strong></p>
+        <p style="margin:6px 0"><strong>④ 물리 주소:</strong> physical = base + (negative offset) = 28KB + (−1KB) = <strong style="color:var(--ku)">27KB</strong> (= 27648)</p>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> 음수 성장 세그먼트의 변환 공식: <strong>실제 offset = (하위비트로 읽은 raw offset) − (최대 세그먼트 크기)</strong>, 그 뒤 <strong>physical = base + 실제 offset</strong>. 여기서 max size는 offset 비트 수로 결정(12비트 → 4KB). 부호 있는 음수 offset이라는 점이 핵심.</div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 560 200" role="img" aria-label="stack 음수 offset 계산: 28K base에서 1K 아래로 = 27K">
+          <rect x="60" y="30" width="120" height="50" class="dg-box" opacity="0.45"/>
+          <text x="120" y="58" text-anchor="middle" class="dg-text" font-size="10">(not in use)</text>
+          <line x1="120" y1="78" x2="120" y2="42" class="dg-line" stroke-width="2" marker-end="url(#a5)"/>
+          <rect x="60" y="80" width="120" height="30" rx="3" class="dg-accent" opacity="0.55"/>
+          <text x="120" y="99" text-anchor="middle" fill="#fff" font-size="11">Stack</text>
+          <rect x="60" y="110" width="120" height="50" class="dg-box" opacity="0.45"/>
+          <text x="120" y="138" text-anchor="middle" class="dg-text" font-size="10">(not in use)</text>
+          <text x="54" y="84" text-anchor="end" class="dg-text" font-size="10">28KB (base)</text>
+          <text x="54" y="114" text-anchor="end" class="dg-text" font-size="10">26KB</text>
+          <text x="190" y="98" class="dg-text" font-size="10">↑ 27KB = 결과</text>
+          <text x="120" y="20" text-anchor="middle" class="dg-text" font-size="10">Physical Memory</text>
+
+          <g transform="translate(290,40)">
+            <text x="0" y="10" class="dg-text" font-size="12">raw offset = 3KB</text>
+            <text x="0" y="34" class="dg-text" font-size="12">max size  = 4KB</text>
+            <text x="0" y="58" class="dg-text" font-size="12" font-weight="700" fill="var(--ku)">neg offset = 3 − 4 = −1KB</text>
+            <line x1="0" y1="70" x2="220" y2="70" class="dg-line"/>
+            <text x="0" y="92" class="dg-text" font-size="12" font-weight="700" fill="var(--ku)">phys = 28K + (−1K) = 27KB</text>
+          </g>
+          <defs><marker id="a5" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 5. Stack(base 28K, 음수 성장). raw offset 3KB → 보정 −1KB → 물리 27KB. 화살표가 위(작은 주소)로 향하는 점에 주목.</figcaption>
+      </figure>
+
+      <h2>7. 공유와 보호 비트 <span class="en">Sharing &amp; Protection Bits</span></h2>
+      <p>세그먼트는 <strong>서로 다른 프로세스의 주소 공간 사이에서 공유(shared)</strong>될 수 있다.</p>
+      <ul>
+        <li><strong>Code sharing</strong>(코드 공유)은 오늘날에도 여전히 쓰인다(예: 공유 라이브러리).</li>
+        <li>단, 공유되는 <strong>code segment는 read-only(읽기 전용)</strong>여야 안전하다.</li>
+        <li>이를 위해 <strong>추가 하드웨어 지원 = protection bits(보호 비트)</strong>가 필요하다.</li>
+        <li>세그먼트마다 <strong>read / write / execute</strong> 권한을 나타내는 비트를 둔다.</li>
+      </ul>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Segment</th><th class="c">Base</th><th class="c">Size</th><th class="c">Grows Positive?</th><th>Protection</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">Code</td><td class="mono c">32K</td><td class="mono c">2K</td><td class="c">1</td><td class="mono">Read-Execute</td></tr>
+            <tr><td class="mono">Heap</td><td class="mono c">34K</td><td class="mono c">2K</td><td class="c">1</td><td class="mono">Read-Write</td></tr>
+            <tr><td class="mono">Stack</td><td class="mono c">28K</td><td class="mono c">2K</td><td class="c">0</td><td class="mono">Read-Write</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note"><span class="h">왜 code는 Read-Execute?</span> 코드는 실행은 하되 보통 수정하지 않는다. read-only(write 금지)로 두면 여러 프로세스가 같은 물리 코드 프레임을 <strong>안전하게 공유</strong>할 수 있다. 누가 코드에 write를 시도하면 보호 비트 위반으로 fault.</div>
+
+      <h2>8. Coarse-grained vs Fine-grained <span class="en">Granularity</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Coarse-Grained <small>거친 입도</small></div>
+          세그먼트를 <strong>적은 수</strong>로만 둠 (예: code, heap, stack 3개).
+          <strong>단순하고 효율적</strong>이지만 <strong>유연성이 제한</strong>적이다.</div>
+        <div class="concept"><div class="t">Fine-Grained <small>세밀한 입도</small></div>
+          주소 공간을 <strong>더 유연하게</strong> 많은 세그먼트로(예: 함수나 자료구조 단위). 일부 초기 시스템에서 사용.</div>
+      </div>
+      <ul>
+        <li>fine-grained로 <strong>많은 세그먼트</strong>를 지원하려면 <strong>segment table(세그먼트 테이블)</strong>이라는 하드웨어 지원이 필요하다.</li>
+        <li>문제: <strong>세그먼트 테이블이 커질 수 있다.</strong></li>
+      </ul>
+      <div class="callout tip"><span class="h">정리</span> coarse = 적은 수 + 레지스터 몇 개로 충분(단순/빠름). fine = 많은 수 + 메모리에 큰 세그먼트 테이블 필요(유연하지만 비쌈).</div>
+
+      <h2>9. OS 지원: 단편화 <span class="en">Fragmentation</span></h2>
+
+      <h3>9.1 내부 단편화 <span class="en">Internal Fragmentation</span></h3>
+      <p><span class="term">Internal fragmentation</span>(내부 단편화)는 <strong>고정 크기(fixed-size) 메모리 블록</strong>을 할당할 때 발생한다.</p>
+      <ul>
+        <li>프로세스에 <strong>실제 필요보다 큰 고정 크기 블록</strong>을 주면, 남는 <strong>안 쓰는 공간이 낭비</strong>된다.</li>
+        <li>즉 “블록 <strong>내부(internal)</strong>”에 버려지는 공간이 생긴다.</li>
+      </ul>
+
+      <h3>9.2 외부 단편화 <span class="en">External Fragmentation</span></h3>
+      <p><span class="term">External fragmentation</span>(외부 단편화): 남은 메모리의 <strong>총합</strong>은 요청보다 큰데, <strong>연속(contiguous)</strong>이 아니라서 할당할 수 없는 상황.</p>
+      <ul>
+        <li>자투리 빈 블록들이 흩어져 있어 <strong>활용하지 못해</strong> 메모리가 낭비된다.</li>
+        <li>세그먼테이션은 세그먼트 크기가 제각각이라 내부 단편화는 크게 줄이지만, <strong>외부 단편화는 여전히 존재</strong>한다.</li>
+      </ul>
+      <div class="card">
+        <p style="margin:0"><strong>슬라이드 예시:</strong> 물리 메모리에 빈 공간 조각이 흩어져 총 <strong>24KB free</strong>가 있다. 그런데 <strong>한 덩어리로 연속된 공간이 아니다.</strong> 그래서 OS는 <strong>20KB 요청을 만족시킬 수 없다.</strong> (24KB &gt; 20KB인데도!)</p>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 560 270" role="img" aria-label="흩어진 빈 공간 때문에 20KB 연속 요청을 만족 못하는 외부 단편화">
+          <text x="110" y="16" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">Not compacted</text>
+          <rect x="55" y="24" width="120" height="40" rx="3" fill="var(--ku)" opacity="0.5"/>
+          <text x="115" y="48" text-anchor="middle" fill="#fff" font-size="10">Operating System</text>
+          <rect x="55" y="64" width="120" height="34" class="dg-box" opacity="0.45"/>
+          <text x="115" y="85" text-anchor="middle" class="dg-text" font-size="10">(not in use) 8KB</text>
+          <rect x="55" y="98" width="120" height="30" class="dg-box"/>
+          <text x="115" y="117" text-anchor="middle" class="dg-text" font-size="10">Allocated</text>
+          <rect x="55" y="128" width="120" height="30" class="dg-box" opacity="0.45"/>
+          <text x="115" y="147" text-anchor="middle" class="dg-text" font-size="10">(not in use) 8KB</text>
+          <rect x="55" y="158" width="120" height="30" class="dg-box"/>
+          <text x="115" y="177" text-anchor="middle" class="dg-text" font-size="10">Allocated</text>
+          <rect x="55" y="188" width="120" height="42" class="dg-box" opacity="0.45"/>
+          <text x="115" y="213" text-anchor="middle" class="dg-text" font-size="10">(not in use) 8KB</text>
+          <rect x="55" y="230" width="120" height="28" class="dg-box"/>
+          <text x="115" y="248" text-anchor="middle" class="dg-text" font-size="10">Allocated</text>
+
+          <!-- request -->
+          <rect x="360" y="110" width="150" height="50" rx="6" fill="none" stroke="var(--warn)" stroke-width="2"/>
+          <text x="435" y="132" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Process A 요청</text>
+          <text x="435" y="150" text-anchor="middle" class="dg-text" font-size="12">20KB (연속)</text>
+          <text x="285" y="86" text-anchor="middle" fill="var(--warn)" font-size="20" font-weight="800">✕</text>
+          <text x="285" y="146" text-anchor="middle" fill="var(--warn)" font-size="20" font-weight="800">✕</text>
+          <text x="285" y="214" text-anchor="middle" fill="var(--warn)" font-size="20" font-weight="800">✕</text>
+          <line x1="175" y1="81" x2="270" y2="120" class="dg-line" stroke-width="1.3" marker-end="url(#a6)"/>
+          <line x1="175" y1="143" x2="270" y2="135" class="dg-line" stroke-width="1.3" marker-end="url(#a6)"/>
+          <line x1="175" y1="209" x2="270" y2="150" class="dg-line" stroke-width="1.3" marker-end="url(#a6)"/>
+          <text x="360" y="195" class="dg-text" font-size="11" fill="var(--warn)">8+8+8 = 24KB free 인데도</text>
+          <text x="360" y="212" class="dg-text" font-size="11" fill="var(--warn)">연속이 아니라 20KB 불가</text>
+          <defs><marker id="a6" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 6. 외부 단편화. 빈 8KB 조각이 3개(총 24KB) 있지만 흩어져 있어 20KB 연속 요청을 못 채운다.</figcaption>
+      </figure>
+
+      <h3>9.3 Compaction (압축) <span class="en">Compaction</span></h3>
+      <p><span class="term">Compaction</span>(압축/재배치): 물리 메모리에 흩어진 세그먼트들을 <strong>재배열(rearrange)</strong>해서 빈 공간을 한 덩어리로 모으는 것.</p>
+      <p>하지만 compaction은 <strong>비싸다(costly)</strong>:</p>
+      <ol>
+        <li><strong>Stop</strong> — 실행 중인 프로세스를 멈춘다.</li>
+        <li><strong>Copy</strong> — 데이터를 다른 곳으로 복사한다.</li>
+        <li><strong>Change</strong> — 세그먼트 레지스터(base) 값을 새 위치로 바꾼다.</li>
+      </ol>
+      <div class="callout warn"><span class="h">주의</span> compaction 후에는 흩어진 free가 한 덩어리(예: 큰 연속 free 영역)로 모여 20KB 요청을 만족할 수 있게 된다. 하지만 메모리 복사 비용이 커서 자주 하기 어렵다.</div>
+
+      <h2>10. 장단점 정리 <span class="en">Pros &amp; Cons</span></h2>
+      <div class="two-col">
+        <div class="card">
+          <h4 style="color:var(--tip)">Pros (장점)</h4>
+          <ul style="margin:0">
+            <li>주소 공간의 <strong>sparse allocation(희소 할당)</strong>을 가능하게 함 — stack과 heap이 <strong>독립적으로 성장</strong>, 사이의 free는 물리 메모리에 안 올림.</li>
+            <li><strong>내부 단편화가 적다.</strong></li>
+            <li><strong>빠르고, 쉽고, 하드웨어에 잘 맞는다</strong>(fast, easy, well-suited to hardware).</li>
+            <li><strong>세그먼트 공유가 쉽다</strong> — 여러 프로세스가 같은 base/bound 쌍을 공유, 세그먼트 단위 코드 공유(공유 라이브러리).</li>
+            <li>각 세그먼트의 <strong>동적 재배치(dynamic relocation)</strong> 지원.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4 style="color:var(--warn)">Cons (단점)</h4>
+          <ul style="margin:0">
+            <li>각 세그먼트는 <strong>연속(contiguously)</strong>으로 할당돼야 한다 → <strong>외부 단편화(external fragmentation)</strong>.</li>
+            <li>큰 세그먼트를 담을 <strong>충분한 연속 물리 메모리가 없을 수</strong> 있다.</li>
+            <li>여전히 <strong>충분히 유연하지 못하다</strong> — 크지만 드문드문 쓰이는(sparsely-used) heap이 하나의 논리 세그먼트라면, <strong>그 heap 전체가 통째로 메모리에 있어야</strong> 한다.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout note"><span class="h">다음 강의로 연결</span> 마지막 단점(“sparse한 큰 세그먼트도 통째로 올려야 함”)이 바로 <strong>paging</strong>(페이징)이 등장하는 이유다. 고정 크기 페이지로 나누면 연속 할당 요구와 외부 단편화가 사라진다.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>왜 필요한가</td><td>base/bound 한 쌍은 주소 공간 중간의 free까지 물리 메모리에 올려 낭비 + 큰 주소 공간 비유연.</td></tr>
+            <tr><td>Segmentation</td><td>code·heap·stack을 따로 떼어 <strong>세그먼트마다 base/bound</strong>를 둠. 물리 메모리 여러 곳에 흩어 배치.</td></tr>
+            <tr><td>주소 변환</td><td>offset = VA − seg start, physical = offset + base. (VA + base는 오답)</td></tr>
+            <tr><td>세그먼트 선택</td><td>상위 2비트로 선택(00 code/01 heap/11 stack), 하위 12비트 offset. SEG_MASK 0x3000, SHIFT 12, OFFSET_MASK 0xFFF.</td></tr>
+            <tr><td>Bound 검사</td><td>offset &ge; bound → <strong>segmentation fault</strong>(out of bounds).</td></tr>
+            <tr><td>Stack</td><td>음수 성장. 실제 offset = raw − max size(4KB). 예: 15KB → 28K + (3K−4K) = 27K.</td></tr>
+            <tr><td>보호/공유</td><td>protection bits(R/W/X). code는 Read-Execute → 읽기전용 공유 가능.</td></tr>
+            <tr><td>입도</td><td>coarse(소수, 단순/빠름) vs fine(다수, segment table 필요).</td></tr>
+            <tr><td>단편화</td><td>내부=고정블록 내부 낭비, 외부=흩어진 free라 연속 요청 불가. compaction(stop/copy/change)으로 완화(비쌈).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>Segment 표가 Heap base=34K, size=2K, 시작 가상 주소=4096일 때, 가상 주소 4200의 물리 주소는?</div>
+        <button class="opt">39016 (= 4200 + 34816)</button>
+        <button class="opt" data-correct="1">34920 (= 104 + 34816)</button>
+        <button class="opt">34816</button>
+        <button class="opt">4200</button>
+        <div class="explain"><span class="h">해설</span> 먼저 offset = 4200 − 4096 = 104. 그 다음 physical = offset + base = 104 + 34K = 34920. “VA + base = 4200 + 34816”은 흔한 오답(시작 가상 주소를 빼지 않은 것).</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>14비트 가상 주소에서 상위 2비트로 세그먼트를 고른다. SEG_MASK와 SEG_SHIFT 값으로 옳은 것은?</div>
+        <button class="opt">SEG_MASK=0xFFF, SEG_SHIFT=2</button>
+        <button class="opt" data-correct="1">SEG_MASK=0x3000, SEG_SHIFT=12</button>
+        <button class="opt">SEG_MASK=0xC000, SEG_SHIFT=14</button>
+        <button class="opt">SEG_MASK=0x0FFF, SEG_SHIFT=12</button>
+        <div class="explain"><span class="h">해설</span> 14비트 중 상위 2비트(비트 13,12)를 추출하는 마스크가 0x3000(=11000000000000), 이를 0~3으로 내리려면 12칸 시프트. OFFSET_MASK는 하위 12비트 0xFFF.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>Stack(base 28K, 음수 성장, 12비트 offset)에서 가상 주소 15KB(raw offset 3KB)의 물리 주소는?</div>
+        <button class="opt">31KB (= 28K + 3K)</button>
+        <button class="opt" data-correct="1">27KB (= 28K + (3K − 4K))</button>
+        <button class="opt">25KB</button>
+        <button class="opt">segmentation fault</button>
+        <div class="explain"><span class="h">해설</span> 음수 성장이므로 실제 offset = raw − max segment size = 3KB − 4KB = −1KB. physical = base + offset = 28K + (−1K) = 27K. 최대 세그먼트 크기 4KB는 12비트 offset에서 나온다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>물리 메모리에 8KB 빈 조각이 3개(총 24KB) 흩어져 있는데 20KB 연속 요청을 거절했다. 이 현상의 이름은?</div>
+        <button class="opt">Internal fragmentation</button>
+        <button class="opt" data-correct="1">External fragmentation</button>
+        <button class="opt">Segmentation fault</button>
+        <button class="opt">Thrashing</button>
+        <div class="explain"><span class="h">해설</span> 총 free(24KB)는 충분하지만 연속(contiguous)이 아니라 못 쓰는 것이 외부 단편화. 내부 단편화는 “할당한 블록 내부”에 남는 낭비(고정 크기 블록)다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>공유 라이브러리처럼 code 세그먼트를 여러 프로세스가 안전하게 공유하려면 protection을 어떻게 둬야 하나?</div>
+        <button class="opt">Read-Write</button>
+        <button class="opt">Write-Execute</button>
+        <button class="opt" data-correct="1">Read-Execute (read-only, write 금지)</button>
+        <button class="opt">권한 비트 불필요</button>
+        <div class="explain"><span class="h">해설</span> 공유되는 code segment는 read-only여야 한다. 슬라이드의 protection 표에서 Code=Read-Execute. write를 금지해야 한 프로세스가 공유 코드를 망가뜨리는 것을 막는다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: “base-and-bound 대비 segmentation이 어떻게 메모리 낭비를 줄이는가? 그 대가(단점)는 무엇인가?”를 3~4문장으로 설명하세요.</summary>
+        <div class="ans">base-and-bound는 주소 공간 전체를 한 연속 영역에 올리므로, code와 stack 사이의 거대한 (free) 공간까지 물리 메모리를 차지해 낭비된다. segmentation은 code·heap·stack을 세그먼트마다 별도 base/bound로 따로 배치해, 사이의 빈 공간을 물리 메모리에 올리지 않는 sparse allocation을 가능하게 한다. 또 세그먼트 단위로 권한(protection bits)을 줄 수 있어 read-only 코드 공유도 쉬워진다. 대가로, 각 세그먼트는 연속으로 할당돼야 하므로 외부 단편화가 생기고, 크지만 드문드문 쓰는 세그먼트라도 통째로 메모리에 있어야 해서 여전히 충분히 유연하지는 않다(→ 이 한계가 paging으로 이어진다).</div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong> 세 유형으로 <strong>영어로</strong> 출제됩니다. 문제는 영어, 해설·모범답안은 이해를 돕기 위해 한국어로 정리했습니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>With a single base-and-bound pair, the large free space between heap and stack still occupies physical memory.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> base/bound 한 쌍은 주소 공간 <strong>전체</strong>를 통째로 올리므로, 중간의 거대한 (free) 빈 공간까지 물리 메모리를 차지해 낭비된다(wasteful). 이것이 segmentation이 등장한 이유다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>To translate a virtual address within a segment, you can simply compute "virtual address + base".</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 먼저 offset = VA − (세그먼트의 시작 가상 주소)를 구한 뒤 physical = offset + base 여야 한다. 예: heap VA 4200은 4200 + 34816(오답)이 아니라 (4200−4096) + 34K = 34920.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>A segmentation fault occurs when the offset is greater than or equal to the segment's bound (size).</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 하드웨어가 offset &ge; bound인지 검사해 경계를 벗어나면(out of bounds) <strong>segmentation fault</strong>를 일으킨다. "segfault"라는 이름이 이 메커니즘에서 유래했다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>Segmentation completely eliminates external fragmentation in physical memory.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 각 세그먼트는 <strong>연속(contiguous)</strong>으로 할당돼야 하므로 <strong>외부 단편화(external fragmentation)</strong>는 여전히 존재한다. segmentation이 줄여 주는 것은 주로 내부 단편화 쪽이다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>A shared code segment should be marked Read-Write so that multiple processes can update it.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 공유되는 code 세그먼트는 <strong>Read-Execute(read-only, write 금지)</strong>여야 안전하게 공유된다. write를 허용하면 한 프로세스가 공유 코드를 망가뜨릴 수 있다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>In segmentation, there is a separate base and <span class="blank" data-a="bound (size)"></span> register for each <span class="blank" data-a="segment"></span>.</li>
+          <li>The physical address is computed as offset + <span class="blank" data-a="base"></span>, where offset = virtual address − the segment's start.</li>
+          <li>In the explicit approach with a 14-bit virtual address, the top <span class="blank" data-a="2"></span> bits select the segment and the lower 12 bits form the <span class="blank" data-a="offset"></span>.</li>
+          <li>Because the offset is 12 bits, the maximum size of a single segment is <span class="blank" data-a="4KB"></span>.</li>
+          <li>The stack segment grows toward <span class="blank" data-a="negative"></span> (smaller) addresses, so its Grows-Positive bit is 0.</li>
+          <li>Rearranging scattered segments to coalesce free space into one contiguous chunk is called <span class="blank" data-a="compaction"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Explain why a single base-and-bound pair is wasteful and not flexible, and how segmentation addresses these problems.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> base-and-bound는 주소 공간 <strong>전체</strong>를 물리 메모리의 한 연속 영역에 통째로 올린다. 그래서 code/heap과 stack 사이의 거대한 (free) 빈 공간까지 물리 메모리를 차지해 <strong>낭비(wasteful)</strong>되고, 주소 공간이 물리 메모리보다 크면 통째로 올릴 수 없어 <strong>유연하지 못하다(not flexible)</strong>.
+          segmentation은 주소 공간을 <strong>code · heap · stack</strong> 논리 세그먼트로 나누고 <strong>세그먼트마다 별도의 base/bound</strong>를 둬서 물리 메모리의 서로 다른 위치에 흩어 배치한다. 덕분에 사이의 빈 공간을 물리 메모리에 올리지 않는 <strong>sparse allocation(희소 할당)</strong>이 가능해진다.
+          <div class="pts"><b>채점 포인트:</b> ① wasteful(중간 free까지 물리 메모리 차지) ② not flexible(주소 공간 &gt; 물리 메모리면 못 올림) ③ 세그먼트별 base/bound로 분리 배치 ④ sparse allocation으로 빈 공간 미적재</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. The stack uses base = 28K, size = 2K, and grows backward. Translate virtual address 15KB (raw offset 3KB) to a physical address, showing each step.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> ① 비트 분해: 15KB = <code>11 1100 0000 0000</code> → 상위 2비트 <code>11</code> = Stack 선택, 하위 12비트(raw offset) = 3KB. ② offset이 12비트이므로 최대 세그먼트 크기(max size) = 2<sup>12</sup> = 4KB. ③ 음수 성장이므로 실제 offset = raw offset − max size = 3KB − 4KB = <strong>−1KB</strong>. ④ physical = base + (실제 offset) = 28K + (−1K) = <strong>27KB</strong>(= 27648). 핵심은 stack이 거꾸로(negative) 자라므로 부호 있는 음수 offset으로 보정한다는 점이다.
+          <div class="pts"><b>채점 포인트:</b> ① 상위 2비트 11 → Stack ② raw offset 3KB 추출 ③ 음수 보정 = 3KB − 4KB = −1KB ④ 물리 주소 = 28K + (−1K) = 27KB</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Distinguish internal fragmentation from external fragmentation, and explain how compaction helps (and why it is costly).</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> <strong>내부 단편화(internal fragmentation)</strong>는 <strong>고정 크기(fixed-size) 블록</strong>을 할당할 때 실제 필요보다 큰 블록을 줘서 블록 <strong>내부</strong>에 쓰지 않는 공간이 낭비되는 것이다. <strong>외부 단편화(external fragmentation)</strong>는 남은 free의 <strong>총합</strong>은 요청보다 큰데 <strong>연속(contiguous)</strong>이 아니라 할당하지 못하는 것이다(예: 8KB 조각 3개 = 24KB free라도 20KB 연속 요청 거절).
+          <strong>compaction(압축)</strong>은 흩어진 세그먼트를 재배열해 빈 공간을 한 덩어리로 모아 외부 단편화를 완화한다. 다만 실행 중 프로세스를 <strong>Stop</strong> → 데이터를 <strong>Copy</strong> → 세그먼트 base 레지스터를 <strong>Change</strong> 해야 해서 메모리 복사 비용이 커 <strong>costly</strong>하다.
+          <div class="pts"><b>채점 포인트:</b> ① 내부=고정 블록 내부 낭비 ② 외부=흩어진 free라 연속 할당 불가(총합은 충분) ③ compaction=재배열로 free 통합 ④ 비용: stop/copy/change</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: Segmentation address translator ---- */
+(function () {
+  var va = document.getElementById("seg-va");
+  var bitsEl = document.getElementById("seg-bits");
+  var log = document.getElementById("seg-log");
+  if (!va) return;
+
+  // base / size per segment (in bytes). 1K = 1024.
+  var K = 1024;
+  var SEG = {
+    0: { name: "Code",  base: 32 * K, size: 2 * K, grows: 1 },
+    1: { name: "Heap",  base: 34 * K, size: 2 * K, grows: 1 },
+    2: { name: "(unused)", base: null, size: 0, grows: 1 },
+    3: { name: "Stack", base: 28 * K, size: 2 * K, grows: 0 }
+  };
+  var MAXSEG = 4 * K;          // 12-bit offset -> 4KB max segment size
+  var OFFSET_MASK = 0xFFF;     // lower 12 bits
+  var SEG_SHIFT = 12;
+
+  function bin14(n) {
+    var s = (n & 0x3FFF).toString(2);
+    while (s.length < 14) s = "0" + s;
+    return s.slice(0, 2) + " " + s.slice(2);
+  }
+  function setStat(id, v) { document.getElementById(id).textContent = v; }
+
+  function run() {
+    var v = parseInt(va.value, 10);
+    if (isNaN(v) || v < 0) { log.textContent = "0 이상의 정수를 입력하세요."; return; }
+    if (v > 0x3FFF) { log.textContent = "14비트 범위(0~16383)를 벗어났습니다."; return; }
+
+    var segIdx = (v >> SEG_SHIFT) & 0x3;     // top 2 bits
+    var rawOff = v & OFFSET_MASK;            // low 12 bits
+    var s = SEG[segIdx];
+    var segBitsStr = ("00" + segIdx.toString(2)).slice(-2);
+
+    bitsEl.innerHTML = "VA " + v + " = <b style='color:var(--ku)'>" + bin14(v).slice(0,2) +
+      "</b> " + bin14(v).slice(3) + "  &nbsp;→&nbsp; seg bits = <b style='color:var(--ku)'>" +
+      segBitsStr + "</b>, raw offset = " + rawOff;
+
+    setStat("seg-name", s.name);
+
+    // unused segment
+    if (s.base === null) {
+      setStat("seg-off", "—"); setStat("seg-base", "—"); setStat("seg-phys", "FAULT");
+      document.getElementById("seg-phys").style.color = "var(--warn)";
+      log.textContent = "세그먼트 비트 " + segBitsStr + " → (unused) 세그먼트. 유효한 매핑이 없어 fault.";
+      return;
+    }
+
+    setStat("seg-base", (s.base / K) + "K");
+
+    if (s.grows === 1) {
+      // positive-growth: offset must be < size
+      setStat("seg-off", rawOff);
+      if (rawOff >= s.size) {
+        setStat("seg-phys", "FAULT");
+        document.getElementById("seg-phys").style.color = "var(--warn)";
+        log.textContent =
+          "[" + s.name + "] offset = " + rawOff + " (raw 하위 12비트)\n" +
+          "bound 검사: offset(" + rawOff + ") >= size(" + s.size + ") → 참\n" +
+          "❌ SEGMENTATION FAULT — out of bounds! (세그먼트 끝을 넘어선 illegal address)";
+      } else {
+        var phys = s.base + rawOff;
+        setStat("seg-phys", phys);
+        document.getElementById("seg-phys").style.color = "var(--ku)";
+        log.textContent =
+          "[" + s.name + "] (positive growth)\n" +
+          "offset = VA & 0xFFF = " + rawOff + "\n" +
+          "bound 검사: offset(" + rawOff + ") < size(" + s.size + ") → OK\n" +
+          "physical = base + offset = " + s.base + " + " + rawOff + " = " + phys +
+          "  (= " + (s.base/K) + "K + " + rawOff + ")";
+      }
+    } else {
+      // negative-growth (stack): true offset = raw - MAXSEG
+      var negOff = rawOff - MAXSEG;          // negative
+      setStat("seg-off", negOff);
+      // valid stack region: base+negOff must lie within [base - size, base)
+      // equivalently: |negOff| <= size  AND negOff < 0
+      var ok = (negOff < 0) && (Math.abs(negOff) <= s.size);
+      if (!ok) {
+        setStat("seg-phys", "FAULT");
+        document.getElementById("seg-phys").style.color = "var(--warn)";
+        log.textContent =
+          "[" + s.name + "] (negative growth)\n" +
+          "raw offset = " + rawOff + ", max size = " + MAXSEG + "\n" +
+          "true offset = raw - maxsize = " + rawOff + " - " + MAXSEG + " = " + negOff + "\n" +
+          "유효 범위(|offset| <= size=" + s.size + ") 벗어남 → ❌ SEGMENTATION FAULT";
+      } else {
+        var pphys = s.base + negOff;
+        setStat("seg-phys", pphys);
+        document.getElementById("seg-phys").style.color = "var(--ku)";
+        log.textContent =
+          "[" + s.name + "] (negative growth, 거꾸로 자람)\n" +
+          "raw offset (하위 12비트) = " + rawOff + " (= " + (rawOff/K) + "K)\n" +
+          "max segment size = " + MAXSEG + " (= 4K, 12비트 offset)\n" +
+          "true offset = raw - maxsize = " + rawOff + " - " + MAXSEG + " = " + negOff + " (= " + (negOff/K) + "K)\n" +
+          "physical = base + offset = " + s.base + " + (" + negOff + ") = " + pphys +
+          "  (= " + (s.base/K) + "K + (" + (negOff/K) + "K) = " + (pphys/K) + "K)";
+      }
+    }
+  }
+
+  document.getElementById("seg-go").onclick = run;
+  va.addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+  document.getElementById("seg-ex1").onclick = function () { va.value = 100;   run(); };
+  document.getElementById("seg-ex2").onclick = function () { va.value = 4200;  run(); };
+  document.getElementById("seg-ex3").onclick = function () { va.value = 15360; run(); };
+  document.getElementById("seg-ex4").onclick = function () { va.value = 7168;  run(); };
+  run();
+})();
+</script>
+</body>
+</html>

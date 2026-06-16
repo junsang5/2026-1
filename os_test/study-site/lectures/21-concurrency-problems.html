@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21. Common Concurrency Problems | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="21-concurrency-problems">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 21</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../21_Common Concurrency Problems.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 21 · Concurrency</div>
+        <h1>Common Concurrency Problems</h1>
+        <div class="ko">동시성 버그 — 데드락(deadlock)과 우선순위 역전(priority inversion)</div>
+        <div class="meta">
+          <span class="chip">데드락 4조건</span>
+          <span class="chip">Prevention · Avoidance · Detection</span>
+          <span class="chip">Banker's Algorithm</span>
+          <span class="chip">Priority Inversion · PIP</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        여러 스레드가 서로가 쥔 자원(resource)을 기다리며 영원히 멈추는 것이 <span class="term">데드락(deadlock)</span>이다.
+        데드락은 <strong>4가지 조건</strong>(mutual exclusion, hold-and-wait, no preemption, circular wait)이 <strong>모두</strong> 성립할 때만 발생하므로,
+        이 중 하나라도 깨면 <strong>예방(prevention)</strong>할 수 있다. 이외에도 런타임에 위험한 요청을 거부하는 <strong>회피(avoidance, Banker's algorithm)</strong>,
+        발생을 허용하고 사후 처리하는 <strong>탐지·복구(detection & recovery)</strong>가 있다. 또 우선순위 스케줄링에서는 높은 우선순위 태스크가 낮은 것에 막히는
+        <span class="term">우선순위 역전(priority inversion)</span>이 생기며, <strong>PIP(우선순위 상속)</strong>로 해결한다.
+      </div>
+
+      <ul class="objectives">
+        <li>데드락이 무엇이며 왜 "사이클(cycle)"의 존재가 핵심인지 설명할 수 있다.</li>
+        <li>데드락 발생의 4가지 필요조건을 나열하고 각 조건을 깨는 예방 기법을 매칭할 수 있다.</li>
+        <li>스케줄링 기반 회피와 Banker's algorithm의 안전성 검사를 직접 손으로 풀 수 있다.</li>
+        <li>탐지·복구 접근의 동작 방식과 적용 상황(예: DBMS, OS reboot)을 설명할 수 있다.</li>
+        <li>우선순위 역전이 일어나는 시나리오를 타임라인으로 그리고 PIP로 해결할 수 있다.</li>
+      </ul>
+
+      <h2>1. 데드락이란 무엇인가 <span class="en">Deadlock Bugs</span></h2>
+      <p><span class="term">데드락(deadlock)</span>은 둘 이상의 스레드(또는 프로세스)가 <strong>서로가 보유한 자원을 기다리며</strong>
+         아무도 진행하지 못하는 상황이다. 각자가 가진 것을 놓지 않고, 상대가 가진 것을 기다리므로 영원히 멈춘다.</p>
+      <div class="callout note"><span class="h">직관: 교차로 그리드락(gridlock)</span> 사방에서 들어온 차들이 교차로 한가운데를 점유한 채 서로의 앞을 막아 누구도 빠져나가지 못하는 상황과 똑같다. 모두가 "내 앞이 비면 가겠다"고 기다리지만, 그 앞은 다른 차가 막고 있다.</div>
+
+      <h3>1.1 핵심은 "사이클(cycle)의 존재" <span class="en">The Presence of a Cycle</span></h3>
+      <p>데드락의 본질은 자원-스레드 의존 관계에 <strong>순환(cycle)</strong>이 생기는 것이다. 가장 단순한 2-스레드 예:</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Thread 1</div>
+          <code>L1</code>을 <strong>holds(보유)</strong>한 상태에서 또 다른 락 <code>L2</code>를 기다린다(<em>wanted by T1</em>).</div>
+        <div class="concept"><div class="t">Thread 2</div>
+          <code>L2</code>를 <strong>holds(보유)</strong>한 상태에서 <code>L1</code>이 풀리기를 기다린다(<em>wanted by T2</em>).</div>
+      </div>
+      <pre class="code"><span class="ln">1</span><span class="cmt">// Thread 1            // Thread 2</span>
+<span class="ln">2</span><span class="fn">lock</span>(L1);            <span class="fn">lock</span>(L2);
+<span class="ln">3</span><span class="fn">lock</span>(L2);            <span class="fn">lock</span>(L1);   <span class="cmt">// ← 서로 상대가 쥔 락을 기다림 → 데드락</span></pre>
+
+      <figure class="diagram">
+        <svg id="anim21d1" viewBox="0 0 560 300" role="img" aria-label="Thread1-L1-Thread2-L2 사이의 보유/대기 사이클">
+          <defs>
+            <marker id="ar1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="var(--ku)"/></marker>
+            <marker id="ar2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="var(--text-soft)"/></marker>
+          </defs>
+          <!-- Thread 1 -->
+          <circle id="anim21d1_t1" cx="120" cy="70" r="44" class="dg-box"/>
+          <text id="anim21d1_t1T" x="120" y="75" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Thread 1</text>
+          <!-- Lock L1 -->
+          <rect id="anim21d1_l1" x="400" y="40" width="120" height="58" rx="6" class="dg-box"/>
+          <text id="anim21d1_l1T" x="460" y="74" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Lock L1</text>
+          <!-- Thread 2 -->
+          <circle id="anim21d1_t2" cx="440" cy="230" r="44" class="dg-box"/>
+          <text id="anim21d1_t2T" x="440" y="235" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Thread 2</text>
+          <!-- Lock L2 -->
+          <rect id="anim21d1_l2" x="40" y="202" width="120" height="58" rx="6" class="dg-box"/>
+          <text id="anim21d1_l2T" x="100" y="236" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Lock L2</text>
+          <!-- T1 holds L1 -->
+          <line id="anim21d1_h1" x1="164" y1="68" x2="398" y2="68" class="dg-line" stroke="var(--ku)" stroke-width="2.5" marker-end="url(#ar1)"/>
+          <text id="anim21d1_h1T" x="280" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ku)">Holds</text>
+          <!-- L1 wanted by T2 -->
+          <line id="anim21d1_w1" x1="460" y1="98" x2="460" y2="186" class="dg-line" stroke-width="2" marker-end="url(#ar2)"/>
+          <text id="anim21d1_w1T" x="500" y="146" text-anchor="middle" font-size="11" class="dg-text" font-style="italic">Wanted by</text>
+          <!-- T2 holds L2 -->
+          <line id="anim21d1_h2" x1="396" y1="231" x2="162" y2="231" class="dg-line" stroke="var(--ku)" stroke-width="2.5" marker-end="url(#ar1)"/>
+          <text id="anim21d1_h2T" x="280" y="252" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ku)">Holds</text>
+          <!-- L2 wanted by T1 -->
+          <line id="anim21d1_w2" x1="100" y1="200" x2="100" y2="116" class="dg-line" stroke-width="2" marker-end="url(#ar2)"/>
+          <text id="anim21d1_w2T" x="58" y="160" text-anchor="middle" font-size="11" class="dg-text" font-style="italic">Wanted by</text>
+        </svg>
+        <figcaption>그림 1. 자원-스레드 그래프에 형성된 사이클: T1→L1(holds)→(wanted by)T2→L2(holds)→(wanted by)T1. 이 닫힌 고리가 데드락의 핵심이다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim21d1P">▶ 동작 보기</button><button class="btn ghost" id="anim21d1R">↺</button></div>
+      <div class="dg-cap" id="anim21d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim21d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim21d1_t1","anim21d1_t1T","anim21d1_h1","anim21d1_h1T","anim21d1_l1","anim21d1_l1T"], cap:"1) Thread 1이 먼저 lock(L1) 성공 → L1을 보유(holds)한다."},
+          {ids:["anim21d1_t2","anim21d1_t2T","anim21d1_h2","anim21d1_h2T","anim21d1_l2","anim21d1_l2T"], cap:"2) Thread 2가 lock(L2) 성공 → L2를 보유(holds)한다."},
+          {ids:["anim21d1_t1","anim21d1_t1T","anim21d1_w2","anim21d1_w2T","anim21d1_l2","anim21d1_l2T"], cap:"3) 이제 Thread 1이 lock(L2)를 호출 → L2는 T2가 쥐고 있어 대기(wanted by T1)."},
+          {ids:["anim21d1_t2","anim21d1_t2T","anim21d1_w1","anim21d1_w1T","anim21d1_l1","anim21d1_l1T"], cap:"4) 동시에 Thread 2가 lock(L1)을 호출 → L1은 T1이 쥐고 있어 대기(wanted by T2)."},
+          {ids:["anim21d1_h1","anim21d1_w1","anim21d1_h2","anim21d1_w2","anim21d1_t1","anim21d1_t2","anim21d1_l1","anim21d1_l2"], cap:"5) 화살표가 닫힌 고리(cycle)를 이룬다: T1→L1→T2→L2→T1. 서로가 상대의 락을 기다려 영원히 멈춤 = 데드락."}
+        ];
+        var cap=document.getElementById("anim21d1C"), play=document.getElementById("anim21d1P"), rst=document.getElementById("anim21d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h2>2. 데드락은 왜 발생하는가 <span class="en">Why Do Deadlocks Occur?</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">이유 ① 복잡한 의존성 <small>complex dependencies</small></div>
+          큰 코드베이스에서는 컴포넌트들 사이에 <strong>복잡한 의존 관계(dependencies)</strong>가 생긴다. 어떤 코드가 어떤 락을 잡는지 전체를 파악하기 어렵다.</div>
+        <div class="concept"><div class="t">이유 ② 캡슐화 <small>encapsulation</small></div>
+          캡슐화는 구현 세부를 감춰 <strong>모듈식(modular)</strong> 개발을 쉽게 한다. 하지만 이런 모듈성은 <em>락(locking)과 잘 맞지 않는다</em> — 내부에서 어떤 락을 잡는지 호출자가 모르기 때문.</div>
+      </div>
+
+      <h3>2.1 실제 예제: 자바 <code>Vector.addAll()</code> <span class="en">Java Example</span></h3>
+      <pre class="code"><span class="ln">1</span>Vector v1, v2;
+<span class="ln">2</span>v1.<span class="fn">addAll</span>(v2);   <span class="cmt">// v1에 v2의 원소를 모두 추가</span></pre>
+      <p><code>addAll()</code>은 추가 대상 벡터(<code>v1</code>)와 인자로 받은 벡터(<code>v2</code>)의 <strong>두 락을 모두 획득</strong>해야 한다.
+         그런데 내부적으로 <strong>임의의 순서(v1 다음 v2)</strong>로 락을 잡는다. 만약 다른 스레드가 거의 동시에 <code>v2.addAll(v1)</code>을 호출하면:</p>
+      <ul>
+        <li>스레드 A: <code>v1</code> 잡고 → <code>v2</code> 대기</li>
+        <li>스레드 B: <code>v2</code> 잡고 → <code>v1</code> 대기</li>
+      </ul>
+      <div class="callout warn"><span class="h">함정</span> 호출자는 <code>addAll()</code>이 내부에서 두 락을 어떤 순서로 잡는지 <strong>전혀 모른다</strong>(캡슐화). 그래서 데드락 가능성을 미리 인지하기 어렵다. 이것이 그림 1과 정확히 같은 사이클이다.</div>
+
+      <h2>3. 데드락의 4가지 조건 <span class="en">Four Conditions for Deadlock</span></h2>
+      <p>데드락이 발생하려면 다음 <strong>4가지 조건이 모두</strong> 성립해야 한다. 거꾸로, <mark>이 중 하나라도 성립하지 않으면 데드락은 발생할 수 없다</mark> — 이것이 예방(prevention)의 원리다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Condition</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Mutual Exclusion</strong><br><span class="muted">상호 배제</span></td><td>스레드가 자신이 필요한 자원에 대해 <strong>배타적(exclusive) 제어</strong>를 주장한다(한 번에 한 스레드만 사용).</td></tr>
+            <tr><td><strong>Hold-and-wait</strong><br><span class="muted">점유 대기</span></td><td>스레드가 이미 할당받은 자원을 <strong>쥔 채로</strong>, 추가 자원을 기다린다.</td></tr>
+            <tr><td><strong>No preemption</strong><br><span class="muted">비선점</span></td><td>자원을 쥐고 있는 스레드로부터 자원을 <strong>강제로 빼앗을 수 없다</strong>.</td></tr>
+            <tr><td><strong>Circular wait</strong><br><span class="muted">순환 대기</span></td><td>스레드들의 <strong>순환 사슬(circular chain)</strong>이 존재하여, 각 스레드가 보유한 자원을 사슬의 다음 스레드가 요청한다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> "데드락이 발생하기 위한 <strong>4가지 필요조건</strong>을 쓰고 각각 설명하라"는 단골 문제. 4개를 정확히(Mutual Exclusion / Hold-and-wait / No preemption / Circular wait) 외우고, "넷 중 하나라도 깨면 데드락 불가능"이라는 핵심 문장을 함께 쓰자. → 이것이 곧 <strong>Deadlock prevention</strong>의 정의다.</div>
+
+      <h2>4. 예방: 4조건 하나씩 깨기 <span class="en">Deadlock Prevention</span></h2>
+      <p>예방(prevention)은 위 4조건 중 하나를 <strong>설계 차원에서 원천 차단</strong>한다. 조건별 대표 기법을 보자.</p>
+
+      <h3>4.1 Circular Wait 깨기 — 전체 순서 부여 <span class="en">Total Ordering</span></h3>
+      <p>락 획득에 <strong>전체 순서(total ordering)</strong>를 부여한다. 즉 "항상 작은 번호 락부터" 잡는 규칙을 모든 코드가 지키게 한다.</p>
+      <ul>
+        <li>예: 시스템에 락이 <code>L1</code>, <code>L2</code> 둘뿐이라면 → <strong>항상 L1을 L2보다 먼저</strong> 잡는다.</li>
+        <li>그러면 "A는 L1→L2, B는 L2→L1" 같은 엇갈린 순서가 원천 차단되어 사이클이 생기지 않는다.</li>
+      </ul>
+      <div class="callout warn"><span class="h">주의</span> 이 방법은 전역 락 순서를 <strong>세심하게 설계(careful design)</strong>해야 하며, 큰 시스템에서는 모든 락에 일관된 순서를 부여·준수하기가 까다롭다.</div>
+
+      <h3>4.2 Hold-and-wait 깨기 — 한 번에 원자적 획득 <span class="en">Acquire All at Once</span></h3>
+      <p>필요한 모든 락을 <strong>한 번에, 원자적으로(atomically)</strong> 획득한다. 락 획득 전체를 또 하나의 "예방용 락"으로 감싼다.</p>
+      <pre class="code"><span class="ln">1</span><span class="fn">lock</span>(prevention);   <span class="cmt">// 이 구간 동안 다른 스레드가 끼어들 수 없음</span>
+<span class="ln">2</span><span class="fn">lock</span>(L1);
+<span class="ln">3</span><span class="fn">lock</span>(L2);
+<span class="ln">..</span>   ...
+<span class="ln">11</span><span class="fn">lock</span>(L10);
+<span class="ln">12</span><span class="fn">unlock</span>(prevention);</pre>
+      <p>이 코드는 <strong>락 획득 도중에 부적절한 컨텍스트 스위치(untimely thread switch)가 일어나지 않음</strong>을 보장한다. 모든 락을 다 잡은 뒤에야 prevention 락을 푼다.</p>
+      <div class="callout warn"><span class="h">문제점</span> ① 어떤 루틴을 호출할 때 <strong>정확히 어떤 락이 필요한지 미리 다 알아야</strong> 하는데, 큰 코드베이스에서는 사전에 식별하기 어렵다. ② 실제로 동시에 쓰지 않을 락까지 미리 다 잡으므로 <strong>동시성(concurrency)이 떨어진다</strong>.</div>
+
+      <h3>4.3 No Preemption 깨기 — <code>trylock()</code> <span class="en">Trylock</span></h3>
+      <p>다중 락 획득은 "한 락을 기다리는 동안 다른 락을 쥐고 있어서" 문제가 된다. <code>trylock()</code>은 이를 피한다:</p>
+      <ul>
+        <li>락이 비어 있으면 → 잡는다.</li>
+        <li>이미 잡혀 있으면 → <strong>-1을 반환</strong>(블록되지 않음). 나중에 다시 시도하면 된다.</li>
+      </ul>
+      <pre class="code"><span class="ln">1</span>top:
+<span class="ln">2</span>    <span class="fn">pthread_mutex_lock</span>(L1);
+<span class="ln">3</span>    <span class="kw">if</span>( <span class="fn">pthread_mutex_trylock</span>(L2) == <span class="num">-1</span> ){
+<span class="ln">4</span>        <span class="fn">pthread_mutex_unlock</span>(L1);   <span class="cmt">// 이미 쥔 L1을 놓아줌(양보)</span>
+<span class="ln">5</span>        <span class="kw">goto</span> top;                     <span class="cmt">// 처음부터 다시 시도</span>
+<span class="ln">6</span>    }</pre>
+      <p>L2를 못 잡으면 <strong>L1을 풀고 처음부터 다시</strong> 시도하므로, "쥔 채 기다리는" 상황이 사라진다 → <em>deadlock-free, ordering-robust</em> 프로토콜.</p>
+      <div class="callout note"><span class="h">livelock 주의</span> 다른 스레드가 같은 프로토콜로 <strong>반대 순서(L2 다음 L1)</strong>를 잡을 수 있다. 두 스레드가 계속 동시에 잡았다 놓기를 반복하면 진행은 안 되는 <span class="term">livelock</span>이 생길 수 있다(보통 랜덤 지연으로 완화).</div>
+
+      <h3>4.4 Mutual Exclusion 깨기 — lock-free <span class="en">Lock-free</span></h3>
+      <p>가장 근본적인 접근: 아예 <strong>락을 쓰지 않는다(lock-free)</strong>. 원자적 하드웨어 명령(atomic hardware instructions)을 사용해 <strong>명시적 락(explicit locking) 없이</strong> 자료구조를 갱신한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> <span class="fn">CompareAndSwap</span>(<span class="kw">int</span> *address, <span class="kw">int</span> expected, <span class="kw">int</span> new){
+<span class="ln">2</span>    <span class="kw">if</span>(*address == expected){
+<span class="ln">3</span>        *address = new;
+<span class="ln">4</span>        <span class="kw">return</span> <span class="num">1</span>;   <span class="cmt">// success</span>
+<span class="ln">5</span>    }
+<span class="ln">6</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">7</span>}</pre>
+      <p>여러 스레드가 같은 변수를 동시에 일정량 증가시키고 싶을 때, <span class="term">CAS</span>(compare-and-swap)를 반복 시도한다:</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">AtomicIncrement</span>(<span class="kw">int</span> *value, <span class="kw">int</span> amount){
+<span class="ln">2</span>    <span class="kw">do</span>{
+<span class="ln">3</span>        <span class="kw">int</span> old = *value;
+<span class="ln">4</span>    }<span class="kw">while</span>( <span class="fn">CompareAndSwap</span>(value, old, old+amount) == <span class="num">0</span> );
+<span class="ln">5</span>}</pre>
+      <p>값을 <em>새 값(the new amount)</em>으로 바꾸려 반복 시도하다가, 중간에 다른 스레드가 값을 바꿨으면 CAS가 0(실패)을 반환하므로 <code>old</code>를 다시 읽고 재시도한다.</p>
+      <div class="callout tip"><span class="h">핵심</span> <strong>락을 획득하지 않으므로(no lock) 데드락이 발생할 수 없다(no deadlock).</strong> mutual exclusion 조건 자체를 제거한 것.</div>
+
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>깨는 조건</th><th>기법</th><th>핵심 아이디어</th><th>대가/한계</th></tr></thead>
+          <tbody>
+            <tr><td>Circular wait</td><td>전체 순서(total ordering)</td><td>항상 정해진 순서로 락 획득</td><td>전역 순서 설계가 까다로움</td></tr>
+            <tr><td>Hold-and-wait</td><td>한 번에 원자적 획득</td><td>prevention 락으로 감싸 한꺼번에 획득</td><td>사전에 락 파악 필요, 동시성↓</td></tr>
+            <tr><td>No preemption</td><td><code>trylock()</code></td><td>못 잡으면 쥔 락 놓고 재시도</td><td>livelock 가능</td></tr>
+            <tr><td>Mutual exclusion</td><td>lock-free (CAS)</td><td>원자 명령으로 락 없이 갱신</td><td>구현이 어렵고 복잡함</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>5. 회피: 스케줄링으로 피하기 <span class="en">Deadlock Avoidance via Scheduling</span></h2>
+      <p>예방 대신 <strong>회피(avoidance)</strong>를 택할 수도 있다. 회피는 런타임에 각 자원 요청을 검사하여, <strong>잠재적 데드락 상태로 이어질 수 있는 요청을 거부</strong>한다.
+         이를 위해서는 <strong>전역 지식(global knowledge)</strong> — 각 스레드가 실행 중 어떤 락을 잡을 수 있는지 — 이 필요하고, 이를 바탕으로 데드락이 안 생기도록 스케줄링한다.</p>
+
+      <h3>5.1 예제 ①: T1·T2를 분리 <span class="en">Scheduling Example 1</span></h3>
+      <p>프로세서 2개, 스레드 4개. 각 스레드의 락 요구는 다음과 같다:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th class="c">T1</th><th class="c">T2</th><th class="c">T3</th><th class="c">T4</th></tr></thead>
+          <tbody>
+            <tr><td><strong>L1</strong></td><td class="c">yes</td><td class="c">yes</td><td class="c">no</td><td class="c">no</td></tr>
+            <tr><td><strong>L2</strong></td><td class="c">yes</td><td class="c">yes</td><td class="c">yes</td><td class="c">no</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>L1과 L2를 <strong>둘 다</strong> 원하는 것은 T1, T2뿐이다. 따라서 똑똑한 스케줄러는 <mark>T1과 T2를 동시에 실행하지만 않으면 데드락이 절대 생기지 않음</mark>을 계산할 수 있다.</p>
+      <div class="callout note"><span class="h">슬라이드 스케줄</span> CPU 1: T3 → T4, &nbsp; CPU 2: T1 → T2. T1과 T2가 시간상 겹치지 않게 배치하여 데드락을 회피한다.</div>
+
+      <h3>5.2 예제 ②: 경쟁이 더 심할 때 <span class="en">More Contention</span></h3>
+      <p>이번엔 T1, T2, T3 셋 다 L1·L2를 원한다(경쟁 심화):</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th class="c">T1</th><th class="c">T2</th><th class="c">T3</th><th class="c">T4</th></tr></thead>
+          <tbody>
+            <tr><td><strong>L1</strong></td><td class="c">yes</td><td class="c">yes</td><td class="c">yes</td><td class="c">no</td></tr>
+            <tr><td><strong>L2</strong></td><td class="c">yes</td><td class="c">yes</td><td class="c">yes</td><td class="c">no</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>데드락을 막으려면 T1, T2, T3를 <strong>서로 겹치지 않게 순차 실행</strong>해야 한다. 슬라이드 스케줄: CPU 1: T4(혼자), &nbsp; CPU 2: T1 → T2 → T3.</p>
+      <div class="callout warn"><span class="h">대가</span> 안전하긴 하지만 세 스레드를 직렬화해야 하므로 <strong>전체 작업 완료 시간이 상당히 길어진다</strong>(병렬성 손해). 회피는 "안전 vs 성능"의 트레이드오프다.</div>
+
+      <h2>6. Banker's Algorithm <span class="en">Avoidance with Multiple Instances</span></h2>
+      <p>자원 종류마다 인스턴스가 여러 개일 때, <strong>안전한 자원 할당 순서(safe sequence)</strong>를 찾는 회피 알고리즘이다(Dijkstra).</p>
+      <h3>6.1 가정 <span class="en">Assumptions</span></h3>
+      <ul>
+        <li>각 프로세스는 <strong>최대 자원 사용량(maximum)</strong>을 미리(a priori) 선언한다.</li>
+        <li>자원을 요청하면 <strong>기다려야 할 수도</strong> 있다.</li>
+        <li>모든 자원을 받은 프로세스는 <strong>유한 시간 안에 반드시 반납</strong>한다.</li>
+      </ul>
+
+      <h3>6.2 자료구조 <span class="en">Data Structures</span></h3>
+      <p>프로세스 n개, 자원 종류 m개라 하자.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>구조</th><th>형태</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Available</strong></td><td>길이 m 벡터</td><td><code>Available[j]=k</code> → 자원 종류 R<sub>j</sub>가 현재 k개 가용.</td></tr>
+            <tr><td><strong>Max</strong></td><td>n×m 행렬</td><td><code>Max[i,j]=k</code> → 프로세스 P<sub>i</sub>는 R<sub>j</sub>를 최대 k개까지 요청할 수 있음.</td></tr>
+            <tr><td><strong>Allocation</strong></td><td>n×m 행렬</td><td><code>Allocation[i,j]=k</code> → P<sub>i</sub>가 현재 R<sub>j</sub>를 k개 할당받음.</td></tr>
+            <tr><td><strong>Need</strong></td><td>n×m 행렬</td><td><code>Need[i,j]=k</code> → P<sub>i</sub>가 작업 완료까지 R<sub>j</sub>를 k개 더 필요. &nbsp;<strong>Need = Max − Allocation</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>6.3 안전성 검사 절차 <span class="en">Safety Checking</span></h3>
+      <p>매 요청마다, 그 요청을 허용했을 때 <strong>unsafe 상태</strong>가 되는지 검사한다:</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt"># Work = Available 의 복사본으로 시작</span>
+<span class="ln">2</span><span class="kw">repeat</span>:
+<span class="ln">3</span>    <span class="cmt"># (1) 모든 자원에서 Need[i] <= Work 인 미완료 프로세스 Pi 를 찾는다</span>
+<span class="ln">4</span>    <span class="kw">if</span> 그런 Pi 가 없다:
+<span class="ln">5</span>        <span class="kw">return</span> UNSAFE          <span class="cmt"># (2) 못 찾으면 unsafe</span>
+<span class="ln">6</span>    <span class="cmt"># (3) Pi 가 Need 만큼 받아 끝났다고 가정</span>
+<span class="ln">7</span>    Work = Work + Allocation[i]   <span class="cmt"># (4) Pi 종료 표시 + 보유 자원 반납</span>
+<span class="ln">8</span><span class="kw">until</span> 모든 프로세스가 종료 표시됨   <span class="cmt"># (5)</span>
+<span class="ln">9</span><span class="kw">return</span> SAFE</pre>
+      <p>적어도 하나의 <strong>safe sequence &lt;P<sub>1</sub>, …, P<sub>n</sub>&gt;</strong>가 존재하면 시스템은 <em>safe</em>하다.</p>
+
+      <h3>6.4 워크드 예제 — "지금 안전한가?" <span class="en">Worked Example</span></h3>
+      <p>Total resources = (A,B,C) = (10, 5, 7). 5개 프로세스의 표:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th class="c" colspan="3">Allocation (A B C)</th><th class="c" colspan="3">Need (A B C)</th><th class="c" colspan="3">Max (A B C)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>P0</strong></td><td class="c">0</td><td class="c">1</td><td class="c">0</td><td class="c">7</td><td class="c">4</td><td class="c">3</td><td class="c">7</td><td class="c">5</td><td class="c">3</td></tr>
+            <tr><td><strong>P1</strong></td><td class="c">2</td><td class="c">0</td><td class="c">0</td><td class="c">1</td><td class="c">2</td><td class="c">2</td><td class="c">3</td><td class="c">2</td><td class="c">2</td></tr>
+            <tr><td><strong>P2</strong></td><td class="c">3</td><td class="c">0</td><td class="c">2</td><td class="c">6</td><td class="c">0</td><td class="c">0</td><td class="c">9</td><td class="c">0</td><td class="c">2</td></tr>
+            <tr><td><strong>P3</strong></td><td class="c">2</td><td class="c">1</td><td class="c">1</td><td class="c">0</td><td class="c">1</td><td class="c">1</td><td class="c">2</td><td class="c">2</td><td class="c">2</td></tr>
+            <tr><td><strong>P4</strong></td><td class="c">0</td><td class="c">0</td><td class="c">2</td><td class="c">4</td><td class="c">3</td><td class="c">1</td><td class="c">4</td><td class="c">3</td><td class="c">3</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>총 할당량 = (7, 2, 5) → <strong>Available = Total − 할당 = (10,5,7) − (7,2,5) = (3, 3, 2)</strong>.</p>
+      <p>아래 시뮬레이터로 안전 순서를 단계별로 추적할 수 있다. (정답: safe sequence = &lt;P1, P3, P0, P2, P4&gt;)</p>
+
+      <div class="sim" id="banker-sim">
+        <div class="sim-title">Banker's Safety Checker</div>
+        <div class="sim-sub">Need[i] ≤ Work(=Available)인 프로세스를 차례로 종료시키며 Work에 Allocation을 더한다. "다음 단계"를 눌러 진행하세요.</div>
+        <div class="tbl-wrap" style="margin:0 0 12px">
+          <table class="tbl" id="banker-tbl" style="font-size:13px">
+            <thead><tr><th>P</th><th class="c">Alloc (A B C)</th><th class="c">Need (A B C)</th><th class="c">상태</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="bk-work" style="font-size:18px">3 3 2</div><div class="l">Work (Available)</div></div>
+          <div class="stat"><div class="v" id="bk-done" style="color:var(--tip)">0</div><div class="l">종료된 프로세스</div></div>
+          <div class="stat"><div class="v" id="bk-state" style="font-size:18px">진행 중</div><div class="l">시스템 상태</div></div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="bk-step">▶ 다음 단계</button>
+          <button class="btn ghost" id="bk-auto">⏩ 자동 실행</button>
+          <button class="btn ghost" id="bk-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="bk-log">대기 중… "다음 단계"를 눌러 안전성 검사를 시작하세요. (Available = 3 3 2)</div>
+      </div>
+      <div class="callout tip"><span class="h">결과 해석</span> 모든 프로세스를 종료 표시할 수 있는 순서가 존재 → 시스템은 <strong>safe</strong>. 슬라이드의 진행 순서: P1 종료 후 Available=(5,3,2) → P3 후 (7,4,3) → P0 후 (7,5,3) → P2 후 (10,5,5) → P4 후 (10,5,7). safe seq = &lt;P1, P3, P0, P2, P4&gt;.</div>
+
+      <h3>6.5 요청 허용 판단 — "할당해도 되나?" <span class="en">Resource-Request Check</span></h3>
+      <p>실제 요청이 들어오면 ① <code>Request ≤ Need</code> ② <code>Request ≤ Available</code>를 확인하고, ③ <strong>임시로 할당한 뒤 안전성 검사</strong>를 돌려 safe면 승인, unsafe면 거부(대기)한다.</p>
+
+      <div class="two-col">
+        <div class="card">
+          <h4>요청 (1,0,2)를 P1에게? → <span style="color:var(--tip)">Yes</span></h4>
+          <p>임시 할당 후: P1의 Alloc=(3,0,2), Need=(0,2,0), Available=(3,3,2)−(1,0,2)=<strong>(2,3,0)</strong>.</p>
+          <p>이 상태에서도 safe sequence &lt;P1, P3, P0, P2, P4&gt;가 존재 → <strong>승인 가능</strong>. (P1: Need (0,2,0) ≤ (2,3,0) ✅)</p>
+        </div>
+        <div class="card">
+          <h4>요청 (3,3,0)를 P4에게? → <span style="color:var(--warn)">No</span></h4>
+          <p>임시 할당 후: P4의 Alloc=(3,3,2), Need=(1,0,1), Available=(3,3,2)−(3,3,0)=<strong>(0,0,2)</strong>.</p>
+          <p>이제 어떤 프로세스의 Need도 (0,0,2)로 만족 못 함(P4 Need (1,0,1)조차 A가 부족) → 진행 불가 → <strong>unsafe → 거부</strong>.</p>
+        </div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> Banker's algorithm 계산 문제는 거의 확실히 나온다. ① <strong>Need = Max − Allocation</strong>, ② <strong>Available = Total − ΣAllocation</strong>를 먼저 구하고, ③ "Need ≤ Available인 프로세스를 찾아 종료시키고 그 Allocation을 Available에 더하기"를 반복. 끝까지 모두 종료시키면 safe. 표 하나 주고 "safe sequence를 구하라" 또는 "이 요청을 승인해도 되는가"를 묻는다.</div>
+
+      <h2>7. 탐지와 복구 <span class="en">Detection and Recovery</span></h2>
+      <p>마지막 전략은 데드락을 <strong>가끔 발생하도록 허용</strong>하고, 발생하면 <em>사후에 조치</em>하는 것이다.</p>
+      <ul>
+        <li>예: OS가 멈추면(froze) <strong>재부팅(reboot)</strong>한다. 드물게 일어난다면 예방 비용보다 싸다.</li>
+        <li>많은 <strong>DBMS(데이터베이스 시스템)</strong>가 탐지·복구 기법을 쓴다.</li>
+      </ul>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">deadlock detector</div><strong>주기적으로(periodically)</strong> 실행되어, <strong>자원 그래프(resource graph)</strong>를 구축하고 <strong>사이클(cycle)</strong>이 있는지 검사한다.</div>
+        <div class="concept"><div class="t">복구(recovery)</div>데드락이 발견되면 시스템을 <strong>재시작(restart)</strong>하거나, 일부 프로세스를 종료/롤백해 사이클을 끊는다.</div>
+      </div>
+      <div class="callout note"><span class="h">언제 쓰나</span> 데드락이 드물게만 발생할 것으로 예상될 때, 예방/회피로 인한 상시 오버헤드·성능 손해를 감수하기보다 "가끔 발생하면 그때 처리"가 합리적이다(ostrich-like, 타조 전략과도 통함).</div>
+
+      <h2>8. 우선순위 역전 <span class="en">Priority Inversion</span></h2>
+      <p>데드락만이 동시성 버그는 아니다. <strong>우선순위 기반 선점 스케줄링(priority-based preemptive scheduling)</strong>에서는
+         우선순위(priority)가 중요도·긴급도를 나타낸다. 그런데 <mark>높은 우선순위 태스크가 낮은 우선순위 태스크에 의해 막히는</mark> 현상,
+         곧 <span class="term">우선순위 역전(priority inversion)</span>이 발생할 수 있다. 임계 구역(critical section)에서 공유 자원 접근을 위한 mutex를 쓸 때 생긴다.</p>
+
+      <h3>8.1 시나리오 <span class="en">The Classic 3-Task Scenario</span></h3>
+      <p>세 태스크: T<sub>H</sub>(고), T<sub>M</sub>(중), T<sub>L</sub>(저). 실행 시간과 출시(release) 시점이 다르고, T<sub>H</sub>와 T<sub>L</sub>은 같은 자원 <code>R</code>을 락한다.</p>
+      <ul>
+        <li>t=0: T<sub>L</sub>(저)이 먼저 시작해 <code>lock(R)</code>로 R을 잡고 임계 구역 실행.</li>
+        <li>t=2: T<sub>H</sub>(고)가 출시되어 T<sub>L</sub>을 선점, 실행하다 <code>lock(R)</code> 호출 → 그런데 R은 T<sub>L</sub>이 쥐고 있어 <strong>블록(block)</strong>.</li>
+        <li>t=4: T<sub>M</sub>(중)이 출시. T<sub>M</sub>은 R이 필요 없으므로, 블록된 T<sub>H</sub> 대신 <strong>T<sub>M</sub>이 실행</strong>된다(T<sub>M</sub> &gt; T<sub>L</sub> 우선순위).</li>
+        <li>→ 결국 <strong>중간 우선순위 T<sub>M</sub>이 길게 실행되는 동안</strong>, T<sub>L</sub>은 CPU를 못 받아 R을 못 놓고, T<sub>H</sub>도 R을 못 받아 계속 막힌다.</li>
+      </ul>
+
+      <figure class="diagram">
+        <svg id="anim21d2" viewBox="0 0 640 240" role="img" aria-label="우선순위 역전 타임라인">
+          <defs><marker id="arP" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+          <!-- axis labels -->
+          <text x="14" y="44" class="dg-text" font-size="14" font-weight="700">T_H</text>
+          <text x="14" y="114" class="dg-text" font-size="14" font-weight="700">T_M</text>
+          <text x="14" y="184" class="dg-text" font-size="14" font-weight="700">T_L</text>
+          <!-- timelines -->
+          <line x1="60" y1="50" x2="620" y2="50" class="dg-line" stroke-width="1.5"/>
+          <line x1="60" y1="120" x2="620" y2="120" class="dg-line" stroke-width="1.5"/>
+          <line x1="60" y1="190" x2="620" y2="190" class="dg-line" stroke-width="1.5" marker-end="url(#arP)"/>
+          <!-- T_L runs t0-2 (critical, holds R) -->
+          <rect id="anim21d2_lL" x="60" y="172" width="60" height="22" rx="3" class="dg-accent"/>
+          <text id="anim21d2_lLT" x="90" y="166" text-anchor="middle" class="dg-text" font-size="9">lock(R)</text>
+          <!-- T_H released t=2, runs, then blocks -->
+          <rect id="anim21d2_hB" x="120" y="32" width="30" height="22" rx="3" class="dg-box"/>
+          <text id="anim21d2_hBT" x="135" y="26" text-anchor="middle" class="dg-text" font-size="9">call lock(R)→block</text>
+          <!-- T_M released t=4, runs long -->
+          <rect id="anim21d2_mR1" x="180" y="102" width="120" height="22" rx="3" class="dg-box"/>
+          <text x="330" y="118" text-anchor="middle" class="dg-text" font-size="11">…</text>
+          <rect id="anim21d2_mR2" x="360" y="102" width="120" height="22" rx="3" class="dg-box"/>
+          <!-- priority inversion span -->
+          <line id="anim21d2_inv" x1="120" y1="86" x2="480" y2="86" stroke="var(--ku)" stroke-width="2" marker-end="url(#arP)"/>
+          <line x1="120" y1="80" x2="120" y2="92" stroke="var(--ku)" stroke-width="2"/>
+          <text id="anim21d2_invT" x="300" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="var(--ku)">Priority inversion</text>
+          <!-- T_H finally runs at ~19-20 (critical) -->
+          <rect id="anim21d2_hR" x="500" y="32" width="40" height="22" rx="3" class="dg-accent"/>
+          <text id="anim21d2_hRT" x="520" y="26" text-anchor="middle" class="dg-text" font-size="9">lock(R) / unlock(R)</text>
+          <!-- T_L resumes briefly to unlock at ~19 -->
+          <rect id="anim21d2_lU" x="480" y="172" width="20" height="22" rx="3" class="dg-accent"/>
+          <text id="anim21d2_lUT" x="490" y="212" text-anchor="middle" class="dg-text" font-size="9">unlock(R)</text>
+          <!-- time ticks -->
+          <text x="60" y="226" text-anchor="middle" class="dg-text" font-size="9">0</text>
+          <text x="120" y="226" text-anchor="middle" class="dg-text" font-size="9">2</text>
+          <text x="180" y="226" text-anchor="middle" class="dg-text" font-size="9">4</text>
+          <text x="500" y="226" text-anchor="middle" class="dg-text" font-size="9">19</text>
+          <text x="540" y="226" text-anchor="middle" class="dg-text" font-size="9">20</text>
+        </svg>
+        <figcaption>그림 2. 우선순위 역전: 고우선 T<sub>H</sub>가 R을 기다리며 막힌 동안, R을 안 쓰는 중간 우선 T<sub>M</sub>이 길게 실행되어 T<sub>L</sub>의 R 반납을 지연 → T<sub>H</sub>가 사실상 T<sub>M</sub>보다 늦게 끝난다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim21d2P">▶ 동작 보기</button><button class="btn ghost" id="anim21d2R">↺</button></div>
+      <div class="dg-cap" id="anim21d2C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim21d2"); if(!svg) return;
+        var steps=[
+          {ids:["anim21d2_lL","anim21d2_lLT"], cap:"1) t=0: 저우선 T_L이 먼저 실행되어 lock(R)로 자원 R을 잡고 임계 구역에 들어간다."},
+          {ids:["anim21d2_hB","anim21d2_hBT"], cap:"2) t=2: 고우선 T_H가 출시되어 T_L을 선점하지만, lock(R) 호출 시 R을 T_L이 쥐고 있어 블록(block)된다."},
+          {ids:["anim21d2_mR1","anim21d2_mR2"], cap:"3) t=4: 중간 우선 T_M이 출시. T_M은 R이 필요 없고 T_L보다 우선순위가 높아, T_L 대신 T_M이 길게 실행된다."},
+          {ids:["anim21d2_inv","anim21d2_invT","anim21d2_mR1","anim21d2_mR2","anim21d2_hB"], cap:"4) 우선순위 역전(priority inversion): T_M이 도는 동안 T_L이 CPU를 못 받아 R을 못 놓고, 고우선 T_H는 계속 막힌다."},
+          {ids:["anim21d2_lU","anim21d2_lUT"], cap:"5) t≈19: T_M이 끝나야 비로소 T_L이 잠깐 실행되어 unlock(R)로 R을 반납한다."},
+          {ids:["anim21d2_hR","anim21d2_hRT"], cap:"6) t≈20: 그제서야 T_H가 R을 잡아 임계 구역을 실행 → 사실상 중간 우선 T_M보다 늦게 끝난다(역전의 피해)."}
+        ];
+        var cap=document.getElementById("anim21d2C"), play=document.getElementById("anim21d2P"), rst=document.getElementById("anim21d2R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>8.2 실제 사례: Mars Pathfinder (1997) <span class="en">Real-World Disaster</span></h3>
+      <p>1997년 7월 4일 화성에 착륙한 <strong>Mars Pathfinder</strong>는 표면 작업·일일 화성 이미지·일일 기상 보고를 수행했다. 그러나 7월 12일경
+         <strong>예기치 못한 리부트(unexpected reboots)</strong>가 반복됐다.</p>
+      <div class="callout warn"><span class="h">원인</span> 바로 이 <strong>우선순위 역전</strong>이었다. 역전으로 인해 예상치 못한 지연이 발생했고, 시스템(워치독)이 그 지연을 <strong>오류로 간주</strong>해 자체적으로 리셋해 버렸다. 7월 19일경 문제가 해결되었다(원격 패치로 우선순위 상속 활성화).</div>
+
+      <h3>8.3 해결: PIP (우선순위 상속) <span class="en">Priority Inheritance Protocol</span></h3>
+      <p>대표적 해결책은 <span class="term">PIP(Priority Inheritance Protocol)</span>다. 핵심 아이디어:</p>
+      <div class="callout tip"><span class="h">PIP 한 줄 정의</span> 고우선 태스크가 <strong>저우선 태스크가 쥔 자원을 기다릴 때</strong>, 저우선 태스크가 <strong>일시적으로 고우선 태스크의 우선순위를 상속(inherit)</strong>받는다.</div>
+      <ul>
+        <li>T<sub>L</sub>이 R을 쥔 상태에서 T<sub>H</sub>가 R을 기다리면 → <strong>T<sub>L</sub>이 T<sub>H</sub>의 우선순위로 격상</strong>된다.</li>
+        <li>덕분에 중간 우선 T<sub>M</sub>이 T<sub>L</sub>을 선점하지 못한다 → T<sub>L</sub>이 빠르게 임계 구역을 끝내고 <code>unlock(R)</code>.</li>
+        <li>T<sub>L</sub>이 R을 놓는 순간 <strong>상속이 종료(inheritance ends)</strong>되고 원래 우선순위로 복귀, T<sub>H</sub>가 즉시 R을 잡고 진행한다.</li>
+      </ul>
+
+      <figure class="diagram">
+        <svg id="anim21d3" viewBox="0 0 640 230" role="img" aria-label="PIP로 해결된 타임라인">
+          <defs><marker id="arP2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+          <text x="14" y="44" class="dg-text" font-size="14" font-weight="700">T_H</text>
+          <text x="14" y="114" class="dg-text" font-size="14" font-weight="700">T_M</text>
+          <text x="14" y="184" class="dg-text" font-size="14" font-weight="700">T_L</text>
+          <line x1="60" y1="50" x2="620" y2="50" class="dg-line" stroke-width="1.5" marker-end="url(#arP2)"/>
+          <line x1="60" y1="120" x2="620" y2="120" class="dg-line" stroke-width="1.5" marker-end="url(#arP2)"/>
+          <line x1="60" y1="190" x2="620" y2="190" class="dg-line" stroke-width="1.5" marker-end="url(#arP2)"/>
+          <!-- T_L holds R from t0 -->
+          <rect id="anim21d3_lL" x="60" y="172" width="40" height="22" rx="3" class="dg-accent"/>
+          <text id="anim21d3_lLT" x="80" y="212" text-anchor="middle" class="dg-text" font-size="9">lock(R)</text>
+          <!-- T_H released, calls lock(R), blocks -->
+          <rect id="anim21d3_hB" x="150" y="32" width="30" height="22" rx="3" class="dg-box"/>
+          <text id="anim21d3_hBT" x="165" y="26" text-anchor="middle" class="dg-text" font-size="9">call lock(R)</text>
+          <!-- T_L inherits T_H priority, finishes critical quickly -->
+          <rect id="anim21d3_lI" x="180" y="172" width="60" height="22" rx="3" class="dg-accent"/>
+          <text id="anim21d3_lIT" x="210" y="216" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ku)">inherits T_H priority</text>
+          <!-- T_L unlock -->
+          <text id="anim21d3_lUT" x="252" y="166" text-anchor="middle" class="dg-text" font-size="9">unlock(R) → 상속 종료</text>
+          <!-- T_H gets R, runs critical, then normal -->
+          <rect id="anim21d3_hR" x="250" y="32" width="40" height="22" rx="3" class="dg-accent"/>
+          <rect id="anim21d3_hN" x="290" y="32" width="30" height="22" rx="3" class="dg-box"/>
+          <text id="anim21d3_hRT" x="290" y="26" text-anchor="middle" class="dg-text" font-size="9">lock(R)/unlock(R)</text>
+          <!-- T_M runs only after T_H done -->
+          <rect id="anim21d3_mR1" x="340" y="102" width="60" height="22" rx="3" class="dg-box"/>
+          <text x="430" y="118" text-anchor="middle" class="dg-text" font-size="11">…</text>
+          <rect id="anim21d3_mR2" x="460" y="102" width="90" height="22" rx="3" class="dg-box"/>
+        </svg>
+        <figcaption>그림 3. PIP 적용: T<sub>L</sub>이 T<sub>H</sub>의 우선순위를 상속받아 임계 구역을 빠르게 마치고 R을 반납 → T<sub>H</sub>가 곧바로 진행. T<sub>M</sub>은 T<sub>H</sub>가 끝난 뒤에 실행되어 역전이 사라진다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim21d3P">▶ 동작 보기</button><button class="btn ghost" id="anim21d3R">↺</button></div>
+      <div class="dg-cap" id="anim21d3C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim21d3"); if(!svg) return;
+        var steps=[
+          {ids:["anim21d3_lL","anim21d3_lLT"], cap:"1) 저우선 T_L이 lock(R)로 자원 R을 잡고 임계 구역을 실행한다(그림 2와 동일한 시작)."},
+          {ids:["anim21d3_hB","anim21d3_hBT"], cap:"2) 고우선 T_H가 출시되어 lock(R)를 호출하지만, R을 T_L이 쥐고 있어 블록된다."},
+          {ids:["anim21d3_lI","anim21d3_lIT"], cap:"3) PIP 발동: T_L이 T_H의 우선순위를 일시 상속(inherit)받아, T_M이 끼어들지 못한 채 임계 구역을 빠르게 끝낸다."},
+          {ids:["anim21d3_lI","anim21d3_lUT"], cap:"4) T_L이 unlock(R)로 R을 반납하는 순간, 상속이 종료(inheritance ends)되고 원래 우선순위로 복귀한다."},
+          {ids:["anim21d3_hR","anim21d3_hN","anim21d3_hRT"], cap:"5) T_H가 곧바로 R을 잡아 임계 구역과 나머지 작업을 실행한다 — 더는 막히지 않는다."},
+          {ids:["anim21d3_mR1","anim21d3_mR2"], cap:"6) 중간 우선 T_M은 고우선 T_H가 끝난 뒤에야 실행된다 → 우선순위 순서가 지켜져 역전이 사라진다."}
+        ];
+        var cap=document.getElementById("anim21d3C"), play=document.getElementById("anim21d3P"), rst=document.getElementById("anim21d3R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+      <div class="callout exam"><span class="h">시험 포인트</span> ① "priority inversion이 무엇이고 왜 위험한가"(Mars Pathfinder 사례) ② "PIP가 어떻게 해결하는가"를 타임라인과 함께 설명하는 문제가 자주 나온다. 키워드: <strong>고우선이 저우선이 쥔 락을 기다림 → 중간 우선이 끼어들어 역전 → 저우선이 고우선의 우선순위를 일시 상속 → 락 반납 시 상속 종료</strong>.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>Deadlock</td><td>서로가 쥔 자원을 기다려 모두 멈춤. 본질은 자원-스레드 그래프의 <strong>사이클</strong>.</td></tr>
+            <tr><td>발생 4조건</td><td>Mutual Exclusion · Hold-and-wait · No preemption · Circular wait (모두 성립해야 발생).</td></tr>
+            <tr><td>Prevention</td><td>4조건 중 하나 깨기: 전체순서(circular) / 원자획득(hold-wait) / trylock(preempt) / lock-free·CAS(mutex).</td></tr>
+            <tr><td>Avoidance</td><td>런타임에 위험 요청 거부. 스케줄링 분리, 또는 <strong>Banker's algorithm</strong>(safe sequence 탐색). 전역 지식 필요, 성능 손해.</td></tr>
+            <tr><td>Banker's</td><td>Need=Max−Alloc, Available=Total−ΣAlloc. Need≤Available 프로세스를 종료시키며 Available에 Alloc 환원, 전부 종료되면 safe.</td></tr>
+            <tr><td>Detection&amp;Recovery</td><td>데드락 허용 후 사후 처리. 탐지기가 주기적으로 자원 그래프의 사이클 검사 → 재시작. DBMS·OS reboot.</td></tr>
+            <tr><td>Priority Inversion</td><td>고우선이 저우선에 막힘. 중간 우선이 끼어들면 악화. Mars Pathfinder 사고.</td></tr>
+            <tr><td>PIP</td><td>저우선이 고우선의 우선순위를 일시 상속 → 임계 구역 빨리 마치고 락 반납 → 상속 종료.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>데드락이 발생하기 위한 4가지 필요조건에 <strong>포함되지 않는</strong> 것은?</div>
+        <button class="opt">Mutual Exclusion (상호 배제)</button>
+        <button class="opt">Hold-and-wait (점유 대기)</button>
+        <button class="opt">Circular wait (순환 대기)</button>
+        <button class="opt" data-correct="1">Priority inheritance (우선순위 상속)</button>
+        <div class="explain"><span class="h">해설</span> 4조건은 Mutual Exclusion, Hold-and-wait, No preemption, Circular wait이다. Priority inheritance(PIP)는 우선순위 역전을 해결하는 기법으로, 데드락 조건과 무관하다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span><code>trylock()</code>을 이용한 락 획득 프로토콜은 데드락 4조건 중 어느 것을 깨는가?</div>
+        <button class="opt">Mutual Exclusion</button>
+        <button class="opt" data-correct="1">No preemption (비선점)</button>
+        <button class="opt">Circular wait</button>
+        <button class="opt">조건을 깨지 못한다</button>
+        <div class="explain"><span class="h">해설</span> trylock()은 두 번째 락을 못 잡으면 이미 쥔 락을 스스로 풀고(양보) 재시도한다. 즉 "쥔 자원을 강제로/자발적으로 내려놓을 수 있게" 하여 <strong>no preemption</strong> 조건을 깬다. 단, 양쪽이 반대 순서로 시도하면 livelock이 생길 수 있다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>Banker's algorithm 예제에서 Total=(10,5,7), 총 할당=(7,2,5)일 때 Available은?</div>
+        <button class="opt">(7, 2, 5)</button>
+        <button class="opt" data-correct="1">(3, 3, 2)</button>
+        <button class="opt">(10, 5, 7)</button>
+        <button class="opt">(17, 7, 12)</button>
+        <div class="explain"><span class="h">해설</span> Available = Total − ΣAllocation = (10,5,7) − (7,2,5) = (3,3,2). 이 (3,3,2)에서 시작해 Need≤Available인 프로세스(P1: Need (1,2,2)≤(3,3,2))부터 종료시키며 검사한다. safe seq = &lt;P1,P3,P0,P2,P4&gt;.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>우선순위 역전(priority inversion) 시나리오에서, 고우선 T<sub>H</sub>를 사실상 가장 오래 지연시키는 직접적 원인은?</div>
+        <button class="opt">T<sub>L</sub>이 자원 R을 쥐고 있는 것 자체</button>
+        <button class="opt" data-correct="1">R을 쓰지 않는 중간 우선 T<sub>M</sub>이 T<sub>L</sub>을 계속 선점해 R 반납이 지연되는 것</button>
+        <button class="opt">T<sub>H</sub>의 실행 시간이 너무 긴 것</button>
+        <button class="opt">CPU가 1개뿐인 것</button>
+        <div class="explain"><span class="h">해설</span> T<sub>L</sub>이 R을 잠깐 쥐는 것은 정상이다. 문제는 R이 필요 없는 T<sub>M</sub>(중간 우선)이 출시되어 T<sub>L</sub>을 선점하면, T<sub>L</sub>이 CPU를 못 받아 R을 못 놓고, 그 결과 T<sub>H</sub>가 한참 막힌다는 점이다. PIP는 T<sub>L</sub>을 T<sub>H</sub> 우선순위로 격상시켜 T<sub>M</sub>의 선점을 막는다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>lock-free(CAS 기반) 자료구조가 데드락을 일으키지 않는 근본 이유는?</div>
+        <button class="opt">CAS가 자동으로 락 순서를 정렬해 주기 때문</button>
+        <button class="opt">CAS가 hold-and-wait를 금지하기 때문</button>
+        <button class="opt" data-correct="1">락을 전혀 획득하지 않아 mutual exclusion 조건 자체가 없기 때문</button>
+        <button class="opt">CAS가 항상 성공하기 때문</button>
+        <div class="explain"><span class="h">해설</span> lock-free는 명시적 락을 쓰지 않고 원자 명령(CAS)으로 갱신을 재시도한다. 락을 잡지 않으므로 mutual exclusion 조건이 성립하지 않고, 따라서 데드락이 발생할 수 없다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: "Hold-and-wait를 깨는 원자적 락 획득 기법의 동작과 두 가지 단점"을 3~4문장으로 설명해 보세요.</summary>
+        <div class="ans">
+          <p>필요한 모든 락 획득을 별도의 prevention 락으로 감싸, lock(prevention) 이후 L1~Ln을 모두 잡고 나서야 unlock(prevention)을 한다. 이렇게 하면 락 획득 도중에 부적절한 컨텍스트 스위치가 끼어들 수 없어 hold-and-wait가 사라진다.
+          단점 ① 어떤 루틴이 정확히 어떤 락을 필요로 하는지 사전에 모두 알아야 하는데, 큰 코드베이스에서는 식별이 어렵다. 단점 ② 실제로는 동시에 쓰지 않을 락까지 미리 모두 잡아두므로 동시성(concurrency)이 크게 떨어진다.</p>
+        </div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>A deadlock can occur even if only three of the four deadlock conditions hold simultaneously.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> 데드락은 <strong>4가지 조건</strong>(mutual exclusion, hold-and-wait, no preemption, circular wait)이 <strong>모두</strong> 성립해야만 발생한다. 하나라도 깨지면 데드락은 불가능하다 — 이것이 prevention의 원리다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>Using <code>trylock()</code> to back off and release a held lock attacks the <em>no preemption</em> condition.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> <code>trylock()</code>은 두 번째 락을 못 잡으면 이미 쥔 락을 스스로 놓고(양보) 재시도하므로 <strong>no preemption</strong> 조건을 깬다. 다만 반대 순서로 시도하는 스레드와 함께면 <strong>livelock</strong>이 생길 수 있다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>A lock-free data structure built with compare-and-swap (CAS) can still deadlock if CAS keeps failing.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> lock-free는 락을 전혀 획득하지 않으므로 <strong>mutual exclusion 조건 자체가 없어</strong> 데드락이 발생할 수 없다. CAS 실패는 재시도(retry)일 뿐 데드락이 아니다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>In the Banker's algorithm, the relationship between the matrices is <em>Need = Allocation − Max</em>.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> 올바른 식은 <strong>Need = Max − Allocation</strong>이다(부호가 반대). 또한 <strong>Available = Total − ΣAllocation</strong>으로 구한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>The Priority Inheritance Protocol (PIP) temporarily raises the priority of the low-priority task that holds the lock a high-priority task is waiting for.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> PIP는 고우선 태스크가 저우선 태스크가 쥔 자원을 기다릴 때, 저우선 태스크가 <strong>일시적으로 고우선의 우선순위를 상속(inherit)</strong>받게 한다. 락을 놓는 순간 상속이 종료된다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>The four conditions required for deadlock are mutual exclusion, hold-and-wait, no preemption, and <span class="blank" data-a="circular wait"></span>.</li>
+          <li>The essence of a deadlock is the presence of a <span class="blank" data-a="cycle"></span> in the resource-thread dependency graph.</li>
+          <li>Breaking the circular-wait condition by always acquiring locks in a fixed order is called <span class="blank" data-a="total ordering"></span>.</li>
+          <li>In the Banker's algorithm, <span class="blank" data-a="Need"></span> = <span class="blank" data-a="Max"></span> − Allocation, and a system is safe if at least one <span class="blank" data-a="safe sequence"></span> exists.</li>
+          <li>A deadlock <span class="blank" data-a="detector"></span> runs periodically to build a resource graph and check for a cycle.</li>
+          <li>The classic real-world case of priority inversion that caused repeated reboots was the <span class="blank" data-a="Mars Pathfinder"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. List the four conditions necessary for deadlock and explain how this list directly defines the strategy of deadlock prevention.</summary>
+        <div class="ans"><strong>모범답안.</strong> 데드락의 4가지 필요조건은 <strong>mutual exclusion(상호 배제)</strong>, <strong>hold-and-wait(점유 대기)</strong>, <strong>no preemption(비선점)</strong>, <strong>circular wait(순환 대기)</strong>이며, 이 넷이 <strong>모두</strong> 성립할 때만 데드락이 발생한다. 따라서 이 중 <strong>하나라도 설계 차원에서 깨면</strong> 데드락은 원천적으로 발생할 수 없다 — 이것이 곧 <strong>deadlock prevention</strong>의 정의다. 예: circular wait는 total ordering으로, hold-and-wait는 원자적 일괄 획득(atomic acquire-all)으로, no preemption은 <code>trylock()</code>으로, mutual exclusion은 lock-free(CAS)로 깬다.
+          <div class="pts"><b>채점 포인트:</b> ① 4조건 정확히 나열 ② "모두 성립해야 발생" 명시 ③ "하나라도 깨면 불가능 = prevention" 연결 ④ 조건별 기법 예시</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Given Total resources (A,B,C) = (10,5,7) and total allocation (7,2,5), compute Available, then briefly describe the Banker's safety-checking procedure.</summary>
+        <div class="ans"><strong>모범답안.</strong> <strong>Available = Total − ΣAllocation = (10,5,7) − (7,2,5) = (3,3,2)</strong>이다. 안전성 검사는 Work를 Available 복사본(=(3,3,2))으로 시작해, 아직 끝나지 않은 프로세스 중 <strong>Need[i] ≤ Work</strong>인 것을 찾아 "그 프로세스가 끝났다"고 가정하고 <strong>Work = Work + Allocation[i]</strong>로 자원을 반납한다. 이를 반복해 <strong>모든 프로세스를 종료</strong>시킬 수 있으면 시스템은 <strong>safe</strong>(safe sequence 존재), 도중에 만족하는 프로세스를 못 찾으면 <strong>unsafe</strong>다. 이 예제의 safe sequence는 &lt;P1, P3, P0, P2, P4&gt;이다.
+          <div class="pts"><b>채점 포인트:</b> ① Available=(3,3,2) 계산 ② Work=Available로 시작 ③ Need≤Work 프로세스 찾아 Work += Allocation 반복 ④ 전부 종료=safe / 못 찾으면 unsafe</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Describe the classic 3-task priority-inversion scenario (T_H, T_M, T_L) and explain how PIP resolves it.</summary>
+        <div class="ans"><strong>모범답안.</strong> 저우선 <strong>T<sub>L</sub></strong>이 자원 R을 락한 상태에서 고우선 <strong>T<sub>H</sub></strong>가 출시되어 R을 요청하지만 R이 잡혀 있어 <strong>블록(block)</strong>된다. 이때 R이 필요 없는 중간 우선 <strong>T<sub>M</sub></strong>이 출시되면 T<sub>M</sub> &gt; T<sub>L</sub>이므로 T<sub>M</sub>이 T<sub>L</sub>을 계속 선점하고, 그 결과 T<sub>L</sub>이 R을 못 놓아 T<sub>H</sub>가 사실상 T<sub>M</sub>보다 늦게 끝나는 <strong>우선순위 역전(priority inversion)</strong>이 생긴다. <strong>PIP(Priority Inheritance Protocol)</strong>는 T<sub>H</sub>가 T<sub>L</sub>이 쥔 락을 기다릴 때 <strong>T<sub>L</sub>이 T<sub>H</sub>의 우선순위를 일시 상속</strong>받게 해 T<sub>M</sub>의 선점을 막고, T<sub>L</sub>이 빠르게 임계 구역을 끝내고 <code>unlock(R)</code>하면 <strong>상속이 종료</strong>되어 T<sub>H</sub>가 즉시 진행한다.
+          <div class="pts"><b>채점 포인트:</b> ① T<sub>L</sub>이 R 보유 → T<sub>H</sub> 블록 ② R 안 쓰는 T<sub>M</sub>이 T<sub>L</sub> 선점 → 역전 악화 ③ PIP: T<sub>L</sub>이 T<sub>H</sub> 우선순위 상속 ④ 락 반납 시 상속 종료, T<sub>H</sub> 진행</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: Banker's Algorithm safety checker ---- */
+(function () {
+  // P, Allocation, Need (from the slide example)
+  var procs = [
+    { name: "P0", alloc: [0,1,0], need: [7,4,3] },
+    { name: "P1", alloc: [2,0,0], need: [1,2,2] },
+    { name: "P2", alloc: [3,0,2], need: [6,0,0] },
+    { name: "P3", alloc: [2,1,1], need: [0,1,1] },
+    { name: "P4", alloc: [0,0,2], need: [4,3,1] }
+  ];
+  var START = [3,3,2];
+  var work, done, finished, seq, timer;
+  var tbody = document.querySelector("#banker-tbl tbody");
+  var log = document.getElementById("bk-log");
+  if (!tbody) return;
+
+  function fmt(v) { return v.join(" "); }
+  function leq(a, b) { return a[0] <= b[0] && a[1] <= b[1] && a[2] <= b[2]; }
+
+  function render() {
+    tbody.innerHTML = "";
+    procs.forEach(function (p, idx) {
+      var tr = document.createElement("tr");
+      var st, color;
+      if (finished[idx]) { st = "✅ 종료"; color = "var(--tip)"; }
+      else if (leq(p.need, work)) { st = "▶ 실행 가능"; color = "var(--note)"; }
+      else { st = "⏳ 대기"; color = "var(--text-faint)"; }
+      tr.innerHTML = "<td><strong>" + p.name + "</strong></td>" +
+        "<td class='c mono'>" + fmt(p.alloc) + "</td>" +
+        "<td class='c mono'>" + fmt(p.need) + "</td>" +
+        "<td class='c' style='color:" + color + ";font-weight:600'>" + st + "</td>";
+      if (finished[idx]) tr.style.opacity = "0.55";
+      tbody.appendChild(tr);
+    });
+    document.getElementById("bk-work").textContent = fmt(work);
+    document.getElementById("bk-done").textContent = done;
+  }
+
+  function step() {
+    if (done === procs.length) { stopAuto(); return; }
+    // find a runnable, not-yet-finished process
+    var picked = -1;
+    for (var i = 0; i < procs.length; i++) {
+      if (!finished[i] && leq(procs[i].need, work)) { picked = i; break; }
+    }
+    if (picked === -1) {
+      document.getElementById("bk-state").textContent = "UNSAFE ❌";
+      document.getElementById("bk-state").style.color = "var(--warn)";
+      log.textContent += "\n실행 가능한 프로세스가 없음 → UNSAFE (데드락 위험)";
+      stopAuto();
+      return;
+    }
+    var p = procs[picked];
+    seq.push(p.name);
+    work = [work[0]+p.alloc[0], work[1]+p.alloc[1], work[2]+p.alloc[2]];
+    finished[picked] = true; done++;
+    log.textContent += "\n" + p.name + " 실행: Need (" + fmt(p.need) + ") ≤ Work (" +
+      (function(){var b=[work[0]-p.alloc[0],work[1]-p.alloc[1],work[2]-p.alloc[2]];return fmt(b);})() +
+      ") → 종료 후 Work += Alloc(" + fmt(p.alloc) + ") = " + fmt(work);
+    render();
+    if (done === procs.length) {
+      document.getElementById("bk-state").textContent = "SAFE ✅";
+      document.getElementById("bk-state").style.color = "var(--tip)";
+      log.textContent += "\n— 모든 프로세스 종료. SAFE! safe seq = <" + seq.join(", ") + ">";
+      stopAuto();
+    }
+  }
+
+  function reset() {
+    stopAuto();
+    work = START.slice(); done = 0; seq = [];
+    finished = procs.map(function () { return false; });
+    document.getElementById("bk-state").textContent = "진행 중";
+    document.getElementById("bk-state").style.color = "var(--ku)";
+    log.textContent = "대기 중… \"다음 단계\"를 눌러 안전성 검사를 시작하세요. (Available = " + fmt(START) + ")";
+    render();
+  }
+
+  function stopAuto() { if (timer) { clearInterval(timer); timer = null; document.getElementById("bk-auto").textContent = "⏩ 자동 실행"; } }
+
+  document.getElementById("bk-step").onclick = step;
+  document.getElementById("bk-reset").onclick = reset;
+  document.getElementById("bk-auto").onclick = function () {
+    if (timer) { stopAuto(); return; }
+    if (done === procs.length) reset();
+    this.textContent = "⏸ 정지";
+    timer = setInterval(function () { if (done === procs.length) stopAuto(); else step(); }, 1100);
+  };
+
+  reset();
+})();
+</script>
+</body>
+</html>

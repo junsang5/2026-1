@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>용어 사전 | 건축환경계획 Lec 6–10</title>
+<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<script>(function(){try{var t=localStorage.getItem("aenv-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="glossary">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">AE</span><span>건축환경계획 <small>· 용어 사전</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">GLOSSARY · 6–10강</div>
+        <h1>용어 사전</h1>
+        <div class="ko">환기 · 조명 · 음향의 핵심 용어 — 영문 + 한국어 정의</div>
+        <div class="meta">
+          <span class="chip"><b id="gloss-count">0</b>개 용어</span>
+          <span class="chip">강의별 정리</span>
+          <span class="chip">검색 가능</span>
+        </div>
+      </section>
+
+      <div class="callout note"><span class="h">사용법</span> 강의 본문에서 점선 밑줄이 그어진 용어를 클릭하면 정의 팝오버가 뜹니다. 이 페이지에서는 전체 용어를 강의별로 모아 검색할 수 있습니다.</div>
+
+      <div class="gloss-search-wrap">
+        <input id="gloss-search" type="search" placeholder="용어 검색…  (예: ACH, 잔향, lux, dB, 연돌효과)" aria-label="용어 검색">
+      </div>
+
+      <div id="glossary-list"></div>
+
+    </main>
+  </div>
+</div>
+
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js?v=4"></script>
+</body>
+</html>

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계산 예제 · 계산기 · 운영체제 | OSTEP</title>
+<link rel="stylesheet" href="assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="examples">
+<div id="progress-bar"></div>
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">OS</span><span>운영체제 <small>· 계산 예제</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">WORKED EXAMPLES + CALCULATORS</div>
+        <h1>계산 예제 · 계산기</h1>
+        <div class="ko">시험 계산 문제 유형별 풀이 예제 + 숫자를 직접 바꿔보는 계산기. 공식은 <a href="formulas.html" style="color:#fff;text-decoration:underline">🧮 수식 사전</a> 참고.</div>
+      </section>
+
+      <div class="callout exam"><span class="h">쓰는 법</span> 각 주제마다 <b>예제(풀이 펼치기)</b>로 방법을 익히고, 아래 <b>계산기</b>에 본인 숫자를 넣어 손계산을 검산하세요.</div>
+
+      <!-- 1. 스케줄링 -->
+      <h2>① 스케줄링 <span class="en">Scheduling</span></h2>
+      <details class="reveal"><summary>예제: A=8, B=4, C=2 (동시 도착) — SJF 평균 반환시간은?</summary>
+        <div class="ans">SJF는 짧은 것부터 → 실행 순서 <b>C, B, A</b>. 완료시각 C=2, B=6, A=14. 반환시간=완료−0이므로 2·6·14 → 평균 = (2+6+14)/3 = <b>7.33</b>. (FIFO면 8·12·14 → 11.33이라 SJF가 유리)</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">스케줄링 계산기</div>
+        <div class="sim-sub">작업 실행시간(동시 도착, 쉼표 구분) 입력 후 정책 선택.</div>
+        <div class="calc-row"><label>실행시간 <input class="calc-in wide" id="sc-jobs" value="8, 4, 2"></label>
+          <button class="btn" data-sc="fifo">FIFO</button><button class="btn" data-sc="sjf">SJF</button><button class="btn" data-sc="rr">RR (q=2)</button></div>
+        <div id="sc-g" style="margin:8px 0"></div>
+        <div class="calc-out" id="sc-out">정책 버튼을 누르세요.</div>
+      </div>
+
+      <!-- 2. 주소 변환 -->
+      <h2>② 페이징 주소 변환 <span class="en">Address Translation</span></h2>
+      <details class="reveal"><summary>예제: 페이지 16B, 페이지표 [3,7,5,2], 가상주소 21 → 물리주소?</summary>
+        <div class="ans">offset 비트 = log₂16 = 4. VA 21 = <code>010101</code> → VPN = 21÷16 = <b>1</b>, offset = 21 mod 16 = <b>5</b>. 페이지표[1] = PFN <b>7</b>. PA = 7×16 + 5 = <b>117</b>.</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">주소 변환 계산기</div>
+        <div class="sim-sub">페이지 크기·가상주소·페이지표(VPN0부터 PFN, 쉼표)를 넣으세요. (음수=invalid)</div>
+        <div class="calc-row"><label>페이지 크기(B) <input class="calc-in" id="at-ps" value="16"></label>
+          <label>가상주소 <input class="calc-in" id="at-va" value="21"></label>
+          <label>페이지표 <input class="calc-in wide" id="at-pt" value="3, 7, 5, 2"></label>
+          <button class="btn" id="at-go">변환</button></div>
+        <div class="calc-out" id="at-out"></div>
+      </div>
+
+      <!-- 3. 페이지 테이블 크기 -->
+      <h2>③ 페이지 테이블 크기 <span class="en">Page Table Size</span></h2>
+      <details class="reveal"><summary>예제: 32비트 주소, 4KB 페이지, PTE 4B → 페이지 테이블 크기?</summary>
+        <div class="ans">offset 비트 = log₂(4096) = 12 → VPN 비트 = 32−12 = 20. 항목 수 = 2²⁰ = 1,048,576. 크기 = 2²⁰ × 4B = <b>4MB / 프로세스</b>. 100개 프로세스면 400MB! (그래서 멀티레벨이 필요)</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">페이지 테이블 크기 계산기</div>
+        <div class="calc-row"><label>주소 비트 <input class="calc-in" id="pt-va" value="32"></label>
+          <label>페이지 크기(KB) <input class="calc-in" id="pt-pg" value="4"></label>
+          <label>PTE 크기(B) <input class="calc-in" id="pt-pte" value="4"></label>
+          <label>프로세스 수 <input class="calc-in" id="pt-proc" value="1"></label>
+          <button class="btn" id="pt-go">계산</button></div>
+        <div class="calc-out" id="pt-out"></div>
+      </div>
+
+      <!-- 4. TLB -->
+      <h2>④ TLB 적중률 <span class="en">TLB Hit Rate</span></h2>
+      <details class="reveal"><summary>예제: 한 페이지에 배열 원소 4개, 10개를 순차 접근 → hit rate?</summary>
+        <div class="ans">10개는 3개 페이지(0–2, 3–6, 7–9)에 걸침. 각 페이지 <b>첫 접근만 miss</b> → 3 miss, 7 hit → hit rate = 7/10 = <b>70%</b>. 페이지당 원소가 많을수록 ↑ (공간 지역성).</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">TLB 적중률 계산기 (순차 접근)</div>
+        <div class="calc-row"><label>페이지당 원소 <input class="calc-in" id="tlb-pp" value="4"></label>
+          <label>접근 원소 수 <input class="calc-in" id="tlb-n" value="10"></label>
+          <button class="btn" id="tlb-go">계산</button></div>
+        <div class="calc-out" id="tlb-out"></div>
+      </div>
+
+      <!-- 5. 페이지 교체 -->
+      <h2>⑤ 페이지 교체 <span class="en">Page Replacement</span></h2>
+      <details class="reveal"><summary>예제: 참조열 0 1 2 0 1 3 0 3 1 2 1, 프레임 3 → FIFO/LRU 폴트 수?</summary>
+        <div class="ans">FIFO = <b>7 faults</b>, LRU = <b>5 faults</b>. (OPT는 미래를 알아 가장 적음.) LRU가 시간 지역성을 활용해 FIFO보다 보통 유리.</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">페이지 교체 계산기 (FIFO · LRU · OPT)</div>
+        <div class="calc-row"><label>참조열 <input class="calc-in wide" id="pr-ref" value="0 1 2 0 1 3 0 3 1 2 1"></label>
+          <label>프레임 <input class="calc-in" id="pr-fr" value="3"></label>
+          <button class="btn" id="pr-go">계산</button></div>
+        <div class="calc-out" id="pr-out"></div>
+      </div>
+
+      <!-- 6. AMAT -->
+      <h2>⑥ AMAT <span class="en">Average Memory Access Time</span></h2>
+      <details class="reveal"><summary>예제: hit 99%, 메모리 100ns, 디스크 10ms → AMAT?</summary>
+        <div class="ans">AMAT = 0.99×100ns + 0.01×10,000,000ns = 99 + 100,000 = <b>100,099 ns ≈ 0.1ms</b>. hit이 99%여도 디스크가 워낙 느려 AMAT을 지배 → miss를 줄이는 게 핵심.</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">AMAT 계산기</div>
+        <div class="calc-row"><label>hit rate(%) <input class="calc-in" id="am-hit" value="99"></label>
+          <label>메모리(ns) <input class="calc-in" id="am-mem" value="100"></label>
+          <label>디스크(ns) <input class="calc-in" id="am-dsk" value="10000000"></label>
+          <button class="btn" id="am-go">계산</button></div>
+        <div class="calc-out" id="am-out"></div>
+      </div>
+
+      <!-- 7. 디스크 -->
+      <h2>⑦ 디스크 접근 시간 <span class="en">Disk I/O Time</span></h2>
+      <details class="reveal"><summary>예제: 7200 RPM, 평균 seek 4ms, 전송 100MB/s, 4KB 읽기 → I/O 시간?</summary>
+        <div class="ans">평균 회전 지연 = ½ × (60000/7200) = ½ × 8.33 = <b>4.17ms</b>. 전송 = 4KB ÷ 100MB/s ≈ <b>0.04ms</b>. 합 = seek 4 + 4.17 + 0.04 ≈ <b>8.2ms</b>. seek·회전이 지배적(작은 전송).</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">디스크 접근 시간 계산기 (HDD)</div>
+        <div class="calc-row"><label>RPM <input class="calc-in" id="dk-rpm" value="7200"></label>
+          <label>평균 seek(ms) <input class="calc-in" id="dk-seek" value="4"></label>
+          <label>전송속도(MB/s) <input class="calc-in" id="dk-rate" value="100"></label>
+          <label>요청 크기(KB) <input class="calc-in" id="dk-size" value="4"></label>
+          <button class="btn" id="dk-go">계산</button></div>
+        <div class="calc-out" id="dk-out"></div>
+      </div>
+
+      <!-- 8. inode -->
+      <h2>⑧ inode 최대 파일 크기 <span class="en">Max File Size</span></h2>
+      <details class="reveal"><summary>예제: 블록 4KB, 포인터 4B, direct 12개 + single/double/triple indirect → 최대 크기?</summary>
+        <div class="ans">N = 4096÷4 = <b>1024</b> 포인터/블록. 블록 수 = 12 + 1024 + 1024² + 1024³ ≈ 1024³(≈10.7억). × 4KB ≈ <b>약 4TB</b>. triple indirect가 사실상 전부를 차지.</div>
+      </details>
+      <div class="sim">
+        <div class="sim-title">inode 최대 파일 크기 계산기</div>
+        <div class="calc-row"><label>블록 크기(B) <input class="calc-in" id="in-blk" value="4096"></label>
+          <label>포인터 크기(B) <input class="calc-in" id="in-ptr" value="4"></label>
+          <label>direct 개수 <input class="calc-in" id="in-dir" value="12"></label></div>
+        <div class="calc-row"><label><input type="checkbox" id="in-s1" checked> single</label>
+          <label><input type="checkbox" id="in-s2" checked> double</label>
+          <label><input type="checkbox" id="in-s3" checked> triple</label>
+          <button class="btn" id="in-go">계산</button></div>
+        <div class="calc-out" id="in-out"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="assets/app.js?v=10"></script>
+<script>
+(function(){
+  function $(id){return document.getElementById(id);}
+  function num(id){return parseFloat(($(id)||{}).value)||0;}
+  function nums(id){return (($(id)||{}).value.match(/-?\d+(\.\d+)?/g)||[]).map(Number);}
+  function human(b){ if(b<1024) return b.toLocaleString()+" B"; var u=["KB","MB","GB","TB","PB"],i=-1,n=b; while(n>=1024&&i<u.length-1){n/=1024;i++;} return n.toFixed(n<10?2:(n<100?1:0))+" "+u[i]+" ("+Math.round(b).toLocaleString()+" B)"; }
+  function isPow2(x){ return x>0 && (x&(x-1))===0; }
+  function log2(x){ return Math.log(x)/Math.log(2); }
+
+  /* 1. scheduling */
+  (function(){
+    function nonp(seq){var t=0,sg=[],comp={},fr={};seq.forEach(function(j){fr[j.n]=t;sg.push({n:j.n,s:t,e:t+j.len});t+=j.len;comp[j.n]=t;});return{sg:sg,comp:comp,fr:fr};}
+    function rr(jobs,q){var ql=jobs.map(function(j){return{n:j.n,rem:j.len};});var t=0,sg=[],comp={},fr={};while(ql.length){var j=ql.shift();if(fr[j.n]==null)fr[j.n]=t;var run=Math.min(q,j.rem);sg.push({n:j.n,s:t,e:t+run});t+=run;j.rem-=run;if(j.rem>0)ql.push(j);else comp[j.n]=t;}return{sg:sg,comp:comp,fr:fr};}
+    var col=["var(--ku)","var(--tip)","var(--note)","var(--warn)","#7c3aed","#0891b2"];
+    function run(pol){
+      var lens=nums("sc-jobs"); if(!lens.length){$("sc-out").textContent="실행시간을 입력하세요.";return;}
+      var jobs=lens.map(function(v,i){return{n:String.fromCharCode(65+i),len:v};});
+      var R = pol==="rr"?rr(jobs,2):nonp(pol==="sjf"?jobs.slice().sort(function(a,b){return a.len-b.len;}):jobs);
+      var tot=0;R.sg.forEach(function(s){if(s.e>tot)tot=s.e;});
+      var ci={}; jobs.forEach(function(j,i){ci[j.n]=col[i%col.length];});
+      var bars=R.sg.map(function(s){return '<div style="flex:'+(s.e-s.s)+';background:'+ci[s.n]+';color:#fff;text-align:center;font-size:11px;font-weight:700;line-height:28px;border-right:2px solid var(--bg-elev)">'+s.n+'</div>';}).join("");
+      $("sc-g").innerHTML='<div style="display:flex;height:28px;border-radius:6px;overflow:hidden;border:1px solid var(--border)">'+bars+'</div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-faint)"><span>0</span><span>'+tot+'</span></div>';
+      var N=jobs.map(function(j){return j.n;});
+      var at=(N.reduce(function(a,n){return a+R.comp[n];},0)/N.length);
+      var rt=(N.reduce(function(a,n){return a+R.fr[n];},0)/N.length);
+      $("sc-out").innerHTML="<b>"+(pol==="rr"?"RR(q=2)":pol.toUpperCase())+"</b> · 평균 반환시간 <b>"+at.toFixed(2)+"</b> · 평균 응답시간 <b>"+rt.toFixed(2)+"</b><br>완료시각: "+N.map(function(n){return n+"="+R.comp[n];}).join(", ");
+    }
+    document.querySelectorAll("[data-sc]").forEach(function(b){b.onclick=function(){run(b.getAttribute("data-sc"));};});
+  })();
+
+  /* 2. address translation */
+  $("at-go").onclick=function(){
+    var ps=num("at-ps"), va=num("at-va"), pt=nums("at-pt");
+    if(ps<=0){$("at-out").textContent="페이지 크기를 입력하세요.";return;}
+    var vpn=Math.floor(va/ps), off=va%ps, pfn=pt[vpn];
+    var ob=isPow2(ps)?(" (offset "+log2(ps)+"비트)"):"";
+    if(pfn==null){$("at-out").innerHTML="VPN "+vpn+", offset "+off+ob+" → 페이지표에 VPN "+vpn+" 없음 → <b style=color:var(--warn)>범위 밖</b>";return;}
+    if(pfn<0){$("at-out").innerHTML="VPN "+vpn+", offset "+off+ob+" → PTE invalid → <b style=color:var(--warn)>fault</b>";return;}
+    $("at-out").innerHTML="VPN = "+vpn+", offset = "+off+ob+" → PFN = "+pfn+" → 물리주소 = "+pfn+"×"+ps+"+"+off+" = <b>"+(pfn*ps+off)+"</b>";
+  };
+
+  /* 3. page table size */
+  $("pt-go").onclick=function(){
+    var vab=num("pt-va"), pg=num("pt-pg")*1024, pte=num("pt-pte"), proc=num("pt-proc")||1;
+    if(pg<=0||!isPow2(pg)){$("pt-out").innerHTML="페이지 크기는 2의 거듭제곱이어야 합니다.";return;}
+    var ob=log2(pg), vpnb=vab-ob, ent=Math.pow(2,vpnb), size=ent*pte;
+    var sizeStr = size>9e15 ? ("2^"+vpnb+" × "+pte+"B (≈ "+size.toExponential(2)+" B)") : human(size);
+    $("pt-out").innerHTML="offset "+ob+"비트 · VPN "+vpnb+"비트 · 항목 수 = 2^"+vpnb+" = "+(ent>9e15?ent.toExponential(2):ent.toLocaleString())+"<br>크기 = <b>"+sizeStr+"</b> / 프로세스"+(proc>1?(" · 총 "+human(size*proc)+" ("+proc+"개)"):"");
+  };
+
+  /* 4. TLB hit rate */
+  $("tlb-go").onclick=function(){
+    var pp=num("tlb-pp"), n=num("tlb-n");
+    if(pp<=0||n<=0){$("tlb-out").textContent="값을 입력하세요.";return;}
+    var miss=Math.ceil(n/pp), hit=n-miss, rate=hit/n*100;
+    $("tlb-out").innerHTML="서로 다른 페이지 "+miss+"개 → "+miss+" miss, "+hit+" hit → hit rate = "+hit+"/"+n+" = <b>"+rate.toFixed(1)+"%</b>";
+  };
+
+  /* 5. page replacement */
+  $("pr-go").onclick=function(){
+    var ref=nums("pr-ref"), F=num("pr-fr")|0;
+    if(!ref.length||F<=0){$("pr-out").textContent="참조열과 프레임 수를 입력하세요.";return;}
+    function fifo(){var fr=[],f=0;ref.forEach(function(p){if(fr.indexOf(p)<0){f++;if(fr.length<F)fr.push(p);else{fr.shift();fr.push(p);}}});return f;}
+    function lru(){var fr=[],f=0;ref.forEach(function(p){var i=fr.indexOf(p);if(i>=0){fr.splice(i,1);fr.push(p);}else{f++;if(fr.length>=F)fr.shift();fr.push(p);}});return f;}
+    function opt(){var fr=[],f=0;for(var k=0;k<ref.length;k++){var p=ref[k];if(fr.indexOf(p)>=0)continue;f++;if(fr.length<F){fr.push(p);continue;}
+      var victim=-1,far=-1;fr.forEach(function(q){var nx=ref.slice(k+1).indexOf(q);if(nx<0){victim=q;far=Infinity;}else if(nx>far&&far!==Infinity){far=nx;victim=q;}});
+      fr.splice(fr.indexOf(victim),1);fr.push(p);}return f;}
+    $("pr-out").innerHTML="프레임 "+F+"칸 · 접근 "+ref.length+"회 → <b>FIFO "+fifo()+"</b> · <b>LRU "+lru()+"</b> · <b>OPT "+opt()+"</b> faults";
+  };
+
+  /* 6. AMAT */
+  $("am-go").onclick=function(){
+    var h=num("am-hit")/100, mem=num("am-mem"), dsk=num("am-dsk");
+    var amat=h*mem+(1-h)*dsk;
+    $("am-out").innerHTML="AMAT = "+h.toFixed(2)+"×"+mem+" + "+(1-h).toFixed(2)+"×"+dsk.toLocaleString()+" = <b>"+amat.toLocaleString(undefined,{maximumFractionDigits:1})+" ns</b> (≈ "+(amat/1e6).toFixed(4)+" ms)";
+  };
+
+  /* 7. disk time */
+  $("dk-go").onclick=function(){
+    var rpm=num("dk-rpm"), seek=num("dk-seek"), rate=num("dk-rate"), size=num("dk-size");
+    if(rpm<=0||rate<=0){$("dk-out").textContent="RPM과 전송속도를 입력하세요.";return;}
+    var rotFull=60000/rpm, rot=rotFull/2, xfer=size/1024/rate*1000, tot=seek+rot+xfer;
+    $("dk-out").innerHTML="평균 회전 지연 = ½×(60000/"+rpm+") = <b>"+rot.toFixed(2)+"ms</b> · 전송 = <b>"+xfer.toFixed(3)+"ms</b><br>I/O 시간 = seek "+seek+" + "+rot.toFixed(2)+" + "+xfer.toFixed(3)+" = <b>"+tot.toFixed(2)+" ms</b>";
+  };
+
+  /* 8. inode max file size */
+  $("in-go").onclick=function(){
+    var blk=num("in-blk"), ptr=num("in-ptr"), dir=num("in-dir");
+    if(blk<=0||ptr<=0){$("in-out").textContent="값을 입력하세요.";return;}
+    var N=Math.floor(blk/ptr), blocks=dir;
+    var parts=["direct "+dir];
+    if($("in-s1").checked){blocks+=N;parts.push("single "+N.toLocaleString());}
+    if($("in-s2").checked){blocks+=N*N;parts.push("double "+(N*N).toLocaleString());}
+    if($("in-s3").checked){blocks+=N*N*N;parts.push("triple "+(N*N*N).toLocaleString());}
+    $("in-out").innerHTML="블록당 포인터 N = "+blk+"/"+ptr+" = <b>"+N.toLocaleString()+"</b><br>블록 수 = "+parts.join(" + ")+" = "+Math.round(blocks).toLocaleString()+"<br>최대 파일 크기 = <b>"+human(blocks*blk)+"</b>";
+  };
+
+  // run defaults once
+  ["at-go","pt-go","tlb-go","pr-go","am-go","dk-go","in-go"].forEach(function(id){var b=$(id);if(b)b.click();});
+  var f=document.querySelector("[data-sc=sjf]"); if(f)f.click();
+})();
+</script>
+</body>
+</html>

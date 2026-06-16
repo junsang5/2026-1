@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수식 사전 | 건축환경계획 Lec 6–10</title>
+<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<script>(function(){try{var t=localStorage.getItem("aenv-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="formulas">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">AE</span><span>건축환경계획 <small>· 수식 사전</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">FORMULA SHEET · 6–10강</div>
+        <h1>수식 사전</h1>
+        <div class="ko">환기 · 조명 · 음향의 핵심 공식 — 기호 의미·단위 + 강의 링크</div>
+        <div class="meta">
+          <span class="chip">강의별 정리</span>
+          <span class="chip">기호·단위 설명</span>
+          <span class="chip">검색 가능</span>
+        </div>
+      </section>
+
+      <div class="callout note"><span class="h">사용법</span> 공식 아래에 각 기호의 의미와 단위를 적어 두었습니다. 아래 검색창에 한글·영문·기호 이름(예: <code>잔향</code>, <code>SPL</code>, <code>lambda</code>)을 입력하면 바로 필터링됩니다. 더 자세한 유도·예제는 각 항목의 강의 링크에서 보세요.</div>
+
+      <div class="gloss-search-wrap">
+        <input class="ref-search" id="formula-search" type="search" placeholder="공식 검색…  (예: ACH, 풍압, 역제곱, SPL, 잔향, 질량법칙)" aria-label="공식 검색">
+      </div>
+
+      <!-- ===================== 6강 ===================== -->
+      <h3 class="gloss-grp">6강 · Indoor Air Quality &amp; Ventilation I</h3>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">질량보존 (물질수지)</span><span class="fx-en">Mass balance</span><a class="ge-lec" href="lectures/06-ventilation-1.html">6강</a></div>
+        <div class="fx-eq">\[ V\dfrac{dC}{dt} = P\dot{V}C_{out} - \dot{V}C + E \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(V\)</span> 실 체적 [m³]</li>
+          <li><span class="fx-sym">\(C\)</span> 실내 농도</li>
+          <li><span class="fx-sym">\(\dot{V}\)</span> 환기량 (체적유량)</li>
+          <li><span class="fx-sym">\(P\)</span> 침투계수 (0~1)</li>
+          <li><span class="fx-sym">\(C_{out}\)</span> 외기 농도</li>
+          <li><span class="fx-sym">\(E\)</span> 실내 발생량</li>
+        </ul>
+        <div class="fx-note">시간에 따른 실내 농도 변화 = 유입 − 유출 + 발생.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">정상상태 농도</span><span class="fx-en">Steady-state concentration</span><a class="ge-lec" href="lectures/06-ventilation-1.html">6강</a></div>
+        <div class="fx-eq">\[ C_{ss} = P\,C_{out} + \dfrac{E}{\lambda V} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(C_{ss}\)</span> 정상상태 농도</li>
+          <li><span class="fx-sym">\(\lambda\)</span> 환기회수 \((=Q/V)\)</li>
+          <li><span class="fx-sym">\(P,\,C_{out},\,E,\,V\)</span> 위와 동일</li>
+        </ul>
+        <div class="fx-note">\(dC/dt=0\)일 때(농도가 더 변하지 않는 상태).</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">환기회수 (ACH)</span><span class="fx-en">Air change rate</span><a class="ge-lec" href="lectures/06-ventilation-1.html">6강</a></div>
+        <div class="fx-eq">\[ \lambda = \dfrac{Q}{V} \quad (=\text{ACH}) \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(\lambda\)</span> 환기회수 [회/h]</li>
+          <li><span class="fx-sym">\(Q\)</span> 환기량 [m³/h]</li>
+          <li><span class="fx-sym">\(V\)</span> 실 체적 [m³]</li>
+        </ul>
+        <div class="fx-note">단위시간당 실내 공기가 외기로 교체되는 횟수.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">필요외기량 (ASHRAE 62.1 VRP)</span><span class="fx-en">Ventilation Rate Procedure</span><a class="ge-lec" href="lectures/06-ventilation-1.html">6강</a></div>
+        <div class="fx-eq">\[ V_{bz} = R_p P_z + R_a A_z \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(V_{bz}\)</span> 구역 필요외기량</li>
+          <li><span class="fx-sym">\(R_p\)</span> 1인당 외기율</li>
+          <li><span class="fx-sym">\(P_z\)</span> 재실 인원</li>
+          <li><span class="fx-sym">\(R_a\)</span> 면적당 외기율</li>
+          <li><span class="fx-sym">\(A_z\)</span> 바닥 면적</li>
+        </ul>
+        <div class="fx-note">필요외기 = 사람 몫 + 면적(건물 자재) 몫. \(R_a\)는 \(R_b\)와 같은 면적당 외기율.</div>
+      </div>
+
+      <!-- ===================== 7강 ===================== -->
+      <h3 class="gloss-grp">7강 · Indoor Air Quality &amp; Ventilation II</h3>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">풍압</span><span class="fx-en">Wind pressure</span><a class="ge-lec" href="lectures/07-ventilation-2.html">7강</a></div>
+        <div class="fx-eq">\[ p_w = C\cdot\tfrac{1}{2}\rho V_0^2 \;\approx\; 0.6\,C\,V_0^2 \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(p_w\)</span> 표면 풍압 [Pa]</li>
+          <li><span class="fx-sym">\(C\)</span> 풍압계수 (풍상 +, 풍하 −)</li>
+          <li><span class="fx-sym">\(\rho\)</span> 공기밀도 (≈1.2 kg/m³)</li>
+          <li><span class="fx-sym">\(V_0\)</span> 기준 풍속 [m/s]</li>
+        </ul>
+        <div class="fx-note">\(\tfrac{1}{2}\rho \approx 0.6\)로 근사. 동압 \(\tfrac{1}{2}\rho U^2\)에 풍압계수를 곱한 값.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">연돌효과 압력차</span><span class="fx-en">Stack effect</span><a class="ge-lec" href="lectures/07-ventilation-2.html">7강</a></div>
+        <div class="fx-eq">\[ \Delta P_s = (\rho_o - \rho_i)\,g\,h \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(\rho_o,\,\rho_i\)</span> 외기·실내 공기밀도</li>
+          <li><span class="fx-sym">\(g\)</span> 중력가속도</li>
+          <li><span class="fx-sym">\(h\)</span> 중성대로부터의 높이</li>
+        </ul>
+        <div class="fx-note">내외 온도차(부력)로 생기는 수직 압력차. 실내가 따뜻하면 하부 유입·상부 유출.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">개구부 풍량 (일반형)</span><span class="fx-en">Orifice flow</span><a class="ge-lec" href="lectures/07-ventilation-2.html">7강</a></div>
+        <div class="fx-eq">\[ Q = \alpha A\sqrt{\dfrac{2\,\Delta p}{\rho}} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(Q\)</span> 풍량</li>
+          <li><span class="fx-sym">\(\alpha\)</span> 유량(유출)계수</li>
+          <li><span class="fx-sym">\(A\)</span> 개구 면적</li>
+          <li><span class="fx-sym">\(\Delta p\)</span> 개구 양쪽 압력차</li>
+          <li><span class="fx-sym">\(\rho\)</span> 공기밀도</li>
+        </ul>
+        <div class="fx-note">한국 교재형: \(Q = 1.29\,\alpha A\sqrt{\Delta p}\) (\(Q\) [m³/h], 시간 환산 포함).</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">종합실효면적 — 병렬</span><span class="fx-en">Parallel openings</span><a class="ge-lec" href="lectures/07-ventilation-2.html">7강</a></div>
+        <div class="fx-eq">\[ \alpha A = \sum_i \alpha_i A_i \]</div>
+        <div class="fx-note">같은 두 압력 사이에 나란히 놓인 개구 → 실효면적의 <strong>단순 합</strong>(전기 저항의 병렬과 반대).</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">종합실효면적 — 직렬</span><span class="fx-en">Series openings</span><a class="ge-lec" href="lectures/07-ventilation-2.html">7강</a></div>
+        <div class="fx-eq">\[ \alpha A = \dfrac{1}{\sqrt{\displaystyle\sum_i \left(\dfrac{1}{\alpha_i A_i}\right)^2}} \]</div>
+        <div class="fx-note">같은 풍량이 차례로 통과(압력강하 누적) → 면적의 <strong>역제곱합</strong>.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">필요환기량 — 오염물질 희석</span><span class="fx-en">Contaminant dilution</span><a class="ge-lec" href="lectures/07-ventilation-2.html">7강</a></div>
+        <div class="fx-eq">\[ Q = \dfrac{M}{C_i - C_o} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(M\)</span> 오염물질 발생량</li>
+          <li><span class="fx-sym">\(C_i\)</span> 허용 실내 농도</li>
+          <li><span class="fx-sym">\(C_o\)</span> 외기 농도</li>
+        </ul>
+        <div class="fx-note">CO₂·먼지 등 여러 값 중 가장 큰 \(Q\)를 채택.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">필요환기량 — 발열 제거</span><span class="fx-en">Heat removal</span><a class="ge-lec" href="lectures/07-ventilation-2.html">7강</a></div>
+        <div class="fx-eq">\[ Q = \dfrac{H}{\rho\,c_p\,(t_i - t_o)} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(H\)</span> 발열량</li>
+          <li><span class="fx-sym">\(c_p\)</span> 공기 정압비열</li>
+          <li><span class="fx-sym">\(t_i,\,t_o\)</span> 실내·외기 온도</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">열회수 효율</span><span class="fx-en">Heat recovery efficiency</span><a class="ge-lec" href="lectures/07-ventilation-2.html">7강</a></div>
+        <div class="fx-eq">\[ \eta = \dfrac{t_2 - t_1}{t_3 - t_1} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(t_1\)</span> 외기</li>
+          <li><span class="fx-sym">\(t_2\)</span> 공급(예열 후)</li>
+          <li><span class="fx-sym">\(t_3\)</span> 배기(실내)</li>
+        </ul>
+        <div class="fx-note">HRV/ERV 현열 효율(≈70%).</div>
+      </div>
+
+      <!-- ===================== 8강 ===================== -->
+      <h3 class="gloss-grp">8강 · Fundamentals of Architectural Lighting</h3>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">빛의 속도 (파동)</span><span class="fx-en">Wave relation</span><a class="ge-lec" href="lectures/08-lighting.html">8강</a></div>
+        <div class="fx-eq">\[ c = f\lambda \qquad V = \dfrac{c}{n} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(c\)</span> 진공 광속</li>
+          <li><span class="fx-sym">\(f\)</span> 진동수</li>
+          <li><span class="fx-sym">\(\lambda\)</span> 파장</li>
+          <li><span class="fx-sym">\(n\)</span> 굴절률 (매질 속 속도 \(V\))</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">광자 에너지</span><span class="fx-en">Photon energy</span><a class="ge-lec" href="lectures/08-lighting.html">8강</a></div>
+        <div class="fx-eq">\[ E = h f \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(E\)</span> 광자 에너지</li>
+          <li><span class="fx-sym">\(h\)</span> 플랑크 상수</li>
+          <li><span class="fx-sym">\(f\)</span> 진동수</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">스넬의 법칙</span><span class="fx-en">Snell's law</span><a class="ge-lec" href="lectures/08-lighting.html">8강</a></div>
+        <div class="fx-eq">\[ n_1\sin\theta_1 = n_2\sin\theta_2 \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(n_1,\,n_2\)</span> 두 매질의 굴절률</li>
+          <li><span class="fx-sym">\(\theta_1,\,\theta_2\)</span> 입사각·굴절각</li>
+        </ul>
+        <div class="fx-note">반사·흡수·투과: \(\rho + \alpha + \tau = 1\).</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">입체각 · 광도</span><span class="fx-en">Solid angle &amp; intensity</span><a class="ge-lec" href="lectures/08-lighting.html">8강</a></div>
+        <div class="fx-eq">\[ \omega = \dfrac{A}{d^2} \qquad I = \dfrac{F}{\omega} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(\omega\)</span> 입체각 [sr]</li>
+          <li><span class="fx-sym">\(I\)</span> 광도 [cd = lm/sr]</li>
+          <li><span class="fx-sym">\(F\)</span> 광속 [lm]</li>
+          <li><span class="fx-sym">\(d\)</span> 거리</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">조도 (정의)</span><span class="fx-en">Illuminance</span><a class="ge-lec" href="lectures/08-lighting.html">8강</a></div>
+        <div class="fx-eq">\[ E = \dfrac{F}{A} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(E\)</span> 조도 [lx = lm/m²]</li>
+          <li><span class="fx-sym">\(F\)</span> 광속 [lm]</li>
+          <li><span class="fx-sym">\(A\)</span> 면적 [m²]</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">역제곱 법칙 · 코사인 법칙</span><span class="fx-en">Inverse-square &amp; cosine law</span><a class="ge-lec" href="lectures/08-lighting.html">8강</a></div>
+        <div class="fx-eq">\[ E = \dfrac{I}{d^2} \qquad E_\theta = \dfrac{I}{d^2}\cos\theta \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(I\)</span> 광도 [cd]</li>
+          <li><span class="fx-sym">\(d\)</span> 광원~면 거리</li>
+          <li><span class="fx-sym">\(\theta\)</span> 면 법선과의 입사각</li>
+        </ul>
+        <div class="fx-note">점광원 조도는 거리 제곱에 반비례. 경사면은 \(\cos\theta\)를 곱한다(람베르트 코사인).</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">휘도</span><span class="fx-en">Luminance</span><a class="ge-lec" href="lectures/08-lighting.html">8강</a></div>
+        <div class="fx-eq">\[ L = \dfrac{I}{A\cos\theta} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(L\)</span> 휘도 [cd/m²]</li>
+          <li><span class="fx-sym">\(I\)</span> 광도</li>
+          <li><span class="fx-sym">\(A\cos\theta\)</span> 투영 면적</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">루멘법 (조도 설계)</span><span class="fx-en">Lumen method</span><a class="ge-lec" href="lectures/08-lighting.html">8강</a></div>
+        <div class="fx-eq">\[ E = \dfrac{F\,N\,U\,M}{A} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(F\)</span> 1등 광속</li>
+          <li><span class="fx-sym">\(N\)</span> 등 개수</li>
+          <li><span class="fx-sym">\(U\)</span> 조명률</li>
+          <li><span class="fx-sym">\(M\)</span> 보수율</li>
+          <li><span class="fx-sym">\(A\)</span> 방 바닥면적</li>
+        </ul>
+        <div class="fx-note">실내 평균조도 설계식.</div>
+      </div>
+
+      <!-- ===================== 9강 ===================== -->
+      <h3 class="gloss-grp">9강 · Fundamentals of Acoustics</h3>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">파동식 (음)</span><span class="fx-en">Wave equation</span><a class="ge-lec" href="lectures/09-acoustics.html">9강</a></div>
+        <div class="fx-eq">\[ v = f\lambda \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(v\)</span> 음속 (공기 ≈340 m/s)</li>
+          <li><span class="fx-sym">\(f\)</span> 주파수 [Hz]</li>
+          <li><span class="fx-sym">\(\lambda\)</span> 파장 [m]</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">음압레벨 (SPL)</span><span class="fx-en">Sound pressure level</span><a class="ge-lec" href="lectures/09-acoustics.html">9강</a></div>
+        <div class="fx-eq">\[ L_p = 20\log_{10}\dfrac{p}{p_0} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(p\)</span> 음압 [Pa]</li>
+          <li><span class="fx-sym">\(p_0\)</span> 기준 음압 \(=2\times10^{-5}\,\text{Pa}\)</li>
+        </ul>
+        <div class="fx-note">압력은 제곱이 에너지에 비례 → 계수 20. (SIL/PWL은 10.)</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">세기레벨 · 파워레벨</span><span class="fx-en">SIL &amp; PWL</span><a class="ge-lec" href="lectures/09-acoustics.html">9강</a></div>
+        <div class="fx-eq">\[ L_I = 10\log_{10}\dfrac{I}{I_0} \qquad L_W = 10\log_{10}\dfrac{W}{W_0} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(I_0\)</span> \(=10^{-12}\,\text{W/m}^2\)</li>
+          <li><span class="fx-sym">\(W_0\)</span> \(=10^{-12}\,\text{W}\)</li>
+          <li><span class="fx-sym">\(I = \dfrac{p^2}{\rho c}\)</span> 세기-음압 관계</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">레벨 합산 (로그 합)</span><span class="fx-en">Level addition</span><a class="ge-lec" href="lectures/09-acoustics.html">9강</a></div>
+        <div class="fx-eq">\[ L = 10\log_{10}\sum_i 10^{L_i/10} \]</div>
+        <div class="fx-note">동일 음원 \(n\)개: \(L = L_1 + 10\log_{10} n\). 같은 두 음원은 +3 dB.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">거리 감쇠 (역제곱)</span><span class="fx-en">Inverse-square (distance)</span><a class="ge-lec" href="lectures/09-acoustics.html">9강</a></div>
+        <div class="fx-eq">\[ I = \dfrac{W}{4\pi r^2} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(W\)</span> 음향파워</li>
+          <li><span class="fx-sym">\(r\)</span> 음원~수음점 거리</li>
+        </ul>
+        <div class="fx-note">자유음장에서 거리 2배 → 세기 1/4, 레벨 \(-6\) dB.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">옥타브밴드 중심주파수</span><span class="fx-en">Octave band center</span><a class="ge-lec" href="lectures/09-acoustics.html">9강</a></div>
+        <div class="fx-eq">\[ f_c = \sqrt{f_1 f_2} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(f_1,\,f_2\)</span> 대역 하한·상한 (1옥타브: \(f_2 = 2f_1\))</li>
+        </ul>
+        <div class="fx-note">흡음·투과율 합: \(\tau + \alpha + \rho = 1\).</div>
+      </div>
+
+      <!-- ===================== 10강 ===================== -->
+      <h3 class="gloss-grp">10강 · Acoustic Design</h3>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">잔향시간 (Sabine)</span><span class="fx-en">Reverberation time</span><a class="ge-lec" href="lectures/10-acoustic-design.html">10강</a></div>
+        <div class="fx-eq">\[ RT = \dfrac{0.16\,V}{A}, \qquad A = \sum_i S_i\alpha_i \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(RT\)</span> 잔향시간 [s] (60 dB 감쇠)</li>
+          <li><span class="fx-sym">\(V\)</span> 실 체적 [m³]</li>
+          <li><span class="fx-sym">\(A\)</span> 흡음력 [m²·sabin]</li>
+          <li><span class="fx-sym">\(S_i,\,\alpha_i\)</span> 표면적·흡음률</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">평균흡음률 · NRC</span><span class="fx-en">Average absorption &amp; NRC</span><a class="ge-lec" href="lectures/10-acoustic-design.html">10강</a></div>
+        <div class="fx-eq">\[ \bar{\alpha} = \dfrac{\sum S_i\alpha_i}{\sum S_i}, \qquad NRC = \dfrac{\alpha_{250}+\alpha_{500}+\alpha_{1000}+\alpha_{2000}}{4} \]</div>
+        <div class="fx-note">NRC는 4개 주파수(250·500·1k·2k Hz) 흡음률의 평균.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">투과손실 (TL)</span><span class="fx-en">Transmission loss</span><a class="ge-lec" href="lectures/10-acoustic-design.html">10강</a></div>
+        <div class="fx-eq">\[ TL = 10\log_{10}\dfrac{1}{\tau} \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(\tau\)</span> 투과율</li>
+          <li><span class="fx-sym">\(TL\)</span> 투과손실 [dB] (클수록 차음 ↑)</li>
+        </ul>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">질량법칙</span><span class="fx-en">Mass law</span><a class="ge-lec" href="lectures/10-acoustic-design.html">10강</a></div>
+        <div class="fx-eq">\[ TL \approx 20\log_{10}(m\,f) - 47 \;\;[\text{dB}] \]</div>
+        <ul class="fx-vars">
+          <li><span class="fx-sym">\(m\)</span> 면밀도 [kg/m²]</li>
+          <li><span class="fx-sym">\(f\)</span> 주파수 [Hz]</li>
+        </ul>
+        <div class="fx-note">수직입사 근사. 면밀도 또는 주파수가 <strong>2배</strong>가 되면 \(TL\)이 약 <strong>+6 dB</strong>.</div>
+      </div>
+
+      <div class="formula-entry">
+        <div class="fx-head"><span class="fx-name">저음비 (BR)</span><span class="fx-en">Bass ratio</span><a class="ge-lec" href="lectures/10-acoustic-design.html">10강</a></div>
+        <div class="fx-eq">\[ BR = \dfrac{RT_{125}+RT_{250}}{RT_{500}+RT_{1000}} \]</div>
+        <div class="fx-note">저주파/중고주파 잔향시간의 비 — 음의 ‘따뜻함’ 지표.</div>
+      </div>
+
+      <p class="muted center" style="margin-top:30px;font-size:13px">검색이 안 보이면 위 검색창에 키워드를 지우세요. 각 공식의 유도·예제는 강의 페이지에서 확인할 수 있습니다.</p>
+
+    </main>
+  </div>
+</div>
+
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js?v=4"></script>
+<script>
+(function(){
+  var s=document.getElementById('formula-search'); if(!s) return;
+  var items=[].slice.call(document.querySelectorAll('.formula-entry'));
+  var groups=[].slice.call(document.querySelectorAll('.gloss-grp'));
+  s.addEventListener('input', function(){
+    var q=this.value.trim().toLowerCase();
+    items.forEach(function(el){ el.style.display=(!q||el.textContent.toLowerCase().indexOf(q)!==-1)?'':'none'; });
+    groups.forEach(function(h){
+      var any=false, nx=h.nextElementSibling;
+      while(nx && !nx.classList.contains('gloss-grp')){ if(nx.classList.contains('formula-entry') && nx.style.display!=='none'){ any=true; break; } nx=nx.nextElementSibling; }
+      h.style.display=any?'':'none';
+    });
+  });
+})();
+</script>
+</body>
+</html>

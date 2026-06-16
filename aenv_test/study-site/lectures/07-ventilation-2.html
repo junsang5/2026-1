@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Indoor Air Quality &amp; Ventilation II | 건축환경계획</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<script>(function(){try{var t=localStorage.getItem("aenv-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="07-ventilation-2">
+<div id="progress-bar"></div>
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">AE</span><span>건축환경계획 <small>· Lec 07</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../07_IAQ & Ventilation 2.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+      <!-- ===== YOUR CONTENT GOES HERE ===== -->
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 07 · Air &amp; Ventilation</div>
+        <h1>Indoor Air Quality &amp; Ventilation II</h1>
+        <div class="ko">실내 공기질과 환기 2 — 환기의 구동력, 자연·기계환기 계산, 필요환기량</div>
+        <div class="meta">
+          <span class="chip">ΔP 구동력</span>
+          <span class="chip">연돌효과 Stack</span>
+          <span class="chip">자연환기 계산</span>
+          <span class="chip">필요환기량 Q</span>
+          <span class="chip">HRV / ERV</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        실외 공기교환은 의도적인 <strong>환기(ventilation)</strong>와 비의도적인 <strong>침기(infiltration)</strong>로 나뉘며, 둘 다 결국 <strong>압력차 ΔP</strong>로 일어난다. ΔP는 <strong>바람·연돌효과(부력)·기계(팬)</strong> 세 가지가 만든다. 자연환기량은 \( Q = \alpha A\sqrt{\tfrac{2\,\Delta P}{\rho}} \)로, 필요환기량은 오염물질·발열·수증기 발생량을 허용농도/온습도차로 나누어 구한다. 한국 공동주택은 0.5회/h 이상의 환기가 의무이며, 열회수 환기장치(HRV/ERV)로 환기손실을 70% 가까이 회수한다.
+      </div>
+
+      <ul class="objectives">
+        <li>실외 공기교환을 환기(의도)와 침기(비의도)로 구분하고 각각의 발생 원리를 설명할 수 있다.</li>
+        <li>침기·환기의 세 가지 구동력(바람·연돌효과·기계)을 압력식 \( \Delta P = \Delta P_{wind} + \Delta P_{stack} + \Delta P_{mech} \)으로 정리할 수 있다.</li>
+        <li>풍압식과 연돌효과 압력식을 세우고, 중성대(neutral plane)의 의미를 해석할 수 있다.</li>
+        <li>자연환기 기본식 \( Q = C_{D}A\sqrt{\tfrac{2\,\Delta P}{\rho}} \)로 개구부 통과 풍량을 계산할 수 있다.</li>
+        <li>오염물질·발열·수증기에 대한 필요환기량 Q를 각각의 공식으로 산정할 수 있다.</li>
+        <li>병렬·직렬 개구부의 종합실효면적 αA를 구해 전체 환기량과 각 실 압력을 계산할 수 있다.</li>
+        <li>HRV/ERV 열회수 환기와 이코노마이저, 각국 환기기준을 비교·설명할 수 있다.</li>
+      </ul>
+
+      <!-- ============================================================ -->
+      <h2>1. 공기교환을 일으키는 것 <span class="en">What Impacts Air Exchange Rates</span></h2>
+
+      <p>실외 공기가 건물 안팎으로 드나드는 현상(outdoor air exchange)은 크게 두 범주로 나뉜다. 핵심 구분 기준은 <mark>“의도적인가, 비의도적인가”</mark>이다.</p>
+
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">환기 <small>Ventilation</small></div>
+          외부 공기를 건물 안으로 <strong>의도적으로(intentional)</strong> 도입하는 것. 다시 둘로 나뉜다.
+          <ul>
+            <li><strong>기계(강제)환기</strong> <small>(Mechanical / forced)</small>: 팬·급기구·배기구를 이용해 공기를 의도적으로 이동시킴.</li>
+            <li><strong>자연환기</strong> <small>(Natural)</small>: 창·문·환기구 등 계획된 개구부를 통해, 자연 또는 인위적 압력차로 공기가 흐름.</li>
+          </ul>
+        </div>
+        <div class="concept">
+          <div class="t">침기 <small>Infiltration</small></div>
+          균열(cracks)·틈새·외피의 <strong>비의도적(unintentional)</strong> 개구부를 통한 외기 유입. 즉 <span class="term">공기누설(air leakage)</span>이다. 외부 문을 정상적으로 여닫는 것도 포함한다.
+        </div>
+      </div>
+
+      <div class="callout note">
+        <span class="h">용어 정리</span>
+        들어오는 누설은 <strong>침기(infiltration)</strong>, 나가는 누설은 <strong>누기(exfiltration)</strong>라 부른다. 이 둘을 합쳐 외피를 통한 비의도적 공기교환이 된다.
+      </div>
+
+      <!-- ============================================================ -->
+      <h2>2. 환기·침기의 구동력: 압력차 ΔP <span class="en">Driving Forces — ΔP</span></h2>
+
+      <p>의도적이든 아니든, 공기는 <strong>압력이 높은 쪽에서 낮은 쪽으로</strong>만 흐른다. 따라서 모든 공기교환의 근본 원인은 <mark>압력차(ΔP)</mark>이며, 이를 만드는 1차 메커니즘은 세 가지다.</p>
+
+      <div class="grid cols-3">
+        <div class="concept">
+          <div class="t">① 바람 <small>Wind</small></div>
+          바람이 건물 표면에 부딪혀(impinging) 외피에 압력분포를 만든다. <strong>풍향·풍속·공기밀도·면의 방향·주변 조건</strong>에 좌우된다.
+        </div>
+        <div class="concept">
+          <div class="t">② 연돌효과 <small>Stack / buoyancy</small></div>
+          내·외부 공기기둥의 <strong>무게(부력)</strong> 차이로 발생. <strong>공기밀도와 기준면 위 높이</strong>에 의존하며, 밀도는 온도의 함수이므로 결국 <strong>온도 구동</strong>이다.
+        </div>
+        <div class="concept">
+          <div class="t">③ 기계 <small>Mechanical (fans)</small></div>
+          팬(fans)으로 급기·재순환·배기하여 건물 내 압력과 유동을 <strong>균형</strong>시킨다.
+        </div>
+      </div>
+
+      <div class="eqs">\[ \begin{aligned} \Delta P = \Delta P_{wind} + \Delta P_{stack} + \Delta P_{mech} \end{aligned} \]</div>
+      <p>(각 항은 “내부로 유동을 일으킬 때” + 부호)</p>
+
+      <div class="takeaway">
+        <div class="ico">🎯</div>
+        <div>세 구동력은 <strong>중첩(superposition)</strong>된다. 실제 건물의 침기·환기량은 바람·연돌·기계 압력을 합산한 순(net) ΔP로 결정된다.</div>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 760 260" role="img" aria-label="침기·환기를 일으키는 세 가지 구동력: 바람, 연돌효과, 기계">
+          <!-- (1) Wind -->
+          <text class="dg-text" x="92" y="24" text-anchor="middle" font-size="13" font-weight="700">① 바람 Wind</text>
+          <rect class="dg-box" x="55" y="50" width="74" height="120"/>
+          <polygon points="55,50 92,28 129,50" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <line class="dg-line" x1="8" y1="80" x2="50" y2="80" marker-end="url(#a1)"/>
+          <line class="dg-line" x1="8" y1="110" x2="50" y2="110" marker-end="url(#a1)"/>
+          <line class="dg-line" x1="8" y1="140" x2="50" y2="140" marker-end="url(#a1)"/>
+          <text class="dg-text" x="62" y="100" font-size="11" fill="var(--ku)">＋</text>
+          <text class="dg-text" x="118" y="100" font-size="11" fill="var(--note)">－</text>
+          <text class="dg-text" x="92" y="195" text-anchor="middle" font-size="10" fill="var(--text-soft)">풍상(+) → 풍하(−)</text>
+          <!-- (2) Stack -->
+          <text class="dg-text" x="330" y="24" text-anchor="middle" font-size="13" font-weight="700">② 연돌효과 Stack</text>
+          <rect class="dg-box" x="293" y="50" width="74" height="120"/>
+          <polygon points="293,50 330,28 367,50" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <line class="dg-line" x1="330" y1="165" x2="330" y2="60" marker-end="url(#a2)"/>
+          <line class="dg-line" x1="270" y1="160" x2="296" y2="150" marker-end="url(#a2)"/>
+          <line class="dg-line" x1="364" y1="70" x2="392" y2="62" marker-end="url(#a2)"/>
+          <line stroke-dasharray="5 4" class="dg-line" x1="285" y1="112" x2="375" y2="112"/>
+          <text class="dg-text" x="380" y="116" font-size="9" fill="var(--text-faint)">중성대</text>
+          <text class="dg-text" x="330" y="195" text-anchor="middle" font-size="10" fill="var(--text-soft)">하부 유입 → 상부 유출(겨울)</text>
+          <!-- (3) Mech -->
+          <text class="dg-text" x="588" y="24" text-anchor="middle" font-size="13" font-weight="700">③ 기계 Mechanical</text>
+          <rect class="dg-box" x="551" y="50" width="74" height="120"/>
+          <polygon points="551,50 588,28 625,50" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <circle cx="588" cy="64" r="11" class="dg-accent"/>
+          <text x="588" y="68" text-anchor="middle" font-size="11" fill="#fff">팬</text>
+          <line class="dg-line" x1="640" y1="100" x2="615" y2="100" marker-end="url(#a3)"/>
+          <line class="dg-line" x1="561" y1="140" x2="536" y2="148" marker-end="url(#a3)"/>
+          <text class="dg-text" x="588" y="195" text-anchor="middle" font-size="10" fill="var(--text-soft)">급기·배기로 ±압력 형성</text>
+          <defs>
+            <marker id="a1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-soft)"/></marker>
+            <marker id="a2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-soft)"/></marker>
+            <marker id="a3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-soft)"/></marker>
+          </defs>
+        </svg>
+        <figcaption>그림 1. 공기교환의 세 가지 구동력 — 합쳐서 순(net) ΔP를 형성한다.</figcaption>
+      </figure>
+
+      <!-- ------------------------------------------------------------ -->
+      <h3>2-1. 풍압 <span class="en">Wind Pressures</span></h3>
+
+      <p>바람이 만드는 압력은 베르누이 방정식(Bernoulli equation)의 속도 성분에서 출발한다. 건물 높이 \( h \)에서의 풍속을 \( U_{h} \)라 하면 <span class="term">동압(velocity pressure)</span>은:</p>
+
+      <div class="eqs">\[ \begin{aligned} P_{velocity} = \tfrac{1}{2}\,\rho_{air}\,U_{h}^2 \end{aligned} \]</div>
+      <ul>
+        <li>\( P_{velocity} \) : 풍속 동압 [Pa]</li>
+        <li>\( \rho_{air} \) : 공기 밀도 \( [\text{kg}/\text{m}^3] \) (\( \approx 1.2 \))</li>
+        <li>\( U_{h} \) : 건물 높이 \( h \) 에서의 풍속 [m/s]</li>
+      </ul>
+
+      <p>이 동압을 “표면압 − 국소 대기압”의 차이로 바꾸려면 <span class="term">풍압계수(wind pressure coefficient) \( C_{p} \)</span>를 곱한다.</p>
+
+      <div class="eqs">\[ \begin{aligned} P_{wind} = \Delta P = C_{p}\cdot P_{velocity} = \tfrac{1}{2}\,C_{p}\,\rho\,U_{h}^2 \end{aligned} \]</div>
+
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">\( C_{p} \gt 0 \) <small>풍상면 windward</small></div>
+          바람이 정면으로 부딪히는 면 → 정압(+). 외기가 안으로 밀려 들어온다.
+        </div>
+        <div class="concept">
+          <div class="t">\( C_{p} \lt 0 \) <small>풍하·측면 leeward</small></div>
+          바람이 떨어져 나가며 박리(separation)되는 면 → 부압(−). 실내공기가 빨려 나간다.
+        </div>
+      </div>
+
+      <div class="callout note">
+        <span class="h">\( C_{p} \) 값은 어디서?</span>
+        실측하거나, <em>ASHRAE Handbook of Fundamentals 2013</em> Chapter 24 “Airflow around buildings”의 도표에서 얻는다. 건물 형상·지붕 경사·풍향에 따라 대략 \( +0.8 \sim -0.9 \) 범위를 가진다.
+      </div>
+
+      <!-- ------------------------------------------------------------ -->
+      <h3>2-2. 연돌효과 <span class="en">Stack Effect</span></h3>
+
+      <p><span class="term">연돌효과(stack effect)</span>는 내·외부 온도차로 생긴 공기밀도 차이 때문에, 건물이 굴뚝처럼 공기를 빨아올리거나 밀어내리는 현상이다. 마치 “찬 공기 바다 속에 떠 있는 더운 공기 거품”으로 생각하면 쉽다.</p>
+
+      <div class="tabs">
+        <div class="tab-btns">
+          <button class="tab-btn active">겨울 Winter</button>
+          <button class="tab-btn">여름 Summer</button>
+        </div>
+        <div class="tab-panel active">
+          <ul>
+            <li>실내 공기 = 찬 공기 바다 속의 <strong>더운 공기 거품</strong> → <strong>상승(rises)</strong>.</li>
+            <li>하부(bottom)의 틈/개구부로 <strong>외기가 유입</strong>된다.</li>
+            <li>상부(top)의 개구부로 <strong>실내공기가 유출</strong>된다.</li>
+            <li>→ 고층일수록, 온도차가 클수록 강해진다. (정상 연돌)</li>
+          </ul>
+        </div>
+        <div class="tab-panel">
+          <ul>
+            <li>실내 공기 = 더운 공기 바다 속의 <strong>찬 공기 거품</strong> → <strong>하강(falls)</strong>.</li>
+            <li>하부 개구부로 <strong>실내공기가 유출</strong>된다.</li>
+            <li>상부 개구부로 <strong>외기가 유입</strong>된다. (역연돌, reverse stack)</li>
+            <li>여름엔 보통 온도차가 작아 <strong>유동량이 더 작다</strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h4>연돌효과 압력식 <span class="en">Stack Effect Equation</span></h4>
+      <p>온도·기압이 높이에 따라 일정하다고 가정하면, 연돌 압력은 기준점에서 멀어질수록 <strong>선형으로 감소</strong>한다. 수직밀도 구배를 무시할 때, 임의 높이의 수평 누설부를 가로지르는 연돌 압력차는:</p>
+
+      <div class="eqs">\[ \begin{aligned} \Delta P_{stack} &amp;= (\rho_{out} - \rho_{in})\cdot g \cdot (H_{NPL} - H) \\ &amp;= \rho_{out}\cdot\left(\dfrac{T_{in} - T_{out}}{T_{in}}\right)\cdot g \cdot (H_{NPL} - H) \end{aligned} \]</div>
+      <ul>
+        <li>\( T_{out},\ T_{in} \) : 외기·실내 절대온도 [K]</li>
+        <li>\( \rho_{out},\ \rho_{in} \) : 외기·실내 공기밀도 \( [\text{kg}/\text{m}^3] \)</li>
+        <li>\( H_{NPL} \) : 기준면 위 중성대(neutral pressure level) 높이 [m]</li>
+        <li>\( H \) : 개구부 높이 [m]</li>
+        <li>\( g \) : 중력가속도 \( (9.81\ \text{m}/\text{s}^2) \)</li>
+      </ul>
+
+      <div class="callout exam">
+        <span class="h">시험 포인트 · 중성대(NPL)</span>
+        <span class="term">중성대(Neutral Pressure Level)</span>는 내·외부 압력차가 0이 되는 높이다. 중성대 <strong>아래</strong>(\( H \lt H_{NPL} \))에서는 겨울철 외기가 유입(infiltration), <strong>위</strong>에서는 실내공기가 유출(exfiltration)된다. 부호가 뒤집히는 지점이 바로 중성대다. <mark>연돌효과는 건물이 높을수록 증폭된다.</mark>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 560 280" role="img" aria-label="겨울철 연돌효과: 하부 유입, 중성대, 상부 유출">
+          <rect class="dg-box" x="230" y="20" width="100" height="240"/>
+          <!-- inside warm gradient -->
+          <rect x="234" y="24" width="92" height="232" fill="var(--ku-soft)" opacity="0.6"/>
+          <!-- neutral plane -->
+          <line stroke-dasharray="6 5" stroke="var(--ku)" stroke-width="1.6" x1="150" y1="140" x2="430" y2="140"/>
+          <text class="dg-text" x="436" y="135" font-size="11" fill="var(--ku)" font-weight="700">중성대 NPL</text>
+          <text class="dg-text" x="436" y="150" font-size="9" fill="var(--text-faint)">ΔP = 0</text>
+          <!-- in arrows bottom -->
+          <line class="dg-line" x1="180" y1="225" x2="228" y2="218" marker-end="url(#s1)"/>
+          <line class="dg-line" x1="332" y1="218" x2="380" y2="225" marker-end="url(#s1)"/>
+          <text class="dg-text" x="280" y="248" text-anchor="middle" font-size="10" fill="var(--note)">하부: 외기 유입 (infiltration)</text>
+          <!-- out arrows top -->
+          <line class="dg-line" x1="228" y1="55" x2="180" y2="48" marker-end="url(#s1)"/>
+          <line class="dg-line" x1="332" y1="48" x2="380" y2="55" marker-end="url(#s1)"/>
+          <text class="dg-text" x="280" y="40" text-anchor="middle" font-size="10" fill="var(--warn)">상부: 실내공기 유출 (exfiltration)</text>
+          <!-- rising arrow inside -->
+          <line stroke="var(--ku)" stroke-width="2.4" x1="280" y1="220" x2="280" y2="70" marker-end="url(#s2)"/>
+          <text class="dg-text" x="290" y="150" font-size="10" fill="var(--ku)">더운 공기 상승</text>
+          <defs>
+            <marker id="s1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-soft)"/></marker>
+            <marker id="s2" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--ku)"/></marker>
+          </defs>
+        </svg>
+        <figcaption>그림 2. 겨울철 연돌효과 — 중성대 아래는 유입, 위는 유출. 고층일수록 \( \Delta P_{stack} \)이 커진다.</figcaption>
+      </figure>
+
+      <!-- ============================================================ -->
+      <h2>3. 침기와 공기누설 <span class="en">Infiltration &amp; Air Leakage</span></h2>
+
+      <h3>3-1. 주택의 전형적 공기교환율 <span class="en">Typical Air Exchange Rates in Homes</span></h3>
+      <p>미국 주택 침기율(AER, air exchange rate) 분포 조사(Persily et al. 2010)에 따르면, 1990년대 대비 2010년에 약 <strong>20% 감소</strong>했다. 외피 기밀화(에너지 절약)의 결과다.</p>
+
+      <div class="stats">
+        <div class="stat"><div class="v">~0.5/h</div><div class="l">1990년대 중앙값 AER</div></div>
+        <div class="stat"><div class="v">~0.4/h</div><div class="l">2010년 중앙값 AER</div></div>
+        <div class="stat"><div class="v">−20%</div><div class="l">20년간 감소율</div></div>
+      </div>
+
+      <div class="callout warn">
+        <span class="h">기밀화의 양면성</span>
+        외피를 너무 단단히 막으면 침기가 줄어 <strong>에너지는 절약</strong>되지만, 의도적 환기가 없으면 <strong>실내 오염물질이 축적</strong>된다. 그래서 기밀주택일수록 <em>계획환기(특히 열회수 환기)</em>가 필수가 된다.
+      </div>
+
+      <h3>3-2. 누설 부위 <span class="en">Typical Air Leakage Sites</span></h3>
+      <p>주거건물의 대표적 누설 경로: 굴뚝·벽난로 관통부, 배관 스택, 천장 조명기구, 다락 출입구(attic hatch), 콘센트·스위치 박스, 창 주위·창 접합부, 림조이스트·토대판·걸레받이, 배수구, 접합부와 균열 등.</p>
+
+      <h3>3-3. 누설의 정량화 — 블로어 도어 시험 <span class="en">Blower Door Test</span></h3>
+      <p>건물의 누설을 어떻게 정량화할까? 답은 <span class="term">블로어 도어 시험(blower door test)</span>이다. 출입문에 팬을 설치하고 실내외 압력차를 강제로 만들며 풍량을 측정한다.</p>
+
+      <div class="eqs">\[ \begin{aligned} \dot{V} = C\cdot\Delta P^{\,n} \end{aligned} \]</div>
+      <p>← 블로어 도어 시험 결과식</p>
+      <ul>
+        <li>\( C \) : 유량계수 \( [\text{CFM}/\text{Pa}^{n}] \)</li>
+        <li>\( \Delta P \) : 실내외 압력차 [Pa]</li>
+        <li>\( n \) : 지수 (\( 0.5 \sim 1.0 \), 주택은 보통 \( \approx 0.65 \))</li>
+      </ul>
+
+      <p>유효누설면적(Effective Leakage Area):</p>
+      <div class="eqs">\[ \begin{aligned} A_{L} = 10000\cdot\dot{V}_{ref}\cdot\sqrt{\dfrac{\rho\cdot 2\,\Delta P_{ref}}{C_{D}}} \end{aligned} \]</div>
+      <ul>
+        <li>\( A_{L} \) : 유효누설면적 \( [\text{cm}^2] \)</li>
+        <li>\( \dot{V}_{ref} \) : 기준압(예 4 Pa)에서의 풍량 \( [\text{m}^3/\text{s}] \)</li>
+        <li>\( C_{D} \) : 가정 등가 유출계수 (예 1 또는 0.6)</li>
+        <li>\( \Delta P_{ref} \) : 가정 기준 실내외 압력차 (예 4 Pa)</li>
+      </ul>
+
+      <div class="callout tip">
+        <span class="h">해석</span>
+        지수 \( n \)이 0.5에 가까울수록 큰 구멍(난류, orifice 유동), 1.0에 가까울수록 가는 틈새(층류) 누설이 우세하다는 뜻이다. 주택의 \( n \approx 0.65 \)는 그 중간이다.
+      </div>
+
+      <!-- ============================================================ -->
+      <h2>4. 자연환기 <span class="en">Natural Ventilation</span></h2>
+
+      <h3>4-1. 자연환기 전략 <span class="en">Strategies</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">편측환기 (단일개구) <small>Single-sided, single opening</small></div>실 한쪽 면에 개구 1개. 환기 깊이가 얕음(폭 \( W \lesssim 2H \) 권장).</div>
+        <div class="concept"><div class="t">편측환기 (이중개구) <small>Single-sided, double opening</small></div>같은 면 상·하 두 개구 → 연돌효과 보강(\( W \lesssim 2.5H \)).</div>
+        <div class="concept"><div class="t">관류환기 <small>Cross ventilation</small></div>마주 보는 양면에 개구 → 바람이 실을 가로질러 통과(\( W \lesssim 5H \)). 가장 효과적.</div>
+        <div class="concept"><div class="t">아트리움·연돌환기 <small>Atrium / stack ventilation</small></div>유리지붕 아트리움이 공기를 데워 연돌효과를 촉진, 깊은 평면도 환기.</div>
+      </div>
+
+      <h3>4-2. 자연환기 기본식 <span class="en">Natural Ventilation Equation</span></h3>
+      <p>큰 의도적 개구부를 지나는 풍량은 다음의 오리피스(orifice) 식으로 표현한다.</p>
+
+      <div class="eqs">\[ \begin{aligned} \dot{V} = C_{D}\cdot A\cdot\sqrt{\dfrac{2\,\Delta P}{\rho}} \end{aligned} \]</div>
+      <ul>
+        <li>\( \dot{V} \) : 풍량 \( [\text{m}^3/\text{s}] \)</li>
+        <li>\( C_{D} \) : 개구부 유출계수 (개구 형상과 흐름의 Re에 의존) [-]</li>
+        <li>\( A \) : 개구부 단면적 \( [\text{m}^2] \)</li>
+        <li>\( \rho \) : 공기 밀도 \( [\text{kg}/\text{m}^3] \)</li>
+        <li>\( \Delta P \) : 개구부 양단의 압력차 [Pa]</li>
+      </ul>
+
+      <div class="callout note">
+        <span class="h">한국 교재식 표기</span>
+        같은 식을 유량계수 \( \alpha\,(=C_{D}) \), 이론유속 \( v_{t}=\sqrt{\tfrac{2\,\Delta P}{\rho}} \)로 쓰면
+        \( Q = \alpha A\cdot v_{t} = \alpha A\sqrt{\tfrac{2\,\Delta P}{\rho}} \) \( [\text{m}^3/\text{s}] \) 또는 시간당으로 \( Q'' = a\cdot l\cdot\Delta p^{\,1/n} \) \( [\text{m}^3/\text{h}] \)가 된다. 여기서 <strong>\( \alpha A \)를 “실효면적(effective area)”</strong>이라 부른다.
+      </div>
+
+      <h3>4-3. 자연환기량 계산의 두 원리 <span class="en">Calculating Natural Ventilation</span></h3>
+      <p>건물이 풍압·부력·기계력을 받으면 개구부 양단에 압력차가 생겨 환기가 일어난다. 환기량 Q는 다음 두 가지를 동시에 만족시켜 푼다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">① 환기량 식 사용</div>각 개구부에 \( Q = \alpha A\sqrt{\tfrac{2}{\rho}\,|\Delta p|} \)를 적용한다.</div>
+        <div class="concept"><div class="t">② 연속식(질량보존) 만족</div>실로 들어온 공기 = 나간 공기. \( \sum Q_{in} = \sum Q_{out} \)가 성립해야 한다.</div>
+      </div>
+
+      <h3>4-4. 개구부 병렬·직렬과 종합실효면적 <span class="en">Parallel / Series Openings</span></h3>
+
+      <h4>병렬연결 (parallel)</h4>
+      <p>같은 두 압력 \( p_{w1} \), \( p_{1} \) 사이에 여러 개구가 나란히 있을 때 — 풍량은 단순히 더해진다(\( Q = Q_{1}+Q_{2}+Q_{3} \)). 따라서 종합실효면적은 <strong>합</strong>이다.</p>
+      <div class="eqs">\[ \begin{aligned} \alpha A = \alpha_{1}A_{1} + \alpha_{2}A_{2} + \alpha_{3}A_{3} + \cdots + \alpha_{n}A_{n} \end{aligned} \]</div>
+
+      <h4>직렬연결 (series)</h4>
+      <p>개구를 차례로 통과(같은 풍량 Q가 모든 개구를 지남, \( Q_{1}=Q_{2}=Q_{3}=Q \))할 때는 압력강하가 누적되므로, 면적의 <strong>역제곱합</strong>으로 합성된다.</p>
+      <div class="eqs">\[ \begin{aligned} \alpha A = \dfrac{1}{\sqrt{\left(\dfrac{1}{\alpha_{1}A_{1}}\right)^2 + \left(\dfrac{1}{\alpha_{2}A_{2}}\right)^2 + \cdots + \left(\dfrac{1}{\alpha_{n}A_{n}}\right)^2}} \end{aligned} \]</div>
+
+      <div class="callout exam">
+        <span class="h">시험 포인트 · 병렬 vs 직렬</span>
+        전기회로 저항과 정확히 반대로 외운다. <mark>병렬 = 면적의 단순 합(저항 ↓), 직렬 = 면적의 역제곱합(저항 ↑)</mark>. 모든 개구부 식에 한국 교재의 상수 \( 1.29 \)(\( =\sqrt{2\rho}/\rho \) 계열, 시간당 \( \text{m}^3/\text{h} \) 환산 포함)가 들어간다: \( Q = 1.29\,\alpha A\sqrt{p_{w1}-p_{w2}} \).
+      </div>
+
+      <div class="accordion">
+        <div class="acc-item">
+          <div class="acc-head">📐 직렬 종합실효면적 유도 보기</div>
+          <div class="acc-body">
+            <p>각 개구식 (1)~(3)을 제곱하고 \( Q_{1}=Q_{2}=Q_{3}=Q \)를 대입:</p>
+            <div class="eqs">\[ \begin{aligned} (p_{w1}-p_{1}) &amp;= \dfrac{Q^2}{(1.29\,\alpha_{1}A_{1})^2} \\ (p_{1}-p_{2}) &amp;= \dfrac{Q^2}{(1.29\,\alpha_{2}A_{2})^2} \\ (p_{2}-p_{w2}) &amp;= \dfrac{Q^2}{(1.29\,\alpha_{3}A_{3})^2} \\[8pt] \text{(양변 합)}\quad (p_{w1}-p_{w2}) &amp;= \left(\dfrac{Q}{1.29}\right)^2\!\left[\left(\dfrac{1}{\alpha_{1}A_{1}}\right)^2 + \left(\dfrac{1}{\alpha_{2}A_{2}}\right)^2 + \left(\dfrac{1}{\alpha_{3}A_{3}}\right)^2\right] \end{aligned} \]</div>
+            <p>이를 Q에 대해 정리하면 \( Q = 1.29\,\alpha A\sqrt{p_{w1}-p_{w2}} \) 꼴이 되고, 위의 직렬 αA 공식이 나온다. 중간 압력 \( p_{1} \), \( p_{2} \)는 약분되어 사라진다.</p>
+          </div>
+        </div>
+      </div>
+
+      <h3>4-5. 종합 예제 — 2실 직·병렬 혼합 <span class="en">Worked Example (Figure H)</span></h3>
+      <div class="card">
+        <p><strong>조건</strong>: \( \alpha_{1}=\alpha_{2}=\alpha_{3}=\alpha_{4}=0.5 \), \( A_{1}=0.01 \), \( A_{2}=0.02 \), \( A_{3}=0.01 \), \( A_{4}=0.03\ \text{m}^2 \), 풍속 \( V_{0}=5\ \text{m/s} \), 풍압계수 \( C_{1}=0.8 \)(풍상), \( C_{2}=-0.4 \)(풍하). 1실은 개구 1·2 병렬 → 개구 3 → 2실 → 개구 4 직렬.</p>
+        <p><strong>① 종합실효면적</strong> (병렬 1·2를 묶고 3·4와 직렬):</p>
+        <div class="eqs">\[ \begin{aligned} \alpha A = \dfrac{1}{\sqrt{\left(\dfrac{1}{\alpha_{1}A_{1}+\alpha_{2}A_{2}}\right)^2 + \left(\dfrac{1}{\alpha_{3}A_{3}}\right)^2 + \left(\dfrac{1}{\alpha_{4}A_{4}}\right)^2}} = 4.52\times10^{-3}\ \text{m}^2 \end{aligned} \]</div>
+        <p><strong>① 숫자 대입</strong> — 병렬쌍 \( \alpha_{1}A_{1}+\alpha_{2}A_{2} = 0.5\times0.01+0.5\times0.02 = 0.015 \), \( \alpha_{3}A_{3} = 0.5\times0.01 = 0.005 \), \( \alpha_{4}A_{4} = 0.5\times0.03 = 0.015 \):</p>
+        <div class="eqs">\[ \begin{aligned} \alpha A &amp;= \dfrac{1}{\sqrt{\left(\dfrac{1}{0.015}\right)^2 + \left(\dfrac{1}{0.005}\right)^2 + \left(\dfrac{1}{0.015}\right)^2}} \\ &amp;= \dfrac{1}{\sqrt{66.7^2 + 200^2 + 66.7^2}} \\ &amp;= \dfrac{1}{\sqrt{4444 + 40000 + 4444}} \\ &amp;= \dfrac{1}{\sqrt{48889}} = \dfrac{1}{221.1} \approx 4.52\times10^{-3}\ \text{m}^2 \end{aligned} \]</div>
+        <p><strong>② 풍상·풍하 압력</strong> (\( p = C\cdot\tfrac{1}{2}\rho V^2 \approx 0.6\,C\,V^2 \), \( \rho\approx1.2 \to \tfrac{1}{2}\rho\approx0.6 \)):</p>
+        <div class="eqs">\[ \begin{aligned} p_{w1} &amp;= C_{1}\cdot\tfrac{1}{2}\rho V_{0}^2 \approx 0.6\,C_{1}\,V_{0}^2 = 0.6\times0.8\times5^2 = +12.0\ \text{Pa} \\ p_{w2} &amp;= C_{2}\cdot\tfrac{1}{2}\rho V_{0}^2 \approx 0.6\,C_{2}\,V_{0}^2 = 0.6\times(-0.4)\times5^2 = -6.0\ \text{Pa} \\ p_{w1} - p_{w2} &amp;= 12.0 - (-6.0) = 18.0\ \text{Pa} \\[4pt] Q &amp;= 1.29\,\alpha A\sqrt{p_{w1}-p_{w2}} \\ &amp;= 1.29\times4.52\times10^{-3}\times\sqrt{18.0}\times3600 \quad (\text{m}^3/\text{s} \to \text{m}^3/\text{h}) \\ &amp;\approx 89.1\ \text{m}^3/\text{h} \quad (= 2.48\times10^{-2}\ \text{m}^3/\text{s}) \end{aligned} \]</div>
+        <p><strong>③ 각 실 환기량·압력</strong> — 질량보존 \( Q_{3}=Q_{4}=Q=89.1\ \text{m}^3/\text{h} \). 병렬 개구 1·2는 실효면적비(\( \alpha_{1}A_{1}:\alpha_{2}A_{2} = 0.005:0.010 = 1:2 \))로 분배:</p>
+        <div class="eqs">\[ \begin{aligned} Q_{1} &amp;= Q\times\tfrac{1}{3} = 89.1\times\tfrac{1}{3} \approx 29.7\ \text{m}^3/\text{h} \\ Q_{2} &amp;= Q\times\tfrac{2}{3} = 89.1\times\tfrac{2}{3} \approx 59.4\ \text{m}^3/\text{h} \quad (Q_{1}+Q_{2} = Q\ \checkmark) \\[4pt] p_{1} &amp;= p_{w1} - \left(\dfrac{Q_{1}}{1.29\,\alpha_{1}A_{1}}\right)^2 \approx +10.4\ \text{Pa} \quad (\text{1실}) \\ p_{2} &amp;= p_{w2} + \left(\dfrac{Q_{4}}{1.29\,\alpha_{4}A_{4}}\right)^2 \approx -4.4\ \text{Pa} \quad (\text{2실}) \end{aligned} \]</div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>항목</th><th class="c">값</th><th>비고</th></tr></thead>
+            <tbody>
+              <tr><td>\( Q \) (전체)</td><td class="c">\( 89.1\ \text{m}^3/\text{h} \)</td><td>\( = 2.48\times10^{-2}\ \text{m}^3/\text{s} \)</td></tr>
+              <tr><td>\( Q_{1} \)</td><td class="c">\( 29.7\ \text{m}^3/\text{h} \)</td><td>개구1 (작은 면적)</td></tr>
+              <tr><td>\( Q_{2} \)</td><td class="c">\( 59.4\ \text{m}^3/\text{h} \)</td><td>개구2 (\( Q_{1}+Q_{2}=Q \))</td></tr>
+              <tr><td>\( p_{1} \) (1실)</td><td class="c">\( 10.4\ \text{Pa} \)</td><td>\( p_{w1}-\left(\tfrac{Q_{1}}{1.29\,\alpha_{1}A_{1}}\right)^2 \)</td></tr>
+              <tr><td>\( p_{2} \) (2실)</td><td class="c">\( -4.4\ \text{Pa} \)</td><td>\( p_{w2}+\left(\tfrac{Q_{4}}{1.29\,\alpha_{4}A_{4}}\right)^2 \)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">🔍 깊이 보기 — 왜 \( p_1 \)엔 \( Q_1 \), \( p_2 \)엔 \( Q_4 \)를 쓸까?</div>
+
+        <div class="callout note">
+          <span class="h">한 줄 핵심</span>
+          각 실의 압력은 <strong>“이미 아는 외부 압력(\( p_{w1} \) 또는 \( p_{w2} \))에 직접 맞닿은 개구”</strong>를 기준으로 잡고,
+          그 개구의 \( \Delta p \)는 <strong>그 개구를 실제로 지나는 풍량</strong>으로 계산한다.
+          1실은 풍상쪽 개구 1(또는 2)에 \( p_{w1} \)이 맞닿아 있어 \( Q_1 \)을, 2실은 풍하쪽 개구 4에 \( p_{w2} \)가 맞닿아 있어 \( Q_4 \)를 쓴다.
+        </div>
+
+        <figure class="diagram">
+          <svg viewBox="0 0 720 250" role="img" aria-label="외부 풍상에서 풍하까지 개구를 지나며 압력이 단계적으로 떨어지는 캐스케이드">
+            <rect x="10" y="86" width="120" height="64" class="dg-box" fill="var(--ku-soft)"/>
+            <text x="70" y="110" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">외부 (풍상)</text>
+            <text x="70" y="132" text-anchor="middle" class="dg-text" font-size="12">p_w1 = +12</text>
+
+            <rect x="210" y="86" width="120" height="64" class="dg-box"/>
+            <text x="270" y="110" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">1실</text>
+            <text x="270" y="132" text-anchor="middle" class="dg-text" font-size="12">p₁ = +10.4</text>
+
+            <rect x="410" y="86" width="120" height="64" class="dg-box"/>
+            <text x="470" y="110" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">2실</text>
+            <text x="470" y="132" text-anchor="middle" class="dg-text" font-size="12">p₂ = −4.4</text>
+
+            <rect x="600" y="86" width="110" height="64" class="dg-box" fill="var(--bg-sunken)"/>
+            <text x="655" y="110" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">외부 (풍하)</text>
+            <text x="655" y="132" text-anchor="middle" class="dg-text" font-size="12">p_w2 = −6</text>
+
+            <line x1="130" y1="104" x2="207" y2="104" class="dg-line" stroke-width="2" marker-end="url(#fh-ar)"/>
+            <line x1="130" y1="132" x2="207" y2="132" class="dg-line" stroke-width="2" marker-end="url(#fh-ar)"/>
+            <text x="168" y="80" text-anchor="middle" class="dg-text" font-size="9.5">개구1 · Q₁=29.7</text>
+            <text x="168" y="150" text-anchor="middle" class="dg-text" font-size="9.5">개구2 · Q₂=59.4</text>
+            <text x="168" y="170" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ku)">Δp≈1.64</text>
+
+            <line x1="330" y1="118" x2="407" y2="118" class="dg-line" stroke-width="2.6" marker-end="url(#fh-ar)"/>
+            <text x="368" y="104" text-anchor="middle" class="dg-text" font-size="9.5">개구3 · Q=89.1</text>
+            <text x="368" y="140" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ku)">Δp≈14.7</text>
+
+            <line x1="530" y1="118" x2="597" y2="118" class="dg-line" stroke-width="2.6" marker-end="url(#fh-ar)"/>
+            <text x="563" y="104" text-anchor="middle" class="dg-text" font-size="9.5">개구4 · Q=89.1</text>
+            <text x="563" y="140" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ku)">Δp≈1.64</text>
+
+            <text x="360" y="212" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">총 강하 1.64 + 14.7 + 1.64 = 18.0 Pa = p_w1 − p_w2</text>
+            <text x="360" y="232" text-anchor="middle" font-size="10" fill="var(--text-faint)">각 실 압력 = ‘아는 외부 압력’에서 그 개구의 Δp만큼 떨어뜨린 값</text>
+
+            <defs><marker id="fh-ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+          </svg>
+          <figcaption>그림. 압력 캐스케이드 — 풍상(+12) → 1실(+10.4) → 2실(−4.4) → 풍하(−6). 외부 압력 \( p_{w1},\,p_{w2} \)는 처음부터 아는 값이라 ‘기준점’이 된다.</figcaption>
+        </figure>
+
+        <h4>STEP 1 · 개구식을 \( \Delta p \)로 뒤집기</h4>
+        <p>모든 개구는 같은 형태의 식을 따른다 — 개구 \( i \)를 지나는 풍량은 그 개구 양쪽의 압력차로 정해진다.</p>
+        <div class="eqs">\[ Q_i = 1.29\,\alpha_i A_i \sqrt{\,\lvert \Delta p_i \rvert\,} \quad\Longleftrightarrow\quad \lvert \Delta p_i \rvert = \left(\dfrac{Q_i}{1.29\,\alpha_i A_i}\right)^2 \]</div>
+        <p>여기서 <strong>\( Q_i \)는 “그 개구를 지나는 풍량”, \( \alpha_i A_i \)는 “그 개구의 실효면적”</strong>이다. 즉 식에 넣는 \( Q \)는 항상 <u>그 개구 자신의 풍량</u>이지 전체 \( Q \)가 아니다 — 이게 핵심 출발점.</p>
+
+        <h4>STEP 2 · 어느 개구에 어떤 \( Q \)가 흐르나</h4>
+        <p>공기 길은 <strong>풍상 → (개구 1∥2 병렬) → 1실 → (개구 3) → 2실 → (개구 4) → 풍하</strong>.</p>
+        <ul>
+          <li><strong>직렬 개구 3·4</strong>: 전체 풍량이 그대로 통과 → \( Q_3 = Q_4 = Q = 89.1\ \text{m}^3/\text{h} \).</li>
+          <li><strong>병렬 개구 1·2</strong>: 전체가 실효면적비 \( (\alpha_1 A_1 : \alpha_2 A_2 = 1:2) \)로 갈라짐 → \( Q_1 = \tfrac{1}{3}Q = 29.7 \), \( Q_2 = \tfrac{2}{3}Q = 59.4 \).</li>
+        </ul>
+
+        <h4>STEP 3 · 각 실은 ‘아는 외부 압력에 맞닿은 개구’로 잡는다 <span class="muted">(← 질문의 답)</span></h4>
+        <p>우리가 처음부터 아는 압력은 <strong>외부의 \( p_{w1}=+12 \), \( p_{w2}=-6 \)</strong> 뿐이다. 실 압력 \( p_1, p_2 \)는 모른다.
+           그래서 <strong>“아는 압력에 직접 붙은 개구 하나”</strong>를 골라 그 \( \Delta p \)만큼 떨어뜨려 실 압력을 구한다.</p>
+        <div class="grid cols-2">
+          <div class="concept"><div class="t">1실 → 개구 1 (∴ \( Q_1 \))</div>
+            풍상 외부(\( p_{w1} \), <strong>앎</strong>)와 1실 사이에 붙은 개구가 <strong>1·2</strong>다. 개구 1을 택하면 그 개구에 흐르는 풍량은 \( Q_1 \). 그래서 \( \Delta p \)에 \( Q_1 \)을 넣는다.</div>
+          <div class="concept"><div class="t">2실 → 개구 4 (∴ \( Q_4 \))</div>
+            2실과 풍하 외부(\( p_{w2} \), <strong>앎</strong>) 사이에 붙은 개구는 <strong>4</strong>다. 개구 4에 흐르는 풍량은 \( Q_4 (=Q) \). 그래서 \( \Delta p \)에 \( Q_4 \)를 넣는다.</div>
+        </div>
+        <div class="callout note">
+          <span class="h">개구가 1·2 둘인데 왜 \( Q_1 \) 하나만 쓸까?</span>
+          개구 1·2는 <strong>둘 다 똑같은 두 압력(\( p_{w1} \) ↔ \( p_1 \)) 사이</strong>에 나란히(병렬) 놓여 있다. 병렬이면 두 개구의 압력차 \( \Delta p \)가 <strong>서로 같다</strong> — 그래서 <u>둘 중 아무거나 하나</u>만으로 \( p_1 \)을 구하면 된다(두 개를 더하는 게 아니다). 풍량이 \( Q_1 : Q_2 = 1 : 2 \)로 갈라진 것도 바로 이 “같은 \( \Delta p \)”를 만들기 위해서다. 실제로 어느 방법으로 재도 같은 \( \Delta p \approx 1.64\ \text{Pa} \)가 나온다:
+          <div class="eqs">\[ \begin{aligned}
+\text{(개구 1로)}\quad \left(\dfrac{Q_1}{1.29\,\alpha_1 A_1}\right)^2 &amp;= \left(\dfrac{0.00825}{0.00645}\right)^2 \approx 1.64\ \text{Pa} \\
+\text{(개구 2로)}\quad \left(\dfrac{Q_2}{1.29\,\alpha_2 A_2}\right)^2 &amp;= \left(\dfrac{0.0165}{0.0129}\right)^2 \approx 1.64\ \text{Pa} \\
+\text{(1}\cdot\text{2 묶어서)}\quad \left(\dfrac{Q}{1.29\,(\alpha_1 A_1+\alpha_2 A_2)}\right)^2 &amp;= \left(\dfrac{0.02475}{0.01935}\right)^2 \approx 1.64\ \text{Pa}
+\end{aligned} \]</div>
+          \( \Rightarrow p_1 = 12.0 - 1.64 \approx +10.4\ \text{Pa} \). 즉 \( Q_2 \)를 빠뜨린 게 아니라, <strong>어느 쪽으로 재도 답이 같아서 하나만 쓴 것</strong>이다. (이유: 병렬 분배라 \( \tfrac{Q_1}{\alpha_1 A_1} = \tfrac{Q_2}{\alpha_2 A_2} = \tfrac{Q}{\alpha_1 A_1+\alpha_2 A_2} \).)
+        </div>
+        <div class="callout tip"><span class="h">왜 2실엔 개구 3이 아니라 4를 쓸까?</span> 개구 3은 1실↔2실 사이라 양쪽 다 <em>모르는</em> 실 압력이다. 반면 개구 4는 한쪽이 <em>아는</em> \( p_{w2} \)다. <strong>“아는 값에 붙은 개구를 골라야 한 번에 풀린다.”</strong> (개구 3으로도 풀 수 있지만 \( p_1 \)을 먼저 구한 뒤라야 한다 — STEP 5 검산 참고.)</div>
+
+        <h4>STEP 4 · 부호(\( +\,/\,- \))는 ‘바람 방향’으로</h4>
+        <p>공기는 높은 압력 → 낮은 압력으로 흐른다. 개구를 지날 때 <strong>들어오는 쪽(풍상)에서는 실 압력이 외부보다 낮고</strong>, <strong>나가는 쪽(풍하)에서는 실 압력이 외부보다 높다</strong>.</p>
+        <ul>
+          <li>개구 1: 바람이 <strong>밖→1실</strong>(유입) ⇒ \( p_1 \lt p_{w1} \) ⇒ \( p_1 = p_{w1} \,-\, \Delta p_{(1)} \) <span class="muted">(빼기)</span></li>
+          <li>개구 4: 바람이 <strong>2실→밖</strong>(유출) ⇒ \( p_2 \gt p_{w2} \) ⇒ \( p_2 = p_{w2} \,+\, \Delta p_{(4)} \) <span class="muted">(더하기)</span></li>
+        </ul>
+        <div class="eqs">\[ \begin{aligned}
+\Delta p_{(1)} &amp;= \left(\dfrac{Q_1}{1.29\,\alpha_1 A_1}\right)^2 = \left(\dfrac{29.7/3600}{1.29\times0.5\times0.01}\right)^2 = \left(\dfrac{0.00825}{0.00645}\right)^2 \approx 1.64\ \text{Pa} \\
+p_1 &amp;= p_{w1} - \Delta p_{(1)} = 12.0 - 1.64 \approx +10.4\ \text{Pa} \\[8pt]
+\Delta p_{(4)} &amp;= \left(\dfrac{Q_4}{1.29\,\alpha_4 A_4}\right)^2 = \left(\dfrac{89.1/3600}{1.29\times0.5\times0.03}\right)^2 = \left(\dfrac{0.02475}{0.01935}\right)^2 \approx 1.64\ \text{Pa} \\
+p_2 &amp;= p_{w2} + \Delta p_{(4)} = -6.0 + 1.64 \approx -4.4\ \text{Pa}
+\end{aligned} \]</div>
+
+        <h4>STEP 5 · 일관성 검산 (이게 맞는지 확인)</h4>
+        <ul>
+          <li><strong>병렬은 어느 개구로 재도 같다</strong>: 개구 2로 1실을 구해도 \( \left(\tfrac{Q_2}{1.29\,\alpha_2 A_2}\right)^2 = \left(\tfrac{0.0165}{0.0129}\right)^2 \approx 1.64\ \text{Pa} \) → 똑같이 \( p_1\approx +10.4 \). (병렬이라 당연)</li>
+          <li><strong>개구 3으로 2실 검산</strong>: \( p_2 = p_1 - \left(\tfrac{Q_3}{1.29\,\alpha_3 A_3}\right)^2 = 10.4 - \left(\tfrac{0.02475}{0.00645}\right)^2 = 10.4 - 14.7 \approx -4.3\ \text{Pa} \) → 동일(반올림 차).</li>
+          <li><strong>전체 압력강하 합 = 외부 압력차</strong>: \( 1.64 + 14.7 + 1.64 = 18.0\ \text{Pa} = p_{w1} - p_{w2}\ \checkmark \). 캐스케이드가 정확히 맞아떨어진다.</li>
+        </ul>
+
+        <div class="callout warn">
+          <span class="h">흔한 실수 3가지</span>
+          ① \( p_1 \)에 전체 \( Q \)를 넣기 → ❌ 개구 1엔 \( Q_1 \)만 흐른다. &nbsp;
+          ② \( p_2 \)에 \( Q_1 \)이나 \( Q_2 \)를 넣기 → ❌ 그 개구들은 2실에 붙어 있지 않다(2실엔 개구 3·4). &nbsp;
+          ③ 부호 반대로 — 풍상 유입 개구는 <strong>빼기</strong>, 풍하 유출 개구는 <strong>더하기</strong>.
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <h2>5. 필요환기량 산정 <span class="en">Estimating Required Ventilation Rate</span></h2>
+
+      <p>환기의 목적은 오염물질·발열·수증기를 허용 수준으로 희석·제거하는 것이다. 각 목적별로 필요환기량 Q [m³/h]를 구하는 식이 있다.</p>
+
+      <div class="grid cols-3">
+        <div class="concept">
+          <div class="t">유해물질 희석</div>
+          <div class="eqs">\[ \begin{aligned} Q = \dfrac{k}{p_{i} - p_{o}} \end{aligned} \]</div>
+          \( k \): 유해물 발생률 \( [\text{m}^3/\text{h}] \), \( p_{i} \): 허용농도, \( p_{o} \): 외기농도 [-]
+        </div>
+        <div class="concept">
+          <div class="t">발열 제거</div>
+          <div class="eqs">\[ \begin{aligned} Q = \dfrac{3600\,H_{s}}{c_{p}\,\rho\,\Delta\theta} \end{aligned} \]</div>
+          \( H_{s} \): 내부발열 [W], \( \Delta\theta \): 외기−실내 온도차[℃], \( c_{p}=1.005 \), \( \rho=1.2 \)
+        </div>
+        <div class="concept">
+          <div class="t">수증기 제거</div>
+          <div class="eqs">\[ \begin{aligned} Q = \dfrac{W}{\rho\,\Delta x} \end{aligned} \]</div>
+          \( W \): 수증기 발생량 \( [\text{kg}/\text{h}] \), \( \Delta x \): 내외 절대습도차 \( [\text{kg}/\text{kg}'] \)
+        </div>
+      </div>
+
+      <div class="callout tip">
+        <span class="h">물리적 의미</span>
+        세 식 모두 <strong>“발생량 ÷ 허용가능한 농도(또는 온·습도)차”</strong> 형태다. 즉 발생이 많을수록, 또는 허용차가 작을수록(엄격할수록) 필요환기량은 커진다.
+      </div>
+
+      <h3>5-1. 예제 ① — CO₂ 기준 필요환기량 <span class="en">CO₂-based</span></h3>
+      <div class="card">
+        <p>재실자 50명, 1인당 CO₂ 발생 20 ℓ/h·인, 외기 CO₂ 350 ppm, 허용 CO₂ 1,000 ppm일 때:</p>
+        <div class="eqs">\[ \begin{aligned} Q &amp;= \dfrac{50\times20\times10^{-3}}{0.001 - 0.00035} \\ &amp;= \dfrac{1.0}{0.00065} \\ &amp;= 1538.5\ \text{m}^3/\text{h} \end{aligned} \]</div>
+        <p>※ 농도는 무차원으로 환산: 1,000 ppm = 0.001, 350 ppm = 0.00035. 발생량 단위 ℓ→m³로 ×10⁻³.</p>
+      </div>
+
+      <h3>5-2. 예제 ② — 담배 오염물 (최대값 선택) <span class="en">Cigarette pollutants</span></h3>
+      <div class="card">
+        <p>시간당 담배 15개비, 1개비당 먼지 20 mg, CO 60 mℓ, CO₂ 2,200 mℓ 발생. 허용농도 — 먼지 0.15 mg/m³, CO 10 ppm. 외기 CO₂는 350 ppm(0.00035).</p>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>오염물</th><th>계산</th><th class="c">Q [m³/h]</th></tr></thead>
+            <tbody>
+              <tr><td>먼지 Dust</td><td class="mono">\( \tfrac{20\times15}{0.15} \)</td><td class="c"><strong>2,000</strong></td></tr>
+              <tr><td>CO</td><td class="mono">\( \tfrac{0.06\times15\times10^{-3}}{0.00001} \)</td><td class="c">90</td></tr>
+              <tr><td>CO₂</td><td class="mono">\( \tfrac{(2.2\times15+1000)\times10^{-3}}{0.001-0.00035} \)</td><td class="c">1,589.2</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout note">
+          <span class="h">CO₂ 식의 “+1000”은 사람이 내쉬는 CO₂</span>
+          이 방엔 예제 ①의 <strong>재실자 50명</strong>도 함께 있다고 본다. 사람 CO₂ \( = 50 \times 20 = 1000\ \text{ℓ/h} \)에, 담배 CO₂ \( = 2.2 \times 15 = 33\ \text{ℓ/h} \)를 더해 총 \( 1033\ \text{ℓ/h} \). 호흡 CO₂가 훨씬 크므로 빠뜨리면 안 된다. (먼지·CO는 담배만 발생원이라 사람 항이 없다.)
+        </div>
+        <div class="callout exam">
+          <span class="h">시험 포인트 · 최대값 채택</span>
+          여러 오염물에 대해 각각 Q를 구한 뒤, <mark>가장 큰 값(여기선 먼지 2,000 m³/h)을 필요환기량으로 채택</mark>한다. 가장 까다로운 오염물을 만족시키면 나머지는 자동으로 만족되기 때문이다.
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <h2>6. 기계환기와 열회수 <span class="en">Mechanical Ventilation &amp; Heat Recovery</span></h2>
+
+      <h3>6-1. 한국 공동주택 환기 시스템 <span class="en">Korean Apartment Ventilation</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">전열교환 <small>Total heat exchange</small></div>현열(sensible) + 잠열(latent)을 함께 교환한다.</div>
+        <div class="concept"><div class="t">전기집진 필터 <small>Electrostatic filter</small></div>외기 분진 100% 여과를 목표.</div>
+        <div class="concept"><div class="t">열회수효율 70% <small>Heat recovery 70%</small></div>버려질 환기열을 회수 → 에너지 절약.</div>
+        <div class="concept"><div class="t">저소음 <small>Low noise</small></div>거주 쾌적성 확보.</div>
+      </div>
+
+      <h3>6-2. 세계 각국 환기기준 <span class="en">Ventilation Regulations in the World</span></h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>국가·기준</th><th>총환기량</th><th>주택(예시)</th></tr></thead>
+          <tbody>
+            <tr><td>미국 ASHRAE 62-1989</td><td>환기회수 0.35회/h, 환기량 7.5 ℓ/s·인</td><td>간헐 50 ℓ/s·실, 연속 12 ℓ/s·인</td></tr>
+            <tr><td>영국 BS5720/5925, CIBSE</td><td>권장 12–18 ℓ/s·인 (최소 8–12)</td><td>최소 4,000 mm² 환기구, 환기회수 1.0회/h</td></tr>
+            <tr><td>일본 HASS 102-1997</td><td>20 m³/h·인 (흡연 시 130 m³/h·담배1개)</td><td>—</td></tr>
+            <tr><td>독일 DIN 18017/1946, VDI2088</td><td>—</td><td>주택 최소 40 / 최대 60 m³/h</td></tr>
+            <tr><td><strong>한국</strong></td><td><mark>0.5회/h</mark></td><td>욕실·화장실 최소 5회 / 최대 10회/h</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam">
+        <span class="h">시험 포인트 · 한국 기준</span>
+        한국 공동주택(100세대 이상)의 법정 최소 환기회수는 <mark>0.5회/h(시간당 0.5회 공기 교환)</mark>이다. 욕실·화장실 같은 국소부위는 5~10회/h를 요구한다.
+      </div>
+
+      <h3>6-3. 열회수 환기장치 HRV / ERV <span class="en">Heat / Energy Recovery Ventilator</span></h3>
+      <p><span class="term">HRV/ERV</span>는 급기와 배기 흐름 사이에 특수 처리판(plate)·멤브레인을 두어, 버려지는 배기의 열(과 ERV는 습기까지)을 신선한 급기로 옮긴다. 두 기류는 <strong>섞이지 않고</strong> 열만 교환한다.</p>
+
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">구조 <small>Structure</small></div>급기 경로와 배기 경로 사이에 특수 처리판 설치.</div>
+        <div class="concept"><div class="t">구성 <small>Components</small></div>멤브레인(membrane), 플레이트(plate).</div>
+        <div class="concept"><div class="t">원리 <small>Principle</small></div>여름: 외기 냉각·제습 / 겨울: 외기 가열·가습.</div>
+        <div class="concept"><div class="t">특징 <small>Features</small></div>효율 ≈ 70%, 소형화·고오염차단으로 주거용에 주로 사용.</div>
+      </div>
+
+      <div class="callout tip">
+        <span class="h">겨울철 예시 (효율 ~70%)</span>
+        실내 22℃, 외기 −10℃일 때: 오염된 더운 배기(22℃)가 빠져나가며 열을 내주고, 신선한 찬 외기(−10℃)는 이 열을 받아 약 <strong>21℃에 가깝게 데워져</strong> 실내로 들어온다. 배기는 약 −7℃로 식어 나간다. 즉 32℃ 온도차의 대부분을 회수한다.
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 600 280" role="img" aria-label="평형 기계환기 + 열회수교환기(HRV) 구성도">
+          <!-- core -->
+          <rect class="dg-box" x="250" y="100" width="100" height="80"/>
+          <line stroke="var(--border-strong)" x1="250" y1="100" x2="350" y2="180"/>
+          <line stroke="var(--border-strong)" x1="250" y1="180" x2="350" y2="100"/>
+          <text class="dg-text" x="300" y="200" text-anchor="middle" font-size="11">열교환 코어</text>
+          <text class="dg-text" x="300" y="214" text-anchor="middle" font-size="9" fill="var(--text-faint)">(현열·잠열 교환)</text>
+          <!-- house -->
+          <rect class="dg-box" x="430" y="60" width="150" height="160"/>
+          <polygon points="430,60 505,30 580,60" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <text class="dg-text" x="505" y="150" text-anchor="middle" font-size="12" font-weight="700">실내 22℃</text>
+          <!-- outdoor label -->
+          <text class="dg-text" x="60" y="55" text-anchor="middle" font-size="12" font-weight="700">외기 −10℃</text>
+          <!-- supply (cold OA -> warmed -> room) -->
+          <line stroke="var(--note)" stroke-width="2.6" x1="20" y1="120" x2="248" y2="120" marker-end="url(#h1)"/>
+          <text class="dg-text" x="130" y="113" font-size="10" fill="var(--note)">급기(SA) 외기 −10℃</text>
+          <line stroke="var(--ku)" stroke-width="2.6" x1="352" y1="120" x2="428" y2="120" marker-end="url(#h2)"/>
+          <text class="dg-text" x="390" y="113" font-size="10" fill="var(--ku)">21℃</text>
+          <!-- exhaust (warm RA -> cooled -> out) -->
+          <line stroke="var(--warn)" stroke-width="2.6" x1="428" y1="160" x2="352" y2="160" marker-end="url(#h3)"/>
+          <text class="dg-text" x="390" y="176" font-size="10" fill="var(--warn)">배기(RA) 22℃</text>
+          <line stroke="var(--text-soft)" stroke-width="2.6" x1="248" y1="160" x2="20" y2="160" marker-end="url(#h4)"/>
+          <text class="dg-text" x="130" y="176" font-size="10" fill="var(--text-soft)">배출(EA) −7℃</text>
+          <defs>
+            <marker id="h1" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--note)"/></marker>
+            <marker id="h2" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--ku)"/></marker>
+            <marker id="h3" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--warn)"/></marker>
+            <marker id="h4" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-soft)"/></marker>
+          </defs>
+        </svg>
+        <figcaption>그림 3. 평형 기계환기 + HRV — 배기 22℃의 열이 코어에서 급기 −10℃로 전달되어 21℃로 예열, 배출은 −7℃로 냉각. (겨울, 효율 ~70%)</figcaption>
+      </figure>
+
+      <h3>6-4. 주방 환기 <span class="en">Kitchen Ventilation</span></h3>
+      <p>급기팬 내장형 후드(supply-fan built-in hood), 현열교환기 내장, 활성탄 필터로 청정공기 공급, 간단한 유지보수가 특징. 조리 시 발생하는 다량의 오염·수증기·열을 국소적으로 신속히 배출하는 <strong>국소환기(local exhaust)</strong>의 대표 사례다.</p>
+
+      <h3>6-5. 환기와 이코노마이저 <span class="en">Ventilation &amp; Economizer</span></h3>
+      <p><span class="term">외기냉방 이코노마이저(economizer)</span>는 외기온도가 충분히 낮을 때, 냉동기를 돌리는 대신 <strong>차가운 외기를 더 많이 도입</strong>해 “공짜 냉방(free cooling)”을 한다. 공조기(AHU) 혼합공기 온도를 외기온도에 대해 그리면, 외기가 낮은 구간에서 외기도입량을 늘려 혼합온도를 일정하게(최소 외기온도까지) 끌어내리는 동작이 나타난다.</p>
+      <div class="callout note">
+        <span class="h">구성</span>
+        외기 → OA 이코노마이저 댐퍼 → 필터뱅크 → 냉각·가열코일 → 급기팬 → 각 존(VAV 박스). 환기·배기측에는 릴리프팬/리턴팬과 릴리프 댐퍼가 배치된다.
+      </div>
+
+      <!-- ============================================================ -->
+      <h2>7. 인터랙티브 — 환기량/환기회수 계산기 <span class="en">Ventilation Calculator</span></h2>
+      <p>아래 슬라이더로 값을 바꾸면 <strong>환기회수(ACH = Q/V)</strong>, <strong>1인당 환기량</strong>, <strong>정상상태 CO₂ 농도</strong>를 실시간으로 계산한다.</p>
+
+      <div class="sim">
+        <div class="sim-title">Air-Change-Rate &amp; CO₂ 계산기</div>
+        <div class="sim-sub">\( \text{ACH} = Q/V \) · 정상상태 \( \text{CO}_2 = C_{out} + \tfrac{\text{재실자 발생량}}{Q} \)</div>
+
+        <div class="controls" style="flex-direction:column;align-items:stretch;gap:14px">
+          <div class="range-row">
+            <label style="min-width:200px">실 면적 A <span id="v2-area-v" style="color:var(--ku);font-weight:700">40</span> m²</label>
+            <input type="range" id="v2-area" min="10" max="200" value="40" step="1" style="flex:1">
+          </div>
+          <div class="range-row">
+            <label style="min-width:200px">천장고 h <span id="v2-ht-v" style="color:var(--ku);font-weight:700">2.4</span> m</label>
+            <input type="range" id="v2-ht" min="2" max="4" value="2.4" step="0.1" style="flex:1">
+          </div>
+          <div class="range-row">
+            <label style="min-width:200px">급기 풍량 Q <span id="v2-q-v" style="color:var(--ku);font-weight:700">120</span> m³/h</label>
+            <input type="range" id="v2-q" min="20" max="600" value="120" step="10" style="flex:1">
+          </div>
+          <div class="range-row">
+            <label style="min-width:200px">재실 인원 N <span id="v2-n-v" style="color:var(--ku);font-weight:700">4</span> 명</label>
+            <input type="range" id="v2-n" min="1" max="30" value="4" step="1" style="flex:1">
+          </div>
+          <div class="range-row">
+            <label style="min-width:200px">1인 CO₂ 발생 <span id="v2-co2-v" style="color:var(--ku);font-weight:700">20</span> ℓ/h</label>
+            <input type="range" id="v2-co2" min="10" max="40" value="20" step="1" style="flex:1">
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="v2-calc">계산</button>
+          <button class="btn ghost" id="v2-reset">초기화</button>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="v" id="v2-out-ach">—</div><div class="l">환기회수 ACH [회/h]</div></div>
+          <div class="stat"><div class="v" id="v2-out-per">—</div><div class="l">1인당 환기량 [ℓ/s·인]</div></div>
+          <div class="stat"><div class="v" id="v2-out-co2">—</div><div class="l">정상상태 CO₂ [ppm]</div></div>
+        </div>
+
+        <div class="log" id="v2-log">슬라이더를 조절하고 “계산”을 누르세요.</div>
+      </div>
+
+      <div class="callout note">
+        <span class="h">계산 근거</span>
+        체적 \( V = A\cdot h \), 환기회수 \( \text{ACH} = Q/V \). 1인당 환기량 \( = Q/N \)을 ℓ/s로 환산(\( \times1000/3600 \)). 정상상태 CO₂ \( C = C_{out} + \tfrac{N\cdot g}{Q} \) (\( C_{out}=400\ \text{ppm} \), \( g \)=1인 발생[ℓ/h]). 한국 0.5회/h, ASHRAE 1인 7.5 ℓ/s, CO₂ 권고 1,000 ppm을 기준선으로 판정한다.
+      </div>
+
+      <!-- ============================================================ -->
+      <h2>8. 복습 문제 <span class="en">Review &amp; Quiz</span></h2>
+
+      <h3>① 객관식 (Multiple choice)</h3>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">1</span>비의도적으로 외피의 균열·틈새를 통해 외기가 유입되는 현상을 무엇이라 하는가?</div>
+        <button class="opt">자연환기 (natural ventilation)</button>
+        <button class="opt">기계환기 (mechanical ventilation)</button>
+        <button class="opt" data-correct="1">침기 (infiltration)</button>
+        <button class="opt">관류환기 (cross ventilation)</button>
+        <div class="explain"><span class="h">해설</span> 의도적 도입은 환기(자연·기계), 비의도적 누설은 침기(infiltration = air leakage)다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">2</span>침기·환기의 압력차를 만드는 세 가지 1차 구동력이 <strong>아닌</strong> 것은?</div>
+        <button class="opt">바람 (wind)</button>
+        <button class="opt">연돌효과 (stack effect)</button>
+        <button class="opt">기계 팬 (mechanical fans)</button>
+        <button class="opt" data-correct="1">태양 복사 (solar radiation)</button>
+        <div class="explain"><span class="h">해설</span> 구동력은 \( \Delta P = \Delta P_{wind} + \Delta P_{stack} + \Delta P_{mech} \) 세 가지다. 태양복사는 (간접적으로 온도에 영향은 주지만) 1차 구동력으로 분류하지 않는다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">3</span>겨울철 연돌효과에서 <strong>중성대(NPL) 아래</strong> 개구부에서 일어나는 현상은?</div>
+        <button class="opt" data-correct="1">외기가 실내로 유입(infiltration)된다</button>
+        <button class="opt">실내공기가 외부로 유출(exfiltration)된다</button>
+        <button class="opt">공기 흐름이 전혀 없다</button>
+        <button class="opt">압력차가 최대가 되어 유출만 일어난다</button>
+        <div class="explain"><span class="h">해설</span> 겨울철엔 중성대 아래에서 외기 유입, 위에서 유출. 중성대는 ΔP=0인 높이로 흐름 방향이 뒤집히는 경계다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">4</span>자연환기 기본식 \( \dot{V} = C_{D}\cdot A\cdot\sqrt{\tfrac{2\,\Delta P}{\rho}} \)에서, 개구부 압력차 ΔP가 <strong>4배</strong>가 되면 풍량은?</div>
+        <button class="opt">4배</button>
+        <button class="opt" data-correct="1">2배</button>
+        <button class="opt">16배</button>
+        <button class="opt">변화 없음</button>
+        <div class="explain"><span class="h">해설</span> 풍량은 \( \sqrt{\Delta P} \)에 비례한다. ΔP가 4배면 \( \sqrt{4} = 2 \)배. (마찬가지로 풍속 \( V_{0} \)가 2배면 풍압이 4배 → 풍량 2배)</div>
+      </div>
+
+      <div class="quiz tf">
+        <div class="q"><span class="qn">5</span>여러 개구부가 <strong>병렬</strong>로 연결되면 종합실효면적 αA는 각 실효면적의 단순 합으로 구한다.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> 참. 병렬은 \( \alpha A = \alpha_{1}A_{1}+\alpha_{2}A_{2}+\cdots \). 직렬은 역제곱합의 역수(√ 안)로 합성된다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">6</span>한 실에 대해 먼지·CO·CO₂별 필요환기량을 각각 구했다. 최종 필요환기량으로 채택할 값은?</div>
+        <button class="opt">세 값의 평균</button>
+        <button class="opt">가장 작은 값</button>
+        <button class="opt" data-correct="1">가장 큰 값</button>
+        <button class="opt">CO₂ 기준값을 항상 사용</button>
+        <div class="explain"><span class="h">해설</span> 가장 까다로운(최대) 환기량을 채택해야 모든 오염물의 허용농도를 동시에 만족한다.</div>
+      </div>
+
+      <h3>② 빈칸 채우기 (Fill in the blank)</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다.</p>
+        <ol>
+          <li>실외 공기교환은 의도적인 <span class="blank" data-a="환기"></span>와(과) 비의도적인 <span class="blank" data-a="침기"></span>(으)로 나뉜다.</li>
+          <li>환기·침기의 세 구동력은 바람, <span class="blank" data-a="연돌효과(부력)"></span>, 그리고 기계(팬)이며, 모두 <span class="blank" data-a="압력차(ΔP)"></span>을(를) 만든다.</li>
+          <li>풍압은 동압에 <span class="blank" data-a="풍압계수 Cp"></span>을(를) 곱해 구하며, 풍상면에서는 부호가 <span class="blank" data-a="(+) 양"></span>이다.</li>
+          <li>연돌효과에서 내외 압력차가 0이 되는 높이를 <span class="blank" data-a="중성대(NPL)"></span>(이)라 한다.</li>
+          <li>자연환기 기본식은 <span class="blank" data-a="V̇ = C_D·A·√(2ΔP/ρ)"></span>이며, αA를 <span class="blank" data-a="(종합)실효면적"></span>(이)라 부른다.</li>
+          <li>한국 공동주택의 법정 최소 환기회수는 <span class="blank" data-a="0.5회/h"></span>이다.</li>
+          <li>급·배기 사이에서 열을 회수하는 환기장치를 <span class="blank" data-a="HRV/ERV (열회수 환기장치)"></span>(이)라 하며, 효율은 약 <span class="blank" data-a="70%"></span>이다.</li>
+          <li>외기가 충분히 찰 때 외기 도입을 늘려 공짜 냉방을 하는 방식을 <span class="blank" data-a="이코노마이저(외기냉방)"></span>(이)라 한다.</li>
+        </ol>
+      </div>
+
+      <h3>③ 서술형 (Descriptive)</h3>
+
+      <details class="reveal">
+        <summary>1. 연돌효과가 발생하는 원리와 중성대(NPL)의 개념을 겨울철을 예로 설명하시오.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 연돌효과는 내·외부 온도차로 인한 공기밀도(부력) 차이로 발생한다. 겨울에는 실내의 따뜻한(밀도 작은) 공기가 굴뚝처럼 위로 상승하면서, 상부 개구로 실내공기가 유출(exfiltration)되고 그만큼 하부 개구로 외기가 유입(infiltration)된다. 압력식은 \( \Delta P_{stack} = \rho_{out}\cdot\tfrac{T_{in}-T_{out}}{T_{in}}\cdot g\cdot(H_{NPL}-H) \)로, 높이에 따라 선형 변화한다. <strong>중성대(NPL)</strong>는 내외 압력차가 0이 되는 높이로, 그 아래는 유입·위는 유출이 일어나는 흐름 방향의 경계다. 온도차가 크고 건물이 높을수록 연돌효과가 증폭된다.
+          <div class="pts"><b>채점 포인트:</b> ① 밀도(부력)차·온도구동 ② 겨울 하부 유입/상부 유출 ③ 중성대 정의(ΔP=0) ④ 높이·온도차 의존성</div>
+        </div>
+      </details>
+
+      <details class="reveal">
+        <summary>2. 개구부 병렬연결과 직렬연결의 종합실효면적 αA 산정식이 어떻게 다른지, 그 물리적 이유와 함께 설명하시오.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> <strong>병렬</strong>은 같은 두 압력 사이에 개구가 나란히 있어 풍량이 더해지므로 \( \alpha A = \alpha_{1}A_{1} + \alpha_{2}A_{2} + \cdots \)(단순 합)이다. <strong>직렬</strong>은 같은 풍량 Q가 모든 개구를 차례로 통과하며 압력강하가 누적되므로 \( \alpha A = \tfrac{1}{\sqrt{\left(\tfrac{1}{\alpha_{1}A_{1}}\right)^2 + \left(\tfrac{1}{\alpha_{2}A_{2}}\right)^2 + \cdots}} \)(역제곱합의 역수)이다. 물리적으로 병렬은 통로가 넓어져 저항이 줄고, 직렬은 통로를 연달아 거치며 저항이 늘어난다(전기저항과 반대 관계). 결과적으로 직렬 αA는 가장 작은 개구에 의해 지배된다.
+          <div class="pts"><b>채점 포인트:</b> ① 병렬=합 ② 직렬=역제곱합의 역수 ③ Q 동일/압력강하 누적 vs 풍량 합산 ④ 최소 개구가 직렬 지배</div>
+        </div>
+      </details>
+
+      <details class="reveal">
+        <summary>3. 기밀화된 주택에서 HRV/ERV가 왜 필요한지, 작동 원리와 함께 설명하시오.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 외피를 기밀화하면 침기가 줄어 난방·냉방 에너지는 절약되지만, 의도적 환기가 없으면 CO₂·VOC·습기 등 실내 오염물질이 축적되어 IAQ가 악화된다. 따라서 계획환기가 필수인데, 단순 환기는 냉·난방된 실내공기를 그대로 버려 열손실이 크다. <strong>HRV/ERV</strong>는 급기와 배기 흐름 사이에 열교환 코어(plate/membrane)를 두어, 두 기류를 섞지 않고 배기의 열(ERV는 습기까지)을 신선한 급기로 옮긴다. 효율 약 70%로, 겨울철 −10℃ 외기를 실내 22℃ 배기로 21℃ 가까이 예열해 들여보낸다. 즉 <strong>환기로 인한 열손실을 최소화하면서 신선 외기를 공급</strong>한다.
+          <div class="pts"><b>채점 포인트:</b> ① 기밀화의 양면성(에너지↑·IAQ↓) ② 환기 필요성 ③ 코어에서 비혼합 열(습)교환 ④ 효율 ~70%·예열 예시</div>
+        </div>
+      </details>
+
+      <div class="complete-row"><input type="checkbox" id="mark-complete"><label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label></div>
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+      <!-- ===== END CONTENT ===== -->
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="../assets/app.js?v=4"></script>
+<script>
+/* Lec07 bespoke: Ventilation / ACH / steady-state CO2 calculator */
+(function () {
+  "use strict";
+  var area = document.getElementById("v2-area");
+  if (!area) return;
+  var ht = document.getElementById("v2-ht");
+  var q = document.getElementById("v2-q");
+  var n = document.getElementById("v2-n");
+  var co2 = document.getElementById("v2-co2");
+  var calc = document.getElementById("v2-calc");
+  var reset = document.getElementById("v2-reset");
+  var log = document.getElementById("v2-log");
+  var outAch = document.getElementById("v2-out-ach");
+  var outPer = document.getElementById("v2-out-per");
+  var outCo2 = document.getElementById("v2-out-co2");
+
+  var defs = { area: 40, ht: 2.4, q: 120, n: 4, co2: 20 };
+  var CO2_OUT = 400; // ppm outdoor baseline
+
+  function syncLabels() {
+    document.getElementById("v2-area-v").textContent = area.value;
+    document.getElementById("v2-ht-v").textContent = parseFloat(ht.value).toFixed(1);
+    document.getElementById("v2-q-v").textContent = q.value;
+    document.getElementById("v2-n-v").textContent = n.value;
+    document.getElementById("v2-co2-v").textContent = co2.value;
+  }
+
+  function compute() {
+    var A = parseFloat(area.value);
+    var H = parseFloat(ht.value);
+    var Q = parseFloat(q.value);      // m3/h
+    var N = parseInt(n.value, 10);
+    var g = parseFloat(co2.value);    // L/h per person
+
+    var V = A * H;                    // m3
+    var ach = Q / V;                  // 1/h
+    var perPerson = (Q / N) * 1000 / 3600; // L/s per person
+
+    // steady-state CO2: C = Cout + (total generation L/h) / (Q m3/h) ... ppm = (L/m3)*1e3?
+    // generation N*g [L/h]; airflow Q [m3/h]=1000 L/h*... ; concentration ratio = (N*g)/(Q*1000) volume frac -> *1e6 ppm
+    var ssCo2 = CO2_OUT + (N * g) / (Q * 1000) * 1e6;
+
+    outAch.textContent = ach.toFixed(2);
+    outPer.textContent = perPerson.toFixed(1);
+    outCo2.textContent = Math.round(ssCo2);
+
+    var lines = [];
+    lines.push("체적 V = A×h = " + A + " × " + H.toFixed(1) + " = " + V.toFixed(1) + " m³");
+    lines.push("환기회수 ACH = Q/V = " + Q + "/" + V.toFixed(1) + " = " + ach.toFixed(2) + " 회/h " +
+      (ach >= 0.5 ? "✅ 한국 0.5회/h 충족" : "⚠️ 한국 0.5회/h 미달"));
+    lines.push("1인당 환기량 = Q/N = " + (Q / N).toFixed(1) + " m³/h = " + perPerson.toFixed(1) + " ℓ/s·인 " +
+      (perPerson >= 7.5 ? "✅ ASHRAE 7.5 충족" : "⚠️ ASHRAE 7.5 미달"));
+    lines.push("정상상태 CO₂ = 400 + (" + N + "×" + g + ")/(" + Q + "×1000)×10⁶ = " + Math.round(ssCo2) + " ppm " +
+      (ssCo2 <= 1000 ? "✅ 1,000 ppm 이하" : "🚨 1,000 ppm 초과 — 환기 부족"));
+    log.textContent = lines.join("\n");
+  }
+
+  function doReset() {
+    area.value = defs.area; ht.value = defs.ht; q.value = defs.q;
+    n.value = defs.n; co2.value = defs.co2;
+    syncLabels(); compute();
+  }
+
+  [area, ht, q, n, co2].forEach(function (el) {
+    el.addEventListener("input", function () { syncLabels(); compute(); });
+  });
+  if (calc) calc.addEventListener("click", compute);
+  if (reset) reset.addEventListener("click", doReset);
+
+  syncLabels();
+  compute();
+})();
+</script>
+</body>
+</html>

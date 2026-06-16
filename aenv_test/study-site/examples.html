@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>예제 모음 | 건축환경계획 Lec 6–10</title>
+<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<script>(function(){try{var t=localStorage.getItem("aenv-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="examples">
+<div id="progress-bar"></div>
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="index.html"><span class="logo">AE</span><span>건축환경계획 <small>· 예제 모음</small></span></a>
+  <div class="spacer"></div>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">WORKED EXAMPLES · 6–10강</div>
+        <h1>예제 모음</h1>
+        <div class="ko">PDF의 모든 계산 예제 — 문제를 먼저 풀고 클릭하여 풀이 확인</div>
+        <div class="meta"><span class="chip">강의별 정리</span><span class="chip">문제 → 풀이</span><span class="chip">검색 가능</span></div>
+      </section>
+      <div class="callout note"><span class="h">사용법</span> 각 예제의 <strong>문제</strong>를 먼저 손으로 풀어 본 뒤 “풀이 보기”를 클릭하면 단계별 계산과 정답이 펼쳐집니다. 검색창에 키워드(예: <code>잔향</code>, <code>역제곱</code>, <code>CO2</code>)를 입력해 필터링하세요.</div>
+      <div class="gloss-search-wrap">
+        <input class="ref-search" id="example-search" type="search" placeholder="예제 검색…  (예: 환기량, 조도, 데시벨, 잔향)" aria-label="예제 검색">
+      </div>
+
+      <!-- ===== CONTENT: grouped examples go here ===== -->
+
+      <!-- ========================= 6강 ========================= -->
+      <h3 class="gloss-grp">6강 · Indoor Air Quality &amp; Ventilation I</h3>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 1 · 강의실 1인당 합산 외기율 (ASHRAE 62.1 Table 6-1) <a class="ge-lec" href="lectures/06-ventilation-1.html" style="float:right">6강</a></div>
+        <p><strong>문제.</strong> ASHRAE 62.1 강의실(Lecture classroom): 1인당 외기율 \( R_p = 3.8\ \text{L/s}\cdot\text{인} \), 면적당 외기율 \( R_a = 0.3\ \text{L/s}\cdot\text{m}^2 \), 기본 재실밀도 \( = 65\ \text{인}/100\ \text{m}^2 \). 1인당 합산 외기율(L/s·인)을 구하라.</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            V_{bz} &amp;= R_p P_z + R_a A_z \quad\Rightarrow\quad \text{1인당 합산} = R_p + R_a\,\dfrac{A_z}{P_z} \\[4pt]
+            \dfrac{A_z}{P_z} &amp;= \dfrac{100}{65} = 1.538\ \text{m}^2/\text{인} \\[4pt]
+            \text{1인당 합산} &amp;= 3.8 + 0.3 \times 1.538 = 3.8 + 0.462 \\
+            &amp;= 4.26 \approx 4.3\ \text{L/s}\cdot\text{인}
+            \end{aligned} \]</div>
+            <strong>답.</strong> \( \approx 4.3\ \text{L/s}\cdot\text{인} \) (표의 Combined Outdoor Air Rate와 일치). 재실밀도가 높을수록 1인당 면적이 작아 면적분 기여가 줄어 합산값은 \( R_p \)에 가까워진다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 2 · 62n Ventilation Rates — 사무실 유효 외기율 <a class="ge-lec" href="lectures/06-ventilation-1.html" style="float:right">6강</a></div>
+        <p><strong>문제.</strong> 사무실(Office space)의 1인당·면적당 유효 외기량을 구하라. 주어진 값: \( R_p = 5.0\ \text{cfm/인} \), \( R_b = 0.06\ \text{cfm/ft}^2 \), 밀도 \( = 5\ \text{인}/1000\ \text{ft}^2 \), 다양성계수 \( = 1 \), 시스템효율 \( = 0.8 \).</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            \text{1인당 바닥면적} &amp;= \dfrac{1000\ \text{ft}^2}{5\ \text{인}} = 200\ \text{ft}^2/\text{인} \\
+            \text{면적분(1인당)} &amp;= R_b \times 200 = 0.06 \times 200 = 12.0\ \text{cfm/인} \\
+            \text{효율 보정 전} &amp;= R_p + 12.0 = 5.0 + 12.0 = 17.0\ \text{cfm/인} \\
+            \text{효율 보정} &amp;= \dfrac{17.0}{0.8} = 21.25 \approx 21.3\ \text{cfm/인} \\[4pt]
+            \text{면적당} &amp;= 21.3 \times \dfrac{5}{1000} = 0.1065 \approx 0.11\ \text{cfm/ft}^2
+            \end{aligned} \]</div>
+            <strong>답.</strong> 사무실 \( \approx 21.3\ \text{cfm/인},\ \approx 0.11\ \text{cfm/ft}^2 \) (표와 일치). 처방 외기율을 재실밀도·효율로 보정해 실제 1인당 유효 외기량을 산정한다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 3 · 1인당 CO₂ 발생률 단위환산 (L/s → g/hr) <a class="ge-lec" href="lectures/06-ventilation-1.html" style="float:right">6강</a></div>
+        <p><strong>문제.</strong> 1인당 CO₂ 발생률이 부피 기준 약 \( 0.003\ \text{L/s} \)일 때, 이를 질량 기준(g/hr)으로 환산하라. (STP: 이상기체 \( 1\ \text{mol} = 22.4\ \text{L} \), CO₂ 분자량 \( = 44\ \text{g/mol} \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            \text{① 시간당 부피:}\quad &amp; 0.003\ \text{L/s} \times 3600\ \text{s/hr} = 10.8\ \text{L/hr} \\
+            \text{② 부피} \to \text{몰수:}\quad &amp; \dfrac{10.8\ \text{L/hr}}{22.4\ \text{L/mol}} = 0.482\ \text{mol/hr} \\
+            \text{③ 몰수} \to \text{질량:}\quad &amp; 0.482\ \text{mol/hr} \times 44\ \text{g/mol} \approx 21.2\ \text{g/hr}
+            \end{aligned} \]</div>
+            <strong>답.</strong> \( 0.003\ \text{L/s} \approx 21\ \text{g/hr} \) (슬라이드 값과 일치). 이 값은 정상상태 실내 CO₂ 농도 추정의 입력값이 된다.
+          </div>
+        </details>
+      </div>
+
+      <!-- ========================= 7강 ========================= -->
+      <h3 class="gloss-grp">7강 · Indoor Air Quality &amp; Ventilation II</h3>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 4 · CO₂ 기준 필요환기량 <a class="ge-lec" href="lectures/07-ventilation-2.html" style="float:right">7강</a></div>
+        <p><strong>문제.</strong> 재실자 50명, 1인당 CO₂ 발생 \( 20\ \text{ℓ/h}\cdot\text{인} \), 외기 CO₂ 350 ppm, 허용 CO₂ 1,000 ppm일 때 필요환기량 \( Q\ [\text{m}^3/\text{h}] \)를 구하라. (필요환기량 \( Q = \tfrac{k}{p_i - p_o} \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            Q &amp;= \dfrac{50 \times 20 \times 10^{-3}}{0.001 - 0.00035} \\
+            &amp;= \dfrac{1.0}{0.00065} \\
+            &amp;= 1538.5\ \text{m}^3/\text{h}
+            \end{aligned} \]</div>
+            <strong>답.</strong> \( \approx 1{,}538.5\ \text{m}^3/\text{h} \). 농도는 무차원 환산(1,000 ppm = 0.001, 350 ppm = 0.00035), 발생량은 ℓ→m³로 \( \times 10^{-3} \). 허용차가 작을수록 필요환기량이 커진다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 5 · 담배 오염물 — 최댓값 채택 <a class="ge-lec" href="lectures/07-ventilation-2.html" style="float:right">7강</a></div>
+        <p><strong>문제.</strong> 시간당 담배 15개비, 1개비당 먼지 20 mg·CO 60 mℓ·CO₂ 2,200 mℓ 발생. 허용농도 — 먼지 \( 0.15\ \text{mg/m}^3 \), CO 10 ppm, 외기 CO₂ 350 ppm(0.00035). 각 오염물별 \( Q \)를 구하고 채택값을 정하라.</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            \text{먼지:}\quad Q &amp;= \dfrac{20 \times 15}{0.15} = 2000\ \text{m}^3/\text{h} \\
+            \text{CO:}\quad Q &amp;= \dfrac{0.06 \times 15 \times 10^{-3}}{0.00001} = 90\ \text{m}^3/\text{h} \\
+            \text{CO}_2\text{:}\quad Q &amp;= \dfrac{(2.2 \times 15 + 1000) \times 10^{-3}}{0.001 - 0.00035} = 1589.2\ \text{m}^3/\text{h}
+            \end{aligned} \]</div>
+            <strong>답.</strong> 채택 필요환기량 = 세 값 중 최댓값인 <strong>\( 2{,}000\ \text{m}^3/\text{h} \)</strong> (먼지 기준). 가장 까다로운 오염물을 만족시키면 나머지는 자동으로 만족된다.
+            <div class="callout note" style="margin-top:12px"><span class="h">CO₂ 분자의 “+1000”이 뭔가요?</span> 이 방엔 <strong>예제 4의 재실자 50명</strong>도 함께 있다고 본다. 사람이 내쉬는 CO₂ \( = 50 \times 20 = 1000\ \text{ℓ/h} \)가 바로 그 “+1000”이고, 담배에서 나오는 CO₂ \( = 2.2 \times 15 = 33\ \text{ℓ/h} \)보다 훨씬 크다. 총 CO₂ \( = 1000\,(\text{사람}) + 33\,(\text{담배}) = 1033\ \text{ℓ/h} \) — 둘 다 단위가 ℓ/h라 그대로 합산한 것.</div>
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 6 · 2실 직·병렬 혼합 종합실효면적·환기량 (Figure H) <a class="ge-lec" href="lectures/07-ventilation-2.html" style="float:right">7강</a></div>
+        <p><strong>문제.</strong> \( \alpha_1=\alpha_2=\alpha_3=\alpha_4=0.5 \), \( A_1=0.01,\ A_2=0.02,\ A_3=0.01,\ A_4=0.03\ \text{m}^2 \), 풍속 \( V_0=5\ \text{m/s} \), 풍압계수 \( C_1=0.8 \)(풍상)·\( C_2=-0.4 \)(풍하). 개구 1·2 병렬 → 개구 3 → 개구 4 직렬. 종합실효면적 \( \alpha A \), 전체 환기량 \( Q \), 각 개구 분배 \( Q_1, Q_2 \), 각 실 압력 \( p_1, p_2 \)를 구하라.</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            &amp;\text{병렬쌍 } \alpha_1 A_1 + \alpha_2 A_2 = 0.5(0.01)+0.5(0.02) = 0.015 \\
+            &amp;\alpha_3 A_3 = 0.005,\quad \alpha_4 A_4 = 0.015 \\[4pt]
+            \alpha A &amp;= \dfrac{1}{\sqrt{\left(\tfrac{1}{0.015}\right)^2 + \left(\tfrac{1}{0.005}\right)^2 + \left(\tfrac{1}{0.015}\right)^2}} \\
+            &amp;= \dfrac{1}{\sqrt{66.7^2 + 200^2 + 66.7^2}} = \dfrac{1}{\sqrt{48889}} \approx 4.52\times10^{-3}\ \text{m}^2 \\[6pt]
+            p_{w1} &amp;= 0.6\,C_1 V_0^2 = 0.6(0.8)(25) = +12.0\ \text{Pa} \\
+            p_{w2} &amp;= 0.6\,C_2 V_0^2 = 0.6(-0.4)(25) = -6.0\ \text{Pa} \\
+            p_{w1}-p_{w2} &amp;= 18.0\ \text{Pa} \\[4pt]
+            Q &amp;= 1.29\,\alpha A\sqrt{p_{w1}-p_{w2}}\times 3600 \\
+            &amp;= 1.29 \times 4.52\times10^{-3} \times \sqrt{18.0} \times 3600 \approx 89.1\ \text{m}^3/\text{h} \\[6pt]
+            Q_1 &amp;= \tfrac{1}{3}Q \approx 29.7,\quad Q_2 = \tfrac{2}{3}Q \approx 59.4\ \text{m}^3/\text{h} \\
+            p_1 &amp;= p_{w1} - \left(\tfrac{Q_1}{1.29\,\alpha_1 A_1}\right)^2 \approx +10.4\ \text{Pa} \\
+            p_2 &amp;= p_{w2} + \left(\tfrac{Q_4}{1.29\,\alpha_4 A_4}\right)^2 \approx -4.4\ \text{Pa}
+            \end{aligned} \]</div>
+            <strong>답.</strong> \( \alpha A \approx 4.52\times10^{-3}\ \text{m}^2,\ Q \approx 89.1\ \text{m}^3/\text{h},\ Q_1\approx29.7,\ Q_2\approx59.4\ \text{m}^3/\text{h},\ p_1\approx+10.4\ \text{Pa},\ p_2\approx-4.4\ \text{Pa} \). 병렬은 실효면적비 \( 1{:}2 \)로 분배되고, 각 실 압력은 ‘아는 외부 압력에 맞닿은 개구’의 \( \Delta p \)만큼 떨어뜨려 구한다.
+          </div>
+        </details>
+      </div>
+
+      <!-- ========================= 8강 ========================= -->
+      <h3 class="gloss-grp">8강 · Fundamentals of Architectural Lighting</h3>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 7 · 역제곱 법칙 — 거리로 조도 구하기 <a class="ge-lec" href="lectures/08-lighting.html" style="float:right">8강</a></div>
+        <p><strong>문제.</strong> 어떤 면의 조도가 거리 0.5 m에서 40 lx였다. 거리 1 m에서의 조도는? (역제곱 법칙 \( E_1 d_1^2 = E_2 d_2^2 \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ E_2 = E_1\left(\dfrac{d_1}{d_2}\right)^2 = 40 \times \left(\dfrac{0.5}{1}\right)^2 = 40 \times 0.25 = 10\ \text{lx} \]</div>
+            <strong>답.</strong> \( 10\ \text{lx} \). 거리가 2배가 되면 같은 빛이 4배 면적에 퍼져 조도는 \( 1/4 \)로 감소한다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 8 · 역제곱 법칙 — 광도로 조도 구하기 <a class="ge-lec" href="lectures/08-lighting.html" style="float:right">8강</a></div>
+        <p><strong>문제.</strong> 광도 \( I = 100\ \text{cd} \)인 점광원에서 2 m 떨어진 면(정면)의 조도를 구하라. (\( E = \tfrac{I}{d^2} \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ E = \dfrac{I}{d^2} = \dfrac{100}{2^2} = \dfrac{100}{4} = 25\ \text{lx} \]</div>
+            <strong>답.</strong> \( 25\ \text{lx} \). 조도는 광도에 비례하고 거리 제곱에 반비례한다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 9 · 람베르트 코사인 법칙 (비스듬한 입사) <a class="ge-lec" href="lectures/08-lighting.html" style="float:right">8강</a></div>
+        <p><strong>문제.</strong> 광도 \( 100\ \text{cd} \) 광원이 2 m 위에서 면을 \( 45^\circ \)로 비춘다. 면의 조도를 구하라. (\( E = \tfrac{I}{d^2}\cos\theta \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ E = \dfrac{I}{d^2}\cos\theta = \dfrac{100}{2^2}\cos 45^\circ = 25 \times 0.707 \approx 17.7\ \text{lx} \]</div>
+            <strong>답.</strong> \( \approx 17.7\ \text{lx} \). 정면(\( \theta=0^\circ \))의 25 lx보다 낮다 — 빛이 비스듬할수록 같은 광속이 넓은 면에 퍼져 조도가 준다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 10 · 스넬의 법칙 (크라운 유리 굴절) <a class="ge-lec" href="lectures/08-lighting.html" style="float:right">8강</a></div>
+        <p><strong>문제.</strong> 빛이 공기(\( n_1 = 1 \))에서 크라운 유리(\( n_2 = 1.52 \))로 입사각 \( 45^\circ \)로 들어간다. 굴절각 \( \theta_2 \)는? (\( n_1\sin\theta_1 = n_2\sin\theta_2 \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            1 \cdot \sin 45^\circ &amp;= 1.52 \cdot \sin\theta_2 \\
+            1 \times 0.707 &amp;= 1.52 \cdot \sin\theta_2 \\
+            \sin\theta_2 &amp;= \dfrac{0.707}{1.52} = 0.465 \\
+            \theta_2 &amp;= \sin^{-1}(0.465) \approx 28^\circ
+            \end{aligned} \]</div>
+            <strong>답.</strong> \( \theta_2 \approx 28^\circ \). 더 조밀한 매질(굴절률↑)로 들어가면 빛은 법선 쪽으로 꺾인다(\( 45^\circ \to 28^\circ \)).
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 11 · 입체각(steradian)과 1 칸델라 광원 <a class="ge-lec" href="lectures/08-lighting.html" style="float:right">8강</a></div>
+        <p><strong>문제.</strong> 등방성 점광원 \( 1\ \text{cd}\,(=1\ \text{lm/sr}) \)가 1 ft 거리와 1 m 거리에 만드는 조도는? 또 1 ft → 3.28 ft(=1 m)로 멀어지면 조도는 어떻게 변하는가? (입체각 \( \omega = \tfrac{A}{d^2} \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            \text{1 ft:}\quad \omega &amp;= \dfrac{1\ \text{ft}^2}{(1\ \text{ft})^2} = 1\ \text{sr} \;\Rightarrow\; E = \dfrac{1\ \text{lm}}{1\ \text{ft}^2} = 1\ \text{lm/ft}^2\ (=1\ \text{fc}) \\
+            \text{1 m:}\quad \omega &amp;= \dfrac{1\ \text{m}^2}{(1\ \text{m})^2} = 1\ \text{sr} \;\Rightarrow\; E = \dfrac{1\ \text{lm}}{1\ \text{m}^2} = 1\ \text{lux} \\[4pt]
+            \text{역제곱 }(1\,\text{ft}\to 3.28\,\text{ft}):\quad E_2 &amp;= 1 \times \left(\dfrac{1}{3.28}\right)^2 = \dfrac{1}{10.76} \approx 0.0929\ \text{lm/ft}^2
+            \end{aligned} \]</div>
+            <strong>답.</strong> 1 cd 광원은 1 ft에서 \( 1\ \text{lm/ft}^2 (=1\ \text{fc}) \), 1 m에서 \( 1\ \text{lux} \)를 만든다. 1 ft→1 m로 가면 \( 0.0929\ \text{lm/ft}^2 \)로 감소 (\( 1\ \text{fc} \approx 10.76\ \text{lux} \)).
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 12 · 역제곱 + 코사인 (정면 vs 60° 입사) <a class="ge-lec" href="lectures/08-lighting.html" style="float:right">8강</a></div>
+        <p><strong>문제.</strong> 거리 2 m, 광도 \( 400\ \text{cd} \) 광원이 만드는 면 조도를 정면(\( \theta=0^\circ \))과 \( 60^\circ \) 입사일 때 각각 구하라.</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            \text{정면}(\theta=0^\circ):\quad E &amp;= \dfrac{I}{d^2} = \dfrac{400}{2^2} = 100\ \text{lx} \\
+            60^\circ\text{ 입사:}\quad E &amp;= \dfrac{400}{2^2}\cos 60^\circ = 100 \times 0.5 = 50\ \text{lx}
+            \end{aligned} \]</div>
+            <strong>답.</strong> 정면 \( 100\ \text{lx} \), \( 60^\circ \)에서 \( 50\ \text{lx} \). 빛이 비스듬할수록 같은 광속이 넓은 면에 퍼져 조도가 절반으로 준다.
+          </div>
+        </details>
+      </div>
+
+      <!-- ========================= 9강 ========================= -->
+      <h3 class="gloss-grp">9강 · Fundamentals of Acoustics</h3>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 13 · 파장 계산 (v = fλ) <a class="ge-lec" href="lectures/09-acoustics.html" style="float:right">9강</a></div>
+        <p><strong>문제.</strong> 14℃ 공기(음속 \( v = 340\ \text{m/s} \))에서 주파수 1000 Hz, 100 Hz, 10 kHz 음의 파장 \( \lambda \)를 각각 구하라. (\( \lambda = \tfrac{v}{f} \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            \lambda_{1000} &amp;= \dfrac{340}{1000} = 0.34\ \text{m} \\
+            \lambda_{100} &amp;= \dfrac{340}{100} = 3.4\ \text{m} \\
+            \lambda_{10\text{k}} &amp;= \dfrac{340}{10000} = 0.034\ \text{m}\ (=34\ \text{mm})
+            \end{aligned} \]</div>
+            <strong>답.</strong> 1000 Hz → 0.34 m, 100 Hz → 3.4 m, 10 kHz → 0.034 m. 주파수가 높을수록 파장은 짧아진다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 14 · 거리 감쇠 (Pₛ = 10 W 점음원) <a class="ge-lec" href="lectures/09-acoustics.html" style="float:right">9강</a></div>
+        <p><strong>문제.</strong> 음향파워 \( P_s = 10\ \text{W} \) 점음원에서 거리 2 m, 4 m, 8 m에서의 음의 세기 \( I \)와 음압 \( P \)를 구하라. (\( I = \tfrac{P_s}{4\pi r^2} \), 공기에서 \( P = 20\sqrt{I} \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            r=2\ \text{m}:\quad &amp; I = \dfrac{10}{4\pi(2)^2} \approx 0.2\ \text{W}/\text{m}^2,\quad P = 20\sqrt{0.2} \approx 8.92\ \text{Pa} \\
+            r=4\ \text{m}:\quad &amp; I \approx 0.05\ \text{W}/\text{m}^2,\quad P = 20\sqrt{0.05} \approx 4.46\ \text{Pa} \\
+            r=8\ \text{m}:\quad &amp; I \approx 0.0125\ \text{W}/\text{m}^2,\quad P = 20\sqrt{0.0125} \approx 2.23\ \text{Pa}
+            \end{aligned} \]</div>
+            <strong>답.</strong> 거리 2배마다 \( I \)는 \( 1/4 \), \( P \)는 \( 1/2 \), 레벨은 \( -6\ \text{dB} \). 자유음장에서 항상 이 규칙을 따른다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 15 · 두 음원의 음압 합성 (세기로 합산) <a class="ge-lec" href="lectures/09-acoustics.html" style="float:right">9강</a></div>
+        <p><strong>문제.</strong> 두 음원의 세기가 \( I_1 = 0.05\ \text{W}/\text{m}^2 \), \( I_2 = 0.0125\ \text{W}/\text{m}^2 \)일 때 합성 음압 \( P \)를 구하라. (\( I = I_1 + I_2 \), \( P = 20\sqrt{I} \) — 음압 산술합 금지)</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            I &amp;= 0.05 + 0.0125 = 0.0625\ \text{W}/\text{m}^2 \\
+            P &amp;= 20\sqrt{0.0625} = 20 \times 0.25 = 5\ \text{Pa} \\
+            \text{(검산)}\quad P &amp;= \sqrt{4.46^2 + 2.23^2} = \sqrt{19.9 + 4.97} \approx 5\ \text{Pa}
+            \end{aligned} \]</div>
+            <strong>답.</strong> \( 5\ \text{Pa} \). 음압은 \( P = \sqrt{P_1^2 + P_2^2} \)로 더해야 하며, \( 4.46 + 2.23 = 6.69\ \text{Pa} \)는 틀린 답이다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 16 · 두 소리의 dB 로그 합산 (90 + 80 dB) <a class="ge-lec" href="lectures/09-acoustics.html" style="float:right">9강</a></div>
+        <p><strong>문제.</strong> 90 dB과 80 dB 두 소리를 합쳤을 때 전체 음의 세기레벨을 구하라. (\( I_0 = 10^{-12}\ \text{W}/\text{m}^2 \), 세기로 환산 후 합산)</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            I_1 &amp;= 10^{90/10}\cdot 10^{-12} = 10^{-3},\quad I_2 = 10^{80/10}\cdot 10^{-12} = 10^{-4}\ [\text{W}/\text{m}^2] \\
+            I_{total} &amp;= 10^{-3} + 10^{-4} = 0.0011\ \text{W}/\text{m}^2 \\
+            \text{SIL}_{total} &amp;= 10\log\dfrac{0.0011}{10^{-12}} \approx 90.4\ \text{dB}
+            \end{aligned} \]</div>
+            <strong>답.</strong> \( \approx 90.4\ \text{dB} \) (170 dB가 아님). 큰 소리가 10배 강해 전체를 지배하므로 합쳐도 약 0.4 dB만 오른다. (동일 음원 2개면 정확히 \( +3\ \text{dB} \))
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 17 · 노모그램으로 여러 소음 합산 <a class="ge-lec" href="lectures/09-acoustics.html" style="float:right">9강</a></div>
+        <p><strong>문제.</strong> 가산표(차 0–1 dB → +3, 2–3 dB → +2, 4–8 dB → +1, 9 dB↑ → +0)로 둘씩 짝지어 합쳐라. ① 88, 86, 86, 93, 91 dB ② 91, 86, 88, 92, 93 dB</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            \textbf{①}\quad 88\,\&amp;\,86 \to 88+2 = 90 \\
+            86\,\&amp;\,93 \to 93+1 = 94 \\
+            90\,\&amp;\,94 \to 94+1 = 95 \\
+            95\,\&amp;\,91 \to 95+1 = 96 \;\Rightarrow\; &amp;\approx 87\ \text{dB (노모그램)} \\[4pt]
+            \textbf{②}\quad 91\,\&amp;\,86 \to 91+1 = 92 \\
+            88\,\&amp;\,92 \to 92+1 = 93 \\
+            92\,\&amp;\,93 \to 93+3 = 96 \\
+            96\,\&amp;\,93 \to 96+2 = 98 \;\Rightarrow\; &amp;\approx 97\ \text{dB (노모그램)}
+            \end{aligned} \]</div>
+            <strong>답.</strong> ① 약 \( 87\ \text{dB} \), ② 약 \( 97\ \text{dB} \). dB는 로그이므로 산술 합이 아니라 두 값의 차에 따른 가산값을 누적한다(짝짓는 순서가 달라도 최종값은 거의 같음).
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 18 · dB로 본 역제곱 법칙 (거리 2배 = −6 dB) <a class="ge-lec" href="lectures/09-acoustics.html" style="float:right">9강</a></div>
+        <p><strong>문제.</strong> 자유음장에서 거리가 2배(\( d \to 2d \))가 될 때 음의 세기레벨(SIL)과 음압레벨(SPL) 변화량을 구하라. (\( \log 2 \approx 0.3,\ \log 4 \approx 0.6 \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            \Delta\text{SIL} &amp;= 10\log\dfrac{I}{0.25\,I} = 10\log 4 = 10 \times 0.6 = 6\ \text{dB (감소)} \\
+            \Delta\text{SPL} &amp;= 20\log\dfrac{P}{0.5\,P} = 20\log 2 = 20 \times 0.3 = 6\ \text{dB (감소)}
+            \end{aligned} \]</div>
+            <strong>답.</strong> 거리 2배 → \( -6\ \text{dB} \). 거리 4배면 \( -12\ \text{dB} \), 8배면 \( -18\ \text{dB} \) (점음원 기준).
+          </div>
+        </details>
+      </div>
+
+      <!-- ========================= 10강 ========================= -->
+      <h3 class="gloss-grp">10강 · Acoustic Design</h3>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 19 · Sabine 잔향시간 (교실 12×8×2.5 m) <a class="ge-lec" href="lectures/10-acoustic-design.html" style="float:right">10강</a></div>
+        <p><strong>문제.</strong> 교실 \( 12\,\text{m}\times 8\,\text{m}\times 2.5\,\text{m} \), 벽 흡음률 \( \alpha=0.3 \), 천장 \( \alpha=0.05 \), 바닥 \( \alpha=0.1 \)(500 Hz)일 때 잔향시간 RT를 구하라. (\( RT = \tfrac{0.16\,V}{A},\ A = \sum S\alpha \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            V &amp;= 12 \times 8 \times 2.5 = 240\ \text{m}^3 \\
+            \text{벽:}\quad &amp; S = 2(12+8)\times 2.5 = 100\ \text{m}^2,\ S\alpha = 100 \times 0.30 = 30.0 \\
+            \text{천장:}\quad &amp; S = 96\ \text{m}^2,\ S\alpha = 96 \times 0.05 = 4.8 \\
+            \text{바닥:}\quad &amp; S = 96\ \text{m}^2,\ S\alpha = 96 \times 0.10 = 9.6 \\
+            A &amp;= 30.0 + 4.8 + 9.6 = 44.4\ \text{sabins} \\[4pt]
+            RT &amp;= \dfrac{0.16 \times 240}{44.4} = \dfrac{38.4}{44.4} \approx 0.86\ \text{s}
+            \end{aligned} \]</div>
+            <strong>답.</strong> \( \approx 0.86\ \text{s} \) (공실 기준, 500 Hz). 음성 위주 교실에 적당한 범위(0.6–1.0 s). 재실자가 차면 흡음이 늘어 RT는 더 짧아진다.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 20 · 에코 경로차와 시간지연 <a class="ge-lec" href="lectures/10-acoustic-design.html" style="float:right">10강</a></div>
+        <p><strong>문제.</strong> 음속 \( \approx 340\ \text{m/s} \)일 때, 직접음과 반사음의 시간지연이 약 0.06–0.07 s를 넘으면 에코가 생긴다. 이 시간지연에 해당하는 경로차(이동 거리)를 구하라. (\( \Delta t = \tfrac{\text{경로차}}{340} \))</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            \text{경로차} &amp;= v \cdot \Delta t \\
+            \Delta t = 0.06\ \text{s}:\quad &amp; 340 \times 0.06 \approx 20\ \text{m} \\
+            \Delta t = 0.07\ \text{s}:\quad &amp; 340 \times 0.07 \approx 24\ \text{m} \\
+            \Delta t \le 0.035\ \text{s}:\quad &amp; \text{에코 없음 (직접음 보강 효과)}
+            \end{aligned} \]</div>
+            <strong>답.</strong> 경로차 \( \approx 20\ \text{m} \)(0.06 s) 이상이면 반사음이 분리되어 에코로 들린다. 대책은 후벽 흡음·천장 단면 수정.
+          </div>
+        </details>
+      </div>
+
+      <div class="card ex-item">
+        <div class="t" style="font-weight:800;color:var(--ku);margin-bottom:6px">예제 21 · 평행벽 사이 반사상 거리와 플러터 에코 <a class="ge-lec" href="lectures/10-acoustic-design.html" style="float:right">10강</a></div>
+        <p><strong>문제.</strong> 음원 S 양쪽에 평행 반사벽이 있다. 벽 1은 S에서 5 m, 벽 2는 10 m 떨어져 있다. 반복 반사로 생기는 가상 음원(반사상)들의 경로 거리를 구하고, 어느 반사상부터 에코로 들리는지 판정하라(음속 \( \approx 340\ \text{m/s} \)).</p>
+        <details class="reveal"><summary>풀이 보기</summary>
+          <div class="ans">
+            <div class="eqs">\[ \begin{aligned}
+            I_1\ (\text{벽1 1회}) &amp;: 2 \times 5 = 10\ \text{m} \\
+            I_2\ (\text{벽2 1회}) &amp;: 2 \times 10 = 20\ \text{m} \\
+            I_{12}\ (\text{벽1}\to\text{벽2}) &amp;: \approx 30\ \text{m} \\
+            I_{21}\ (\text{벽2}\to\text{벽1}) &amp;: \approx 60\ \text{m} \\
+            \text{3회 반사} &amp;: \approx 80\ \text{m} \\
+            \text{4회 반사} &amp;: \approx 120\ \text{m} \\[4pt]
+            \text{경로차 } 20\ \text{m} &amp;\to \Delta t \approx 0.059\ \text{s} \to \text{에코 발생} \\
+            \text{경로차 } 30\ \text{m} &amp;\to \Delta t \approx 0.088\ \text{s} \to \text{명확한 에코}
+            \end{aligned} \]</div>
+            <strong>답.</strong> 반사상 경로는 약 \( 30\cdot60\cdot80\cdot120\ \text{m} \)로 길어지며, 직접음 대비 경로차 \( 20\ \text{m}\,(\approx0.06\ \text{s}) \)를 넘는 반사상부터 플러터 에코로 분리되어 들린다. 평행벽 간격이 클수록 더 또렷한 떨림이 생긴다.
+          </div>
+        </details>
+      </div>
+
+      <p class="muted center" style="margin-top:30px;font-size:13px">각 예제의 더 자세한 배경·유도는 강의 페이지에서 볼 수 있습니다.</p>
+
+    </main>
+  </div>
+</div>
+<script defer src="assets/katex/katex.min.js"></script>
+<script defer src="assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="assets/app.js?v=4"></script>
+<script>
+(function(){
+  var s=document.getElementById('example-search'); if(!s) return;
+  var items=[].slice.call(document.querySelectorAll('.ex-item'));
+  var groups=[].slice.call(document.querySelectorAll('.gloss-grp'));
+  s.addEventListener('input', function(){
+    var q=this.value.trim().toLowerCase();
+    items.forEach(function(el){ el.style.display=(!q||el.textContent.toLowerCase().indexOf(q)!==-1)?'':'none'; });
+    groups.forEach(function(h){ var any=false,nx=h.nextElementSibling;
+      while(nx && !nx.classList.contains('gloss-grp')){ if(nx.classList.contains('ex-item') && nx.style.display!=='none'){any=true;break;} nx=nx.nextElementSibling; }
+      h.style.display=any?'':'none';
+    });
+  });
+})();
+</script>
+</body>
+</html>

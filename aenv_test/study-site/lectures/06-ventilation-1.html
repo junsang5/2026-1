@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. Indoor Air Quality &amp; Ventilation I | 건축환경계획</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<script>(function(){try{var t=localStorage.getItem("aenv-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="06-ventilation-1">
+<div id="progress-bar"></div>
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">AE</span><span>건축환경계획 <small>· Lec 06</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../06_IAQ & Ventilation 1.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <!-- ===== HERO ===== -->
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 06 · Air &amp; Ventilation</div>
+        <h1>Indoor Air Quality &amp; Ventilation I</h1>
+        <div class="ko">실내 공기질(IAQ)과 환기 1 — 실내 오염물질, 질량보존, 환기와 침기, 그리고 자연환기의 원리</div>
+        <div class="meta">
+          <span class="chip">실내 공기질 (IAQ)</span>
+          <span class="chip">환기 (Ventilation)</span>
+          <span class="chip">질량보존 (Mass Balance)</span>
+          <span class="chip">CO₂ · ASHRAE 62</span>
+          <span class="chip">자연환기 (Stack/Bernoulli)</span>
+        </div>
+      </section>
+
+      <!-- ===== TL;DR ===== -->
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        우리는 하루의 약 <mark>90%</mark>를 실내에서 보내므로 실내 공기질은 가장 지배적인 환경 노출이다. 실내에는 무기가스(CO·NOₓ), 유기가스(VOC·포름알데히드), 입자상물질(PM)·생물입자 등 다양한 오염물질이 건축자재·가구·연소·사람으로부터 방출된다. 실내 농도는 <span class="term">질량보존(mass balance)</span> 식 \( V\,\tfrac{dC}{dt} = P\dot{V}C_{out} - \dot{V}C + E \) 로 설명되며, 정상상태에서는 \( C_{ss} = P\,C_{out} + \tfrac{E}{\lambda V} \) 로 정리된다. 오염물질을 희석·제거하는 핵심 수단이 <mark>환기</mark>이며, 기계환기(1·2·3종)와 압력차·온도차를 이용한 자연환기로 나뉜다.
+      </div>
+
+      <!-- ===== OBJECTIVES ===== -->
+      <ul class="objectives">
+        <li>실외·실내 공기 오염물질의 종류(PM, 가스, VOC/SVOC, 생물입자)를 분류하고 그 발생원을 설명할 수 있다.</li>
+        <li>실내 공기질이 건강에 미치는 영향과 새집증후군(SBS)의 정의·증상·원인을 설명할 수 있다.</li>
+        <li>오염물질 농도 단위(질량·수·몰농도, ppm·ppb)를 이해하고 상호 변환할 수 있다.</li>
+        <li>실내 환경의 질량보존식을 세우고 정상상태 농도식을 유도할 수 있다.</li>
+        <li>환기(기계·자연)와 침기(infiltration)의 차이를 구분하고 1·2·3종 환기방식을 설명할 수 있다.</li>
+        <li>환기율 산정 기준(ASHRAE 62.1/62.2, 국내 다중이용시설 기준)과 CO₂를 IAQ 지표로 쓰는 이유를 설명할 수 있다.</li>
+        <li>풍압·온도차·베르누이 효과·연돌효과 등 자연환기를 일으키는 물리원리를 설명할 수 있다.</li>
+      </ul>
+
+      <!-- ===== 1. 왜 실내 공기질인가 ===== -->
+      <h2>1. 왜 실내 공기질이 중요한가 <span class="en">Why Indoor Air Quality Matters</span></h2>
+
+      <p>전통적으로 대기오염(실외)은 규제로 많이 개선되어 왔지만, 정작 우리가 대부분의 시간을 보내는 <span class="term">실내(indoor)</span> 공기는 상대적으로 관심을 덜 받아왔다. 그러나 인체가 흡입하는 공기의 대부분이 실내에서 들어오므로, 실내 공기질은 가장 지배적인 환경 노출(dominant environmental exposure)이다.</p>
+
+      <div class="stats">
+        <div class="stat"><div class="v">≈90%</div><div class="l">선진국 기준 실내 체류 시간</div></div>
+        <div class="stat"><div class="v">18 : 1</div><div class="l">실내 : 실외 체류 시간 비</div></div>
+        <div class="stat"><div class="v">80–90%</div><div class="l">건물 내에서 흡입되는 공기 비율</div></div>
+      </div>
+
+      <div class="callout note">
+        <span class="h">실외 공기와의 관계</span> 건물은 외기와 공기를 교환하므로, 실외 오염은 실내로 들어와 오염원이 되기도 하고(penetration), 반대로 환기를 통해 실내 오염을 <strong>희석</strong>하기도 한다. 즉 실내 농도는 “실외에서 들어온 양 + 실내에서 발생한 양”의 균형으로 결정된다.
+      </div>
+
+      <h3>1.1 실외 공기 오염물질 <span class="en">Common Outdoor Air Pollutants</span></h3>
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">입자상물질 <small>Particulate Matter</small></div>
+          <ul>
+            <li><span class="term">PM₁₀</span> : 공기역학 지름 10 µm 미만</li>
+            <li><span class="term">PM₂.₅</span> : 2.5 µm 미만 (미세먼지)</li>
+            <li>초미세입자(ultrafine) : 0.1 µm 미만</li>
+          </ul>
+        </div>
+        <div class="concept">
+          <div class="t">가스상 물질 <small>Gases</small></div>
+          <ul>
+            <li>오존(O₃), 이산화질소(NO₂), 이산화황(SO₂)</li>
+            <li>일산화탄소(CO)</li>
+            <li>납(Pb), 수은(Hg) 등 중금속</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>1.2 대기오염과 건강 <span class="en">Air Pollution and Health</span></h3>
+      <p>실외·실내 대기오염은 다양한 질환과 연관되어 있다. 노출량(\( E_i \))이 커질수록 상대 위험도가 비선형적으로 증가한다(Burnett et al., 2014).</p>
+      <div class="eqs">\[ \Delta y_i = y_0 \left[ \exp(\beta_i \times \Delta E_i) - 1 \right] \quad \text{← 노출 증가에 따른 상대위험도 변화} \]</div>
+      <div class="grid cols-3">
+        <div class="concept"><div class="t">순환기계 <small>Cardio</small></div>뇌졸중(stroke), 심장질환(heart disease)</div>
+        <div class="concept"><div class="t">호흡기계 <small>Respiratory</small></div>폐암(lung cancer), 만성·급성 호흡기질환(천식 포함)</div>
+        <div class="concept"><div class="t">사망률 <small>Mortality</small></div>전체 사망률(조기 사망) 증가</div>
+      </div>
+
+      <!-- ===== 2. 실내 오염물질 ===== -->
+      <h2>2. 실내 오염물질의 종류와 발생원 <span class="en">Indoor Pollutants &amp; Sources</span></h2>
+
+      <h3>2.1 주요 실내 오염물질 분류 <span class="en">Important Classes</span></h3>
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">무기가스 <small>Inorganic gases</small></div>
+          <ul>
+            <li>연소생성물: 일산화탄소(CO), 질소산화물(NOₓ)</li>
+            <li>암모니아(NH₃), 오존(O₃), 황화수소(H₂S)</li>
+            <li><span class="term">라돈(Radon)</span>, 금속(metals)</li>
+          </ul>
+        </div>
+        <div class="concept">
+          <div class="t">유기가스 <small>Organic gases</small></div>
+          <ul>
+            <li><span class="term">VOC</span>(휘발성 유기화합물) — 수백 종</li>
+            <li>알데히드류 (예: <span class="term">포름알데히드 HCHO</span>)</li>
+            <li>SVOC(준휘발성): PAH, 프탈레이트, 살충제, 난연제</li>
+          </ul>
+        </div>
+        <div class="concept">
+          <div class="t">입자상물질 (PM) <small>Particulate Matter</small></div>
+          <ul>
+            <li>고체·액체 에어로졸 (크기·형상·질량·성분)</li>
+            <li>섬유(fibers) — 예: 석면(asbestos)</li>
+          </ul>
+        </div>
+        <div class="concept">
+          <div class="t">생물입자 <small>Biological particles</small></div>
+          <ul>
+            <li>바이러스, 박테리아, 곰팡이(fungi)</li>
+            <li>엔도톡신, 알레르겐(꽃가루·동물 비듬)</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>2.2 실내 배출원 <span class="en">Types of Indoor Emission Sources</span></h3>
+      <div class="accordion">
+        <div class="acc-item">
+          <div class="acc-head">건축자재 (VOC/SVOC)</div>
+          <div class="acc-body">목재·합판(composite wood), 석고보드, 콘크리트, 카펫, 비닐 바닥재 등.</div>
+        </div>
+        <div class="acc-item">
+          <div class="acc-head">가구·마감재 (VOC/SVOC)</div>
+          <div class="acc-body">침구, 테이블, 소파·의자, 커튼 / 페인트·스테인·바니시 등 도장재(architectural coatings).</div>
+        </div>
+        <div class="acc-item">
+          <div class="acc-head">소비재 (VOC/SVOC)</div>
+          <div class="acc-body">세정제(cleaners), 방향제(fragrances), 퍼스널 케어 제품 등.</div>
+        </div>
+        <div class="acc-item">
+          <div class="acc-head">연소 (VOC/PM/SVOC 등)</div>
+          <div class="acc-body">담배·시가·파이프, 가스레인지, 난로(space heater), 양초, 향(incense) 등.</div>
+        </div>
+        <div class="acc-item">
+          <div class="acc-head">전자기기 (PM/VOC/SVOC 등)</div>
+          <div class="acc-body">레이저 프린터, 컴퓨터, 복사기 등.</div>
+        </div>
+        <div class="acc-item">
+          <div class="acc-head">기타 경로</div>
+          <div class="acc-body">실외→실내 유입(모든 종류), 물로부터의 휘발(VOC), 토양 증기 침투(soil vapor intrusion — VOC/라돈), 사람·반려동물·곤충.</div>
+        </div>
+      </div>
+
+      <!-- SVG: pollutant sources in a room -->
+      <figure class="diagram">
+        <svg viewBox="0 0 520 300" role="img" aria-label="실내 한 공간의 다양한 오염물질 발생원과 외기 유입·환기 흐름">
+          <rect class="dg-box" x="60" y="60" width="400" height="190" rx="6" fill="var(--ku-soft)"/>
+          <!-- outdoor penetration arrow -->
+          <line class="dg-line" x1="20" y1="100" x2="60" y2="100" stroke-width="2"/>
+          <polygon points="60,100 50,95 50,105" fill="currentColor"/>
+          <text class="dg-text" x="18" y="92" font-size="11">외기 유입 (C_out·P)</text>
+          <!-- exhaust arrow -->
+          <line class="dg-line" x1="460" y1="100" x2="500" y2="100" stroke-width="2"/>
+          <polygon points="500,100 490,95 490,105" fill="currentColor"/>
+          <text class="dg-text" x="430" y="92" font-size="11">배기 (V̇·C)</text>
+          <!-- sources -->
+          <rect class="dg-accent" x="90" y="190" width="55" height="45" rx="3" fill="var(--ku-soft)"/>
+          <text class="dg-text" x="95" y="180" font-size="10">가스레인지 (CO·NOₓ·PM)</text>
+          <rect class="dg-accent" x="175" y="200" width="70" height="35" rx="3"/>
+          <text class="dg-text" x="178" y="195" font-size="10">가구·카펫 (VOC/SVOC)</text>
+          <rect class="dg-accent" x="290" y="195" width="60" height="40" rx="3"/>
+          <text class="dg-text" x="293" y="188" font-size="10">페인트·도장재 (VOC)</text>
+          <circle class="dg-accent" cx="410" cy="215" r="18"/>
+          <text class="dg-text" x="378" y="252" font-size="10">사람 (CO₂·생물입자)</text>
+          <!-- radon from soil -->
+          <line class="dg-line" x1="120" y1="250" x2="120" y2="235" stroke-width="2" stroke-dasharray="3 3"/>
+          <polygon points="120,235 115,243 125,243" fill="currentColor"/>
+          <text class="dg-text" x="90" y="270" font-size="10">토양: 라돈·VOC 침투</text>
+          <text class="dg-text" x="225" y="50" font-size="12" font-weight="700">실내 (well-mixed)</text>
+        </svg>
+        <figcaption>그림 1. 실내 한 공간의 오염물질 발생원과 외기 유입·배기 흐름. 실내 농도는 유입·배출·발생의 균형으로 결정된다.</figcaption>
+      </figure>
+
+      <h3>2.3 노출과 건강영향 · 공기청정 <span class="en">Exposure, Health &amp; Air Cleaning</span></h3>
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">대표적 연관성 <small>Documented</small></div>
+          <ul>
+            <li>가스조리(NOₓ·CO·초미세입자)와 어린이 호흡기질환·천식</li>
+            <li>VOC 가정 노출과 어린 아동의 천식</li>
+          </ul>
+        </div>
+        <div class="concept">
+          <div class="t">공기청정(여과)의 효과 <small>Air cleaning</small></div>
+          <ul>
+            <li>공기청정기는 실내 PM을 보통 <mark>약 50%</mark> 저감</li>
+            <li>천식 환자 폐기능 개선, 천식 관련 진료 감소</li>
+            <li>심혈관·폐기능 개선 보고</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <span class="h">실내 &gt; 실외인 경우가 많다</span> Ott &amp; Roberts(Scientific American, 1998)에 따르면 트리클로로에탄, 자일렌, 벤젠 등 다수의 독성 VOC는 <strong>실내 농도(indoors)가 실외(outdoors)보다 높게</strong> 측정되는 경우가 많다. 규제로 실외 공기는 개선되었지만 실내 문제는 충분히 다뤄지지 못했다.
+      </div>
+
+      <h3>2.4 새집증후군 <span class="en">Sick Building Syndrome (SBS)</span></h3>
+      <div class="callout exam">
+        <span class="h">시험 포인트 · SBS 정의</span> 상당수의 재실자가 겪는 <strong>비특이적·주관적인 건강 불편·자극 증상의 집합</strong>으로, <strong>그 건물을 떠나면 증상이 사라지는</strong> 것이 특징이다.
+      </div>
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">주요 증상 <small>Symptoms</small></div>
+          <ul>
+            <li>두통(headaches)</li>
+            <li>눈·코·목의 자극(irritation)</li>
+            <li>어지러움(dizziness)</li>
+            <li>집중 곤란(difficulty concentrating)</li>
+          </ul>
+        </div>
+        <div class="concept">
+          <div class="t">원인 가설 <small>Theories</small></div>
+          <ul>
+            <li>재실자의 민감도·기대치 상승</li>
+            <li>새로운 실내 오염물질(VOC)</li>
+            <li>에너지 절약으로 인한 환기량 감소</li>
+            <li>HVAC 복잡화, 설계·시공·유지보수 비용 절감</li>
+            <li><em>“정확한 원인은 아무도 모른다(No one really knows!)”</em></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- ===== 3. 농도 단위 ===== -->
+      <h2>3. 오염물질 농도 단위 <span class="en">Units of Measurement</span></h2>
+      <div class="grid cols-3">
+        <div class="concept">
+          <div class="t">수농도 <small>Number conc.</small></div>
+          분자 수, 입자 수, 또는 세포·CFU 수 / m³. 반응성 화학종(예: OH 라디칼), 입자상물질, 생물입자에 사용.
+        </div>
+        <div class="concept">
+          <div class="t">질량농도 <small>Mass conc.</small></div>
+          ng/m³(금속·SVOC), <strong>µg/m³</strong>(실내 VOC·PM), mg/m³(흡연·조리 등 대형 발생원).
+        </div>
+        <div class="concept">
+          <div class="t">몰농도 <small>Molar conc.</small></div>
+          몰분율 \( y_i = \text{mol}/\text{mol} \), \( \%\text{농도} = 100\,y_i \), 그리고 부피 기준 ppm·ppb.
+        </div>
+      </div>
+      <div class="eqs">\[ \begin{aligned}
+1\ \text{ppm} &amp;= \dfrac{1\ \text{mol of } i}{10^6\ \text{mol of air}} = 10^{-6} \times y_i \\
+1\ \text{ppb} &amp;= \dfrac{1\ \text{mol of } i}{10^9\ \text{mol of air}} = 10^{-9} \times y_i
+\end{aligned} \]</div>
+      <div class="callout tip">
+        <span class="h">ppm vs ppb</span> 가스 농도는 보통 <strong>부피 기준</strong>(ppm<sub>v</sub>, ppb<sub>v</sub>)으로 표기한다. 1 ppm = 1000 ppb이며, 실내 CO₂를 표현할 때 자주 쓴다(예: 외기 약 400 ppm, 실내 권고 1000 ppm 이하).
+      </div>
+
+      <!-- ===== 4. 질량보존 ===== -->
+      <h2>4. 실내 환경의 질량보존 <span class="en">Indoor Mass Balance</span></h2>
+      <p>우리가 노출되는 실내 오염물질 농도를 이해하려면, 오염물질의 <strong>방출·이동·제거</strong>를 지배하는 물리·화학·생물 메커니즘을 정량적으로 다뤄야 한다. 가장 단순한 경우는 반응·침착이 없는 <span class="term">불활성 가스(inert gas)</span>를 가정한다.</p>
+
+      <h3>4.1 질량보존식 세우기 <span class="en">Setting up the balance</span></h3>
+      <p><strong>축적률 = 유입 − 유출 + 발생</strong>. 실내 부피 V가 일정하면 dV/dt 항은 0이 되어:</p>
+      <div class="eqs">\[ \begin{aligned}
+\dfrac{dm}{dt} &amp;= \dfrac{d(C V)}{dt} = V\,\dfrac{dC}{dt} + C\,\underbrace{\dfrac{dV}{dt}}_{=\,0} \\
+V\,\dfrac{dC}{dt} &amp;= P\dot{V}C_{out} - \dot{V}C + E
+\end{aligned} \]</div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>기호</th><th>의미</th><th>단위</th></tr></thead>
+          <tbody>
+            <tr><td>\( V \)</td><td>실내 부피 (indoor volume)</td><td>\( \text{m}^3 \)</td></tr>
+            <tr><td>\( C \)</td><td>실내 농도 (indoor concentration)</td><td>\( \text{µg}/\text{m}^3 \)</td></tr>
+            <tr><td>\( C_{out} \)</td><td>외기 농도 (outdoor concentration)</td><td>\( \text{µg}/\text{m}^3 \)</td></tr>
+            <tr><td>\( \dot{V} \)</td><td>체적유량 (volumetric flow rate)</td><td>\( \text{m}^3/\text{hr} \)</td></tr>
+            <tr><td>\( P \)</td><td>침투계수 (penetration factor, 0–1)</td><td>–</td></tr>
+            <tr><td>\( E \)</td><td>질량 발생률 (mass emission rate)</td><td>\( \text{µg}/\text{hr} \)</td></tr>
+            <tr><td>\( \lambda \)</td><td>공기교환율 \( = \dot{V}/V \) (air exchange rate)</td><td>\( 1/\text{hr} \)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>4.2 부피로 나누기 → 공기교환율 λ <span class="en">Air exchange rate</span></h3>
+      <p>양변을 V로 나누면 <span class="term">공기교환율(\( \lambda = \dot{V}/V \))</span> 형태로 깔끔하게 정리된다.</p>
+      <div class="eqs">\[ \dfrac{dC}{dt} = P\lambda C_{out} - \lambda C + \dfrac{E}{V} \qquad \left( \lambda = \dfrac{\dot{V}}{V},\ \text{단위 } 1/\text{hr} \right) \]</div>
+
+      <h3>4.3 정상상태 농도 <span class="en">Steady-State Concentration</span></h3>
+      <p>정상상태(steady-state)에서는 \( dC/dt = 0 \) 이므로:</p>
+      <div class="eqs">\[ C_{ss} = P\,C_{out} + \dfrac{E}{\lambda V} \]</div>
+      <div class="callout exam">
+        <span class="h">시험 포인트 · 정상상태 해석</span>
+        <ul style="margin:6px 0 0">
+          <li>가정: ① 실내는 완전혼합(well-mixed), ② 환기율 일정, ③ 외기 농도 일정, ④ 발생률 일정.</li>
+          <li><strong>λ가 크거나 E가 작으면</strong> \( P\,C_{out} \gg \tfrac{E}{\lambda V} \to C \approx P\,C_{out} \) : <mark>실외 발생원이 상대적으로 중요</mark>.</li>
+          <li><strong>λ가 작거나 E가 크면</strong> \( P\,C_{out} \ll \tfrac{E}{\lambda V} \to C \approx \tfrac{E}{\lambda V} \) : <mark>실내 발생원이 상대적으로 중요</mark>.</li>
+        </ul>
+      </div>
+
+      <div class="takeaway"><div class="ico">🎯</div><div>핵심: 환기(λ↑)는 실내 발생 오염물질을 <strong>희석</strong>하여 농도를 낮추지만, 동시에 실외 오염을 끌어들일 수 있다(P). 따라서 “환기를 늘리면 무조건 좋다”가 아니라, 발생원 관리·여과와 함께 고려해야 한다.</div></div>
+
+      <!-- ===== 5. 환기 vs 침기 ===== -->
+      <h2>5. 환기와 침기 <span class="en">Ventilation vs. Infiltration</span></h2>
+      <p>외기 교환(outdoor air exchange)은 크게 두 범주로 나뉜다.</p>
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">환기 <small>Ventilation — 의도적(intentional)</small></div>
+          <ul>
+            <li><strong>기계(강제)환기</strong>: 팬·급기구·배기구를 통한 의도적 공기 이동. 유량을 알거나 측정 가능 → 단순·명확.</li>
+            <li><strong>자연환기</strong>: 창·문·환기구 등 계획된 개구부를 통한 흐름. 자연·인공 압력차로 구동. 개념은 단순하나 풍속·풍향 변동으로 물리적으로 복잡.</li>
+          </ul>
+        </div>
+        <div class="concept">
+          <div class="t">침기 <small>Infiltration — 비의도적(unintentional)</small></div>
+          균열·틈새·외피의 의도치 않은 개구부를 통한 외기 유입(=air leakage). 개구부가 불명확하고 여러 구동력이 동시에 작용 → 가장 복잡. IAQ·에너지 영향을 정량화하려면 각 경로의 공기흐름을 알아야 한다.
+        </div>
+      </div>
+
+      <h3>5.1 환기방식 1·2·3종 <span class="en">Mechanical Ventilation Types</span></h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>구분</th><th>급기 / 배기</th><th>실내 압력</th><th>특징·적용</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>제1종</strong><br>(병용식)</td><td>급기 fan + 배기 fan</td><td>±로 조절 가능</td>
+              <td>다른 실과 독립적으로 환기 가능, 실내 공기압력을 +/−로 조절. 병원 수술실·옥내주차장·보일러실·기계실·주방·창고 등 <strong>오염정도가 심한 실</strong>이나 지하공간처럼 자연급기·배기가 곤란한 장소.</td>
+            </tr>
+            <tr>
+              <td><strong>제2종</strong><br>(급기식)</td><td>급기 fan + 자연 배기구</td><td>정압(+) 유지</td>
+              <td>실의 정압 유지로 다른 방에서 오염공기 침입 방지. 수술실·무균실 등에 적용. 단, 이 실의 오염공기가 다른 실로 확산될 가능성 있음.</td>
+            </tr>
+            <tr>
+              <td><strong>제3종</strong><br>(배기식)</td><td>자연 급기구 + 배기 fan</td><td>부압(−) 유지</td>
+              <td>실내를 부압으로 유지. 주방·화장실 등 <strong>열기·취기·습기가 발생하는 실</strong>에 주로 적용(오염을 가두어 밖으로 배출).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- SVG: ventilation types -->
+      <figure class="diagram">
+        <svg viewBox="0 0 540 230" role="img" aria-label="제1종, 제2종, 제3종 환기방식의 급기·배기 구성 비교">
+          <!-- type 1 -->
+          <rect class="dg-box" x="30" y="60" width="120" height="90" rx="4" fill="var(--ku-soft)"/>
+          <text class="dg-text" x="65" y="50" font-size="11" font-weight="700">제1종</text>
+          <circle class="dg-accent" cx="30" cy="80" r="9"/><text class="dg-text" x="6" y="83" font-size="9">급기F</text>
+          <circle class="dg-accent" cx="150" cy="130" r="9"/><text class="dg-text" x="155" y="133" font-size="9">배기F</text>
+          <line class="dg-line" x1="39" y1="80" x2="70" y2="80" stroke-width="2"/><polygon points="70,80 62,76 62,84" fill="currentColor"/>
+          <line class="dg-line" x1="110" y1="130" x2="141" y2="130" stroke-width="2"/><polygon points="141,130 133,126 133,134" fill="currentColor"/>
+          <text class="dg-text" x="68" y="108" font-size="9">실내 ±</text>
+          <!-- type 2 -->
+          <rect class="dg-box" x="210" y="60" width="120" height="90" rx="4" fill="var(--ku-soft)"/>
+          <text class="dg-text" x="245" y="50" font-size="11" font-weight="700">제2종 (정압)</text>
+          <circle class="dg-accent" cx="210" cy="80" r="9"/><text class="dg-text" x="186" y="83" font-size="9">급기F</text>
+          <rect x="325" y="122" width="10" height="16" fill="none" stroke="currentColor"/><text class="dg-text" x="338" y="133" font-size="9">자연배기</text>
+          <line class="dg-line" x1="219" y1="80" x2="250" y2="80" stroke-width="2"/><polygon points="250,80 242,76 242,84" fill="currentColor"/>
+          <text class="dg-text" x="248" y="108" font-size="9">실내 (+)</text>
+          <!-- type 3 -->
+          <rect class="dg-box" x="390" y="60" width="120" height="90" rx="4" fill="var(--ku-soft)"/>
+          <text class="dg-text" x="420" y="50" font-size="11" font-weight="700">제3종 (부압)</text>
+          <rect x="385" y="72" width="10" height="16" fill="none" stroke="currentColor"/><text class="dg-text" x="360" y="68" font-size="9">자연급기</text>
+          <circle class="dg-accent" cx="510" cy="130" r="9"/><text class="dg-text" x="486" y="150" font-size="9">배기F</text>
+          <line class="dg-line" x1="470" y1="130" x2="501" y2="130" stroke-width="2"/><polygon points="501,130 493,126 493,134" fill="currentColor"/>
+          <text class="dg-text" x="428" y="108" font-size="9">실내 (−)</text>
+        </svg>
+        <figcaption>그림 2. 환기방식 비교 — 제1종(급·배기 모두 팬), 제2종(급기 팬→정압), 제3종(배기 팬→부압).</figcaption>
+      </figure>
+
+      <!-- ===== 6. 환기의 중요성과 기준 ===== -->
+      <h2>6. 환기의 필요성과 기준 <span class="en">Importance &amp; Standards of Ventilation</span></h2>
+
+      <h3>6.1 좋은 IAQ를 위한 4원칙 <span class="en">Four Principles for Good IAQ</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">① 실내 배출 최소화 <small>Minimize emissions</small></div>저방출 자재·제품 선택, 발생원 제거.</div>
+        <div class="concept"><div class="t">② 건물을 건조하게 <small>Keep buildings dry</small></div>곰팡이·생물입자 발생 억제.</div>
+        <div class="concept"><div class="t">③ 충분한 환기 <small>Ventilate well</small></div>외기로 실내 발생 오염물질을 희석.</div>
+        <div class="concept"><div class="t">④ 외부 오염 차단 <small>Protect against outdoor pollution</small></div>여과·침투 차단으로 실외 오염 유입 최소화.</div>
+      </div>
+
+      <div class="callout note">
+        <span class="h">환기는 곧 희석</span> 외기 환기(outdoor air ventilation)는 실내에서 발생한 오염물질을 <strong>희석(dilute)</strong>하는 핵심 수단이다. 환기율이 높을수록 새집증후군 증상 유병률(relative symptom prevalence)이 감소한다는 연구가 있다(Fisk et al., 2009).
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="v">1%</div><div class="l">에너지 비용 (사무실 운영비 중)</div></div>
+        <div class="stat"><div class="v">9%</div><div class="l">임대 비용</div></div>
+        <div class="stat"><div class="v">90%</div><div class="l">인건비(급여·복리후생)</div></div>
+      </div>
+      <p class="hint">→ 운영비의 대부분이 인건비이므로, 환기로 생산성·건강을 약간만 개선해도 에너지비 증가를 충분히 상쇄한다는 논리.</p>
+
+      <h3>6.2 CO₂와 환기 <span class="en">Ventilation and CO₂</span></h3>
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">CO₂는 IAQ의 대용지표 <small>Surrogate for IAQ</small></div>
+          완벽하진 않지만 유용. 환기가 부족한 공간에서 CO₂ 농도가 상승하므로, 재실자 발생 오염의 척도로 쓴다. 최근에는 CO₂ 자체가 <strong>의사결정 능력 저하</strong> 등 오염물질로 작용할 수 있다는 증거도 있다.
+        </div>
+        <div class="concept">
+          <div class="t">1인당 CO₂ 발생률 <small>Production rate</small></div>
+          활동수준 1.0–1.2 met에서 보통 <mark>약 \( 0.003\ \text{L/s} \)</mark> \( \approx \) 표준 온도·압력에서 <mark>약 \( 21\ \text{g/hr} \)</mark> 으로 가정.
+        </div>
+      </div>
+
+      <div class="concept">
+        <div class="t">📐 계산 예제 — 1인당 CO₂ 발생률 단위환산 <small>0.003 L/s → ~21 g/hr</small></div>
+        <p><strong>문제.</strong> 활동수준 1.0–1.2 met에서 1인당 CO₂ 발생률이 부피 기준 약 \( 0.003\ \text{L/s} \)일 때, 이를 질량 기준(g/hr)으로 환산하라. (표준 온도·압력 STP에서 이상기체 \( 1\ \text{mol} = 22.4\ \text{L} \), CO₂ 분자량 \( = 44\ \text{g/mol} \))</p>
+        <div class="eqs">\[ \begin{aligned}
+\text{① 부피유량을 시간당으로:} \quad &amp; 0.003\ \text{L/s} \times 3600\ \text{s/hr} = 10.8\ \text{L/hr} \\
+\text{② 부피} \to \text{몰수 (STP, 22.4 L/mol):} \quad &amp; 10.8\ \text{L/hr} \div 22.4\ \text{L/mol} = 0.482\ \text{mol/hr} \\
+\text{③ 몰수} \to \text{질량 (44 g/mol):} \quad &amp; 0.482\ \text{mol/hr} \times 44\ \text{g/mol} \approx 21.2\ \text{g/hr}
+\end{aligned} \]</div>
+        <p><strong>답.</strong> 약 <strong>\( 0.003\ \text{L/s} \approx 21\ \text{g/hr} \)</strong> (슬라이드 값과 일치). 재실 인원 N명·환기량 Q를 알면 정상상태 실내 CO₂ 농도(\( C_{ss} = C_{out} + \tfrac{10^6 \cdot N \cdot \text{발생}}{Q} \))를 추정하는 입력값이 된다.</p>
+      </div>
+
+      <h3>6.3 ASHRAE Standard 62 <span class="en">두 개의 표준</span></h3>
+      <p>ASHRAE는 “허용 가능한 실내 공기질(acceptable IAQ)”을 “인지된 권위자에 의해 유해 농도의 알려진 오염물질이 없고, 노출자의 <strong>상당 다수(80% 이상)가 불만을 표하지 않는</strong> 공기”로 정의한다.</p>
+      <div class="tabs">
+        <div class="tab-btns">
+          <button class="tab-btn active">62.1 (상업·비주거)</button>
+          <button class="tab-btn">62.2 (저층 주거)</button>
+          <button class="tab-btn">VRP 산정식</button>
+        </div>
+        <div class="tab-panel active">
+          <p><strong>ASHRAE Standard 62.1</strong> — 상업·기관 건물 및 고층 주거. 인간이 점유하는 모든 공간(단독주택·3층 이하 다세대·차량·항공기 제외)에 적용. 환기·공기청정 시스템의 설계·설치·시운전·운영·유지보수 요건을 규정한다.</p>
+        </div>
+        <div class="tab-panel">
+          <p><strong>ASHRAE Standard 62.2</strong> — 4층 미만 저층 주거건물, 단독주택. 기계·자연환기 시스템과 외피에 대한 역할·최소 요건을 정의한다.</p>
+        </div>
+        <div class="tab-panel">
+          <p><strong>Ventilation Rate Procedure (VRP)</strong> — 호흡대(breathing zone) 필요 외기량은 다음 식 이상이어야 한다.</p>
+          <div class="eqs">\[ \begin{aligned}
+V_{bz} &amp;= R_p P_z + R_a A_z \\
+&amp;R_p : \text{1인당 외기율}, \quad P_z : \text{재실 인원} \\
+&amp;R_a : \text{단위면적당 외기율}, \quad A_z : \text{바닥면적}
+\end{aligned} \]</div>
+        </div>
+      </div>
+
+      <h3>6.4 강의실 환기율 예시 <span class="en">Lecture classroom (62.1 Table 6-1)</span></h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>용도</th><th>\( R_p \) (L/s·인)</th><th>\( R_a \) (L/s·\( \text{m}^2 \))</th><th>밀도 (인/100 \( \text{m}^2 \))</th><th>합산 외기율 (L/s·인)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>강의실 (Lecture classroom)</strong></td><td>3.8</td><td>0.3</td><td>65</td><td>4.3</td></tr>
+            <tr><td>강당 (Lecture hall, 고정좌석)</td><td>3.8</td><td>0.3</td><td>150</td><td>4.0</td></tr>
+            <tr><td>일반 교실 (age 9+)</td><td>5.0</td><td>0.6</td><td>35</td><td>6.7</td></tr>
+            <tr><td>과학 실험실</td><td>5.0</td><td>0.9</td><td>25</td><td>8.6</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip">
+        <span class="h">실무 환산</span> 실무에서는 보통 <strong>20~25 m³/h·인</strong> 정도로 산정한다. 유효면적당 0.2인/m²로 가정하고, ASHRAE 62.1의 거주자분(0.125 L/s·m²) + 면적분(0.3 L/s·m²)을 합해 <mark>약 0.425 L/s·m²</mark>로 산정하기도 한다.
+      </div>
+
+      <div class="concept">
+        <div class="t">📐 계산 예제 — 강의실 합산 외기율 (62.1 Table 6-1) <small>Lecture classroom combined rate</small></div>
+        <p><strong>문제.</strong> ASHRAE 62.1 Table 6-1의 강의실(Lecture classroom): 1인당 외기율 \( R_p = 3.8\ \text{L/s}\cdot\text{인} \), 면적당 외기율 \( R_a = 0.3\ \text{L/s}\cdot\text{m}^2 \), 기본 재실밀도 \( = 65\ \text{인/100 m}^2 \). 1인당 합산 외기율(combined outdoor air rate, L/s·인)을 구하라.</p>
+        <div class="eqs">\[ \begin{aligned}
+\text{VRP:} \quad V_{bz} &amp;= R_p P_z + R_a A_z \\
+\text{1인당 합산} &amp;= R_p + R_a \dfrac{A_z}{P_z} \\[4pt]
+\text{재실밀도 65 인/100 m}^2 \to \dfrac{A_z}{P_z} &amp;= \dfrac{100}{65} = 1.538\ \text{m}^2\text{/인} \\[4pt]
+\text{1인당 합산} &amp;= 3.8 + 0.3 \times 1.538 \\
+&amp;= 3.8 + 0.462 \\
+&amp;= 4.26 \approx 4.3\ \text{L/s}\cdot\text{인}
+\end{aligned} \]</div>
+        <p><strong>답.</strong> <strong>\( \approx 4.3\ \text{L/s}\cdot\text{인} \)</strong> (표의 Combined Outdoor Air Rate 값과 일치). 재실밀도가 높을수록 1인당 면적이 작아 면적분 기여가 줄어들고, 합산 외기율은 \( R_p \)에 가까워진다.</p>
+      </div>
+
+      <div class="concept">
+        <div class="t">📐 계산 예제 — Example: 62n Ventilation Rates <small>유효 외기율 산정표</small></div>
+        <p><strong>문제.</strong> 처방적 환기요건(\( R_p \), \( R_b \))과 가이드라인 재실밀도·다양성계수(Diversity)·시스템효율(Efficiency)이 주어졌을 때, 사무실(Office space)의 1인당·면적당 유효 외기량을 구하라. 주어진 값: \( R_p = 5.0\ \text{cfm/인} \), \( R_b = 0.06\ \text{cfm/ft}^2 \), 밀도 \( = 5\ \text{인/1000 ft}^2 \), 다양성계수 \( = 1 \), 시스템효율 \( = 0.8 \).</p>
+        <div class="eqs">\[ \begin{aligned}
+\text{1인당 외기량} &amp;= \dfrac{R_p + R_b \times (1000/\text{밀도}) \times \text{다양성}}{\text{효율}} \\[4pt]
+\text{1인당 바닥면적} &amp;= \dfrac{1000\ \text{ft}^2}{5\ \text{인}} = 200\ \text{ft}^2\text{/인} \\
+\text{면적분(1인당)} &amp;= R_b \times 200 = 0.06 \times 200 = 12.0\ \text{cfm/인} \\
+\text{시스템 입력 전} &amp;= R_p + \text{면적분} = 5.0 + 12.0 = 17.0\ \text{cfm/인} \\
+\text{효율 보정} &amp;= 17.0 / 0.8 = 21.25 \approx 21.3\ \text{cfm/인} \\[4pt]
+\text{면적당 외기량} &amp;= \text{1인당 외기량} \times (\text{밀도}/1000) \\
+&amp;= 21.3 \times (5/1000) = 0.1065 \approx 0.11\ \text{cfm/ft}^2
+\end{aligned} \]</div>
+        <p><strong>답.</strong> 사무실 <strong>\( \approx 21.3\ \text{cfm/인},\ \approx 0.11\ \text{cfm/ft}^2 \)</strong> (표와 일치). 같은 방식으로 소매매장 \( 15.5\ \text{cfm/인}\cdot0.23\ \text{cfm/ft}^2 \), 일반교실 \( 16.7\ \text{cfm/인}\cdot0.59\ \text{cfm/ft}^2 \), 회의실 \( 6.2\ \text{cfm/인}\cdot0.31\ \text{cfm/ft}^2 \)가 산정된다. 재실밀도가 높은 회의실은 1인당 외기량이 작아도 면적당 외기량은 커진다.</p>
+      </div>
+
+      <h3>6.5 국내 기준 — 다중이용시설 실내공기질 관리법 <span class="en">Korea MOE</span></h3>
+      <p>환경부가 제정(2004. 5. 30. 시행)한 「다중이용시설 등의 실내공기질 관리법」은 다중이용시설의 실내공기질 기준 유지를 위해 측정·환기설비 설치를 의무화한다. 대상 권고기준 오염물질에는 NO₂, 라돈(Rn), 총휘발성유기화합물(TVOC), 석면, 오존(O₃) 등이 있으며, 100세대 이상 신축 공동주택은 입주 전 HCHO·TVOC 등 측정결과를 60일간 공고하도록 한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>시설군</th><th>PM₁₀ (\( \text{µg}/\text{m}^3 \))</th><th>CO₂ (ppm)</th><th>HCHO (\( \text{µg}/\text{m}^3 \))</th><th>총부유세균 (\( \text{CFU}/\text{m}^3 \))</th><th>CO (ppm)</th></tr></thead>
+          <tbody>
+            <tr><td>지하역사·지하도상가·대합실·도서관·박물관 등</td><td>150 이하</td><td><mark>1000 이하</mark></td><td>120 이하</td><td>–</td><td>10 이하</td></tr>
+            <tr><td>의료기관·보육시설·노인의료시설·산후조리원</td><td>100 이하</td><td>–</td><td>–</td><td>800 이하</td><td>–</td></tr>
+            <tr><td>실내주차장</td><td>200 이하</td><td>–</td><td>–</td><td>–</td><td>25 이하</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ===== INTERACTIVE SIM ===== -->
+      <h3>6.6 환기율 계산기 <span class="en">Interactive: ACH &amp; steady-state CO₂</span></h3>
+      <div class="sim">
+        <div class="sim-title">환기 시뮬레이터 — ACH &amp; 정상상태 CO₂</div>
+        <div class="sim-sub">실 부피·환기량·재실 인원을 바꾸며 공기교환율(ACH = Q/V)과 정상상태 실내 CO₂ 농도를 확인하세요. (외기 CO₂ 400 ppm, 1인당 발생 ≈ 0.005 m³/h 가정)</div>
+        <div class="controls">
+          <div class="range-row">
+            <label for="vent-vol">실 부피 V (m³)</label>
+            <input type="range" id="vent-vol" min="20" max="500" step="5" value="150">
+            <output id="vent-vol-o">150</output>
+          </div>
+          <div class="range-row">
+            <label for="vent-q">외기 환기량 Q (m³/h)</label>
+            <input type="range" id="vent-q" min="0" max="1500" step="10" value="300">
+            <output id="vent-q-o">300</output>
+          </div>
+          <div class="range-row">
+            <label for="vent-n">재실 인원 N (명)</label>
+            <input type="range" id="vent-n" min="1" max="60" step="1" value="20">
+            <output id="vent-n-o">20</output>
+          </div>
+        </div>
+        <button class="btn" id="vent-calc">계산하기</button>
+        <div class="log" id="vent-log" aria-live="polite"></div>
+      </div>
+
+      <!-- ===== 7. 자연환기 물리 ===== -->
+      <h2>7. 자연환기와 바람의 원리 <span class="en">Natural Ventilation &amp; Wind</span></h2>
+
+      <h3>7.1 자연냉방을 위한 환기 <span class="en">Ventilation for Natural Cooling</span></h3>
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">통풍 냉방 <small>Comfort ventilation</small></div>
+          주간에 외기를 실내에 도입하여 인체 피부의 증발을 촉진, 온열쾌적을 높임. 외기가 재실자에게 직접 닿아 증발 냉각을 유도. 주로 <strong>고온다습</strong> 지역에 적용.
+        </div>
+        <div class="concept">
+          <div class="t">축열 냉방 <small>Convective cooling</small></div>
+          야간 환기로 건물 구조체를 예냉(pre-cool)하여 다음날을 대비. 주간에는 외기 도입에 의한 열취득을 줄이도록 창을 축소·폐쇄. 야간에 식은 구조체가 <strong>열저장체(heat sink)</strong> 역할. 주로 <strong>고온건조</strong> 지역에 적용.
+        </div>
+      </div>
+
+      <h3>7.2 바람(공기흐름)의 기본 원리 <span class="en">Basic Principles of Wind</span></h3>
+      <ul>
+        <li><strong>두 구동력</strong>: ① 온도차 — 온도가 높을수록 밀도가 낮아 상승. ② 압력차 — 공기는 고압→저압으로 이동.</li>
+        <li><strong>바람의 종류</strong>: 층류(Laminar) → 건물 등 장애물을 만나면 박리(Separated)·난류(Turbulent)·와류(Eddy)로 변함.</li>
+        <li><strong>관성력</strong>: 공기는 질량이 있어 흐름 방향으로 계속 가려는 관성을 가짐.</li>
+        <li><strong>질량보존</strong>: 건물 주변 공기는 생성·소멸되지 않으므로 유입량 = 유출량, 기류는 연속.</li>
+        <li><strong>정압(+)·부압(−)</strong>: 풍상측은 공기가 압축되어 <span class="term">정압(+)</span> 형성, 풍하·측면은 빨려나가 <span class="term">부압(−)</span> 형성. 건물 모서리는 주로 부압.</li>
+      </ul>
+
+      <h3>7.3 베르누이 효과 <span class="en">Bernoulli Effect</span></h3>
+      <p>유체의 속도가 증가하면 정압(static pressure)이 감소한다. 벤투리관(축소부)에서 부압이 형성되며, 비행기 날개도 절반의 벤투리관과 같다.</p>
+      <div class="callout note">
+        <span class="h">지붕 환기에의 응용</span> 지면에서 멀어질수록 풍속이 커진다 → \( \text{지붕 주변 압력} \lt \text{벽면 창 주변 압력} \). 따라서 지붕 벤트(roof vent)가 아니어도 베르누이 효과로 실내 공기가 빠져나간다. 커버(cover)가 있으면 부압이 더 효과적으로 형성된다.
+      </div>
+
+      <h3>7.4 연돌효과 <span class="en">Stack Effect</span></h3>
+      <p>밀도가 낮은 더운 공기가 자연대류로 상승하는 현상. 높이가 다른 개구부에서 <strong>\( \text{실내 온도} \gt \text{실외 온도} \)</strong>일 때 연돌효과만으로 실내 공기가 외부로 배출된다.</p>
+      <div class="grid cols-2">
+        <div class="concept">
+          <div class="t">배출량을 늘리려면 <small>Design</small></div>
+          개구부 간 <strong>수직거리(높이차)</strong>를 크게, 개구부 <strong>크기</strong>를 크게, 개구부 사이에 장애물이 없도록.
+        </div>
+        <div class="concept">
+          <div class="t">특징 <small>Characteristics</small></div>
+          베르누이 효과와 달리 외부 바람의 영향을 받지 않음. 단점은 구동력이 작고 유속이 낮음. 일반 주거에서는 높이차가 작아(보통 2m 미만) 효과가 크지 않지만, 아파트 주방·욕실의 <strong>파이프 샤프트</strong>에서는 전 층을 관통하며 발생.
+        </div>
+      </div>
+      <div class="callout tip">
+        <span class="h">솔라침니 (Solar Chimney)</span> 검게 칠한 금속 등으로 건물 상부 공기 온도를 높여 실내 수직 온도차를 키움으로써, 실내 열부하를 늘리지 않고 연돌효과에 의한 자연환기를 증대시키는 장치.
+      </div>
+
+      <!-- SVG: stack effect -->
+      <figure class="diagram">
+        <svg viewBox="0 0 420 250" role="img" aria-label="연돌효과에 의한 실내 공기 환기 — 하부 유입, 상부 배출">
+          <!-- house outline -->
+          <polygon class="dg-box" points="60,120 210,40 360,120 360,210 60,210" fill="var(--ku-soft)"/>
+          <line class="dg-line" x1="60" y1="120" x2="360" y2="120" stroke-width="1.5"/>
+          <!-- lower opening: inflow -->
+          <line class="dg-line" x1="20" y1="190" x2="70" y2="180" stroke-width="2.5"/>
+          <polygon points="70,180 60,178 64,188" fill="currentColor"/>
+          <text class="dg-text" x="6" y="205" font-size="11">하부 유입 (찬 외기)</text>
+          <!-- top opening: outflow -->
+          <line class="dg-line" x1="210" y1="55" x2="210" y2="15" stroke-width="2.5"/>
+          <polygon points="210,15 205,27 215,27" fill="currentColor"/>
+          <text class="dg-text" x="150" y="12" font-size="11">상부 배출 (더운 실내공기)</text>
+          <!-- rising arrows inside -->
+          <line class="dg-line" x1="150" y1="190" x2="150" y2="90" stroke-width="2" stroke-dasharray="5 4"/>
+          <polygon points="150,90 145,100 155,100" fill="currentColor"/>
+          <line class="dg-line" x1="270" y1="190" x2="270" y2="90" stroke-width="2" stroke-dasharray="5 4"/>
+          <polygon points="270,90 265,100 275,100" fill="currentColor"/>
+          <text class="dg-text" x="175" y="160" font-size="11" font-weight="700">ΔT (실내 &gt; 실외)</text>
+        </svg>
+        <figcaption>그림 3. 연돌효과 — 실내가 더 따뜻하면(\( \Delta T \gt 0 \)) 더운 공기가 상부 개구부로 빠지고, 하부로 찬 외기가 유입된다. 높이차가 클수록 효과가 크다.</figcaption>
+      </figure>
+
+      <!-- ===== QUIZ ===== -->
+      <h2>8. 복습 퀴즈 <span class="en">Review &amp; Self-Check</span></h2>
+
+      <h3>① 객관식 (Multiple choice)</h3>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">1</span>다음 중 “실내” 오염물질 분류에 해당하지 <strong>않는</strong> 것은?</div>
+        <button class="opt">VOC·포름알데히드(유기가스)</button>
+        <button class="opt">CO·NOₓ(무기가스)</button>
+        <button class="opt" data-correct="1">대기 중 오존층(stratospheric ozone)</button>
+        <button class="opt">곰팡이·꽃가루(생물입자)</button>
+        <div class="explain"><span class="h">해설</span> 실내 오염물질은 무기가스·유기가스·입자상물질·생물입자로 분류된다. 성층권 오존층은 실내 IAQ 분류 대상이 아니다(지표면 오존 O₃은 실내 무기가스에 포함).</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">2</span>정상상태 실내 농도식 \( C_{ss} = P\,C_{out} + \tfrac{E}{\lambda V} \) 에서, 환기율 λ가 작고 실내 발생률 E가 클 때 농도 C는 무엇에 가까워지는가?</div>
+        <button class="opt">\( P\,C_{out} \) (실외 발생원 지배)</button>
+        <button class="opt" data-correct="1">\( \tfrac{E}{\lambda V} \) (실내 발생원 지배)</button>
+        <button class="opt">0 (오염 없음)</button>
+        <button class="opt">\( C_{out} \)과 무관하게 항상 일정</button>
+        <div class="explain"><span class="h">해설</span> λ가 작거나 E가 크면 \( P\,C_{out} \ll \tfrac{E}{\lambda V} \) 이므로 \( C \approx \tfrac{E}{\lambda V} \). 즉 실내 발생원이 상대적으로 더 중요해진다. 반대로 λ가 크면 \( C \approx P\,C_{out} \).</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">3</span>제3종 환기방식(배기식)의 특징으로 옳은 것은?</div>
+        <button class="opt">급기·배기 모두 팬을 사용한다</button>
+        <button class="opt">실내를 정압(+)으로 유지한다</button>
+        <button class="opt" data-correct="1">자연 급기 + 배기 팬으로 실내를 부압(−)으로 유지하며, 주방·화장실에 적용</button>
+        <button class="opt">무균실처럼 오염 침입을 막기 위해 쓴다</button>
+        <div class="explain"><span class="h">해설</span> 제3종은 자연급기구 + 배기팬으로 실내를 <strong>부압(−)</strong>으로 만들어 냄새·습기·열기를 가둬 배출한다. 정압 유지는 제2종, 급·배기 모두 팬은 제1종이다.</div>
+      </div>
+
+      <div class="quiz tf">
+        <div class="q"><span class="qn">4</span>벤츄리관·지붕벤트에서 작용하는 베르누이 효과는 외부 바람의 영향을 받지 않는다. (O/X)</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> 외부 바람의 영향을 받지 않는 것은 <strong>연돌효과(stack effect)</strong>이다. 베르누이 효과는 풍속(공기 속도)에 의존하므로 외부 바람의 영향을 받는다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">5</span>국내 「다중이용시설 실내공기질 관리법」에서 지하역사 등 일반시설군의 CO₂ 유지기준은?</div>
+        <button class="opt">400 ppm 이하</button>
+        <button class="opt" data-correct="1">1000 ppm 이하</button>
+        <button class="opt">5000 ppm 이하</button>
+        <button class="opt">25 ppm 이하</button>
+        <div class="explain"><span class="h">해설</span> 지하역사·도서관 등 일반시설군의 CO₂ 기준은 1000 ppm 이하이다. 25 ppm은 실내주차장의 CO 기준값이다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">6</span>새집증후군(SBS)을 가장 잘 설명한 것은?</div>
+        <button class="opt">특정 병원체가 명확히 규명된 감염성 질환</button>
+        <button class="opt" data-correct="1">비특이적 불편·자극 증상의 집합으로, 건물을 떠나면 증상이 사라지는 것</button>
+        <button class="opt">건물 구조의 균열로 인한 침기 현상</button>
+        <button class="opt">환기율을 ppm 단위로 표현한 지표</button>
+        <div class="explain"><span class="h">해설</span> SBS는 두통·눈코목 자극·어지러움·집중곤란 등 비특이적·주관적 증상의 집합이며, <strong>건물을 떠나면 호전</strong>되는 것이 핵심 특징이다.</div>
+      </div>
+
+      <h3>② 빈칸 채우기 (Fill in the blank)</h3>
+      <div class="fib"><p class="hint">빈칸을 클릭하면 정답이 나타납니다.</p><ol>
+        <li>우리는 하루의 약 <span class="blank" data-a="90%"></span> 를 실내에서 보내며, 인체가 흡입하는 공기의 대부분이 실내에서 들어온다.</li>
+        <li>공기교환율은 <span class="blank" data-a="λ = V̇/V"></span> 로 정의되며 단위는 1/hr 이다.</li>
+        <li>정상상태(dC/dt=0) 실내 농도는 <span class="blank" data-a="C_ss = P·C_out + E/(λV)"></span> 로 표현된다.</li>
+        <li>외피의 틈새를 통한 비의도적 외기 유입을 <span class="blank" data-a="침기 (infiltration)"></span> 라 한다.</li>
+        <li>1인당 CO₂ 발생률은 1.0–1.2 met에서 보통 약 <span class="blank" data-a="0.003 L/s"></span> (\( \approx 21\ \text{g/hr} \))로 가정한다.</li>
+        <li>풍상측에 형성되는 양(+)의 압력을 <span class="blank" data-a="정압"></span>, 풍하·모서리의 음(−)의 압력을 부압이라 한다.</li>
+        <li>밀도 낮은 더운 공기가 상승해 상부로 배출되는 자연환기 원리를 <span class="blank" data-a="연돌효과 (stack effect)"></span> 라 한다.</li>
+        <li>ASHRAE 62.1의 환기율 산정식(VRP)은 <span class="blank" data-a="V_bz = R_p·P_z + R_a·A_z"></span> 이다.</li>
+      </ol></div>
+
+      <h3>③ 서술형 (Descriptive)</h3>
+
+      <details class="reveal"><summary>1. 실내 환경의 질량보존식을 세우고, 정상상태 농도식을 유도하시오.</summary>
+        <div class="ans"><strong>모범답안.</strong> 실내를 완전혼합으로 보고 불활성 가스를 가정하면, 축적률 = 유입 − 유출 + 발생 이므로
+        \( V\,\tfrac{dC}{dt} = P\dot{V}C_{out} - \dot{V}C + E \) 가 된다. 양변을 V로 나누면 공기교환율 \( \lambda = \dot{V}/V \)를 도입하여 \( \tfrac{dC}{dt} = P\lambda C_{out} - \lambda C + \tfrac{E}{V} \). 정상상태에서는 \( dC/dt = 0 \)이므로 \( 0 = P\lambda C_{out} - \lambda C + \tfrac{E}{V} \), 정리하면 \( C_{ss} = P\,C_{out} + \tfrac{E}{\lambda V} \). 첫 항은 외기에서 유입된 기여, 둘째 항은 실내 발생 기여를 나타낸다.
+        <div class="pts"><b>채점 포인트:</b> ① 축적=유입−유출+발생 + 각 항의 물리적 의미(P, C_out, E) ② λ=V̇/V 도입 ③ dC/dt=0 적용해 C_ss 유도 및 두 항 해석</div></div>
+      </details>
+
+      <details class="reveal"><summary>2. 1·2·3종 환기방식의 구성과 실내 압력 상태, 대표 적용처를 비교 설명하시오.</summary>
+        <div class="ans"><strong>모범답안.</strong> <strong>제1종(병용식)</strong>은 급기·배기 모두 팬을 사용하여 실내 압력을 ±로 자유롭게 조절할 수 있고, 오염이 심하거나 자연급배기가 곤란한 수술실·기계실·지하공간에 적용한다. <strong>제2종(급기식)</strong>은 급기 팬 + 자연 배기구로 실내를 <strong>정압(+)</strong>으로 유지하여 외부 오염 침입을 막으며 무균실·수술실에 쓰지만, 그 실의 오염이 인접실로 확산될 수 있다. <strong>제3종(배기식)</strong>은 자연 급기구 + 배기 팬으로 실내를 <strong>부압(−)</strong>으로 유지하여 냄새·습기·열기를 가두어 배출하며 주방·화장실에 적합하다.
+        <div class="pts"><b>채점 포인트:</b> ① 각 종의 급·배기 구성 ② 압력상태(±/정압/부압) ③ 대표 적용처와 부압·정압의 목적</div></div>
+      </details>
+
+      <details class="reveal"><summary>3. 자연환기를 일으키는 베르누이 효과와 연돌효과를 비교하고, 솔라침니의 원리를 설명하시오.</summary>
+        <div class="ans"><strong>모범답안.</strong> <strong>베르누이 효과</strong>는 유체 속도가 커지면 정압이 낮아지는 현상으로, 지붕 부근은 풍속이 커 압력이 낮아져 실내 공기가 빨려 나간다. 풍속에 의존하므로 외부 바람의 영향을 받는다. <strong>연돌효과</strong>는 실내가 외기보다 따뜻할 때 밀도 낮은 더운 공기가 상승해 상부 개구부로 배출되고 하부로 외기가 유입되는 현상으로, 개구부 높이차·크기가 클수록 효과가 크며 외부 바람의 영향을 받지 않는다. 단 구동력이 작고 유속이 낮다. <strong>솔라침니</strong>는 검게 칠한 금속으로 건물 상부 공기를 가열해 실내 수직 온도차를 키움으로써, 실내 열부하를 늘리지 않고 연돌효과에 의한 자연환기를 증대시키는 장치다.
+        <div class="pts"><b>채점 포인트:</b> ① 베르누이=속도↑→정압↓, 풍속 의존 ② 연돌=ΔT에 의한 부력, 바람 무관·높이차 중요 ③ 솔라침니=상부 가열로 ΔT 증대→환기 촉진</div></div>
+      </details>
+
+      <!-- ===== COMPLETE ===== -->
+      <div class="complete-row"><input type="checkbox" id="mark-complete"><label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label></div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="../assets/app.js?v=4"></script>
+<script>
+/* Bespoke ventilation simulator — ACH & steady-state CO2 */
+(function () {
+  var vol = document.getElementById("vent-vol");
+  var q = document.getElementById("vent-q");
+  var n = document.getElementById("vent-n");
+  var btn = document.getElementById("vent-calc");
+  var log = document.getElementById("vent-log");
+  if (!vol || !q || !n || !btn || !log) return;
+
+  var volO = document.getElementById("vent-vol-o");
+  var qO = document.getElementById("vent-q-o");
+  var nO = document.getElementById("vent-n-o");
+
+  function sync() {
+    volO.textContent = vol.value;
+    qO.textContent = q.value;
+    nO.textContent = n.value;
+  }
+  [vol, q, n].forEach(function (el) { el.addEventListener("input", sync); });
+  sync();
+
+  function calc() {
+    var V = parseFloat(vol.value);      // m3
+    var Q = parseFloat(q.value);        // m3/h
+    var N = parseFloat(n.value);        // persons
+    var Cout = 400;                     // ppm outdoor CO2
+    var gen = 0.005;                    // m3/h per person CO2 (~0.003 L/s ≈ 0.0108 m3/h; use 0.005 simplified)
+    var ach = Q / V;                    // 1/h
+
+    var perPersonQ = N > 0 ? (Q / N) : 0; // m3/h per person
+    // steady-state CO2 (ppm): Cout + (1e6 * totalGen) / Q
+    var totalGen = gen * N;            // m3/h CO2
+    var Css = Q > 0 ? Cout + (1e6 * totalGen) / Q : Infinity;
+
+    var verdict, cls;
+    if (Q <= 0) { verdict = "환기 없음 — CO₂가 무한히 누적 (위험)"; cls = "🚨"; }
+    else if (Css <= 1000) { verdict = "양호 — 국내 다중이용시설 CO₂ 기준(1000 ppm) 충족 ✅"; cls = "✅"; }
+    else if (Css <= 1500) { verdict = "주의 — 기준 초과, 환기량 증대 권장 ⚠️"; cls = "⚠️"; }
+    else { verdict = "불량 — 환기 크게 부족, 졸림·집중력 저하 우려 🚨"; cls = "🚨"; }
+
+    log.innerHTML =
+      "공기교환율 ACH = Q/V = " + Q + " / " + V + " = <b>" + ach.toFixed(2) + " 회/h</b><br>" +
+      "1인당 외기량 = Q/N = <b>" + perPersonQ.toFixed(1) + " m³/h·인</b> " +
+      "(실무 권장 20~25 m³/h·인)<br>" +
+      "정상상태 실내 CO₂ ≈ Cout + 10⁶·N·gen/Q = <b>" +
+      (isFinite(Css) ? Math.round(Css) + " ppm" : "∞") + "</b><br>" +
+      cls + " " + verdict;
+  }
+  btn.addEventListener("click", calc);
+  calc();
+})();
+</script>
+</body>
+</html>

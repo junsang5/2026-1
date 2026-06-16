@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. Introduction to Operating Systems | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="01-intro">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 01</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../01_Introduction to Operating Systems.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 01 · Intro</div>
+        <h1>Introduction to Operating Systems</h1>
+        <div class="ko">운영체제 개요 — OS가 무엇을 왜 하는가, 그리고 세 가지 기둥</div>
+        <div class="meta">
+          <span class="chip">What is an OS</span>
+          <span class="chip">역사 1G~4G</span>
+          <span class="chip">Virtualization</span>
+          <span class="chip">Concurrency · Persistence</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        <span class="term">운영체제(Operating System, OS)</span>는 응용 프로그램과 하드웨어 사이에서 <strong>중재자(intermediary)</strong> 역할을 하는 프로그램이다.
+        복잡한 하드웨어를 <strong>추상화(abstraction)</strong>로 가려서 쓰기 쉽게 만들고, CPU·메모리·디스크 같은 자원을 관리한다.
+        핵심 임무는 세 가지 — <strong>가상화(Virtualization)</strong>, <strong>동시성(Concurrency)</strong>, <strong>영속성(Persistence)</strong>. 그리고 이 모든 것을 <strong>올바르고(correctly) 효율적으로(efficiently)</strong> 해내야 한다.
+      </div>
+
+      <ul class="objectives">
+        <li><span class="term">OS</span>가 무엇이며 왜 “중재자”이자 “자원 관리자(resource manager)”인지 설명할 수 있다.</li>
+        <li>1세대~4세대 컴퓨터 발전사를 통해 OS 기능이 어떻게 누적되어 왔는지 정리할 수 있다.</li>
+        <li><span class="term">시스템 콜(system call)</span>이 사용자가 OS에게 일을 시키는 인터페이스임을 설명하고, 대표 범주(run/memory/devices)를 들 수 있다.</li>
+        <li>가상화의 두 축인 <span class="term">CPU 가상화</span>와 <span class="term">메모리 가상화</span>를 예제로 추적할 수 있다.</li>
+        <li>동시성 문제(concurrency problem)가 왜 생기는지(원자성 부재)를 명령어 수준에서 설명할 수 있다.</li>
+        <li>영속성(persistence)과 파일 시스템(file system)의 역할, OS 설계 목표를 말할 수 있다.</li>
+      </ul>
+
+      <h2>1. 운영체제란 무엇인가 <span class="en">What is an OS</span></h2>
+      <p><span class="term">운영체제(Operating System, OS)</span>는 <strong>응용 프로그램(applications)과 컴퓨터 하드웨어(hardware) 사이에서 중재(intermediary)하는 프로그램</strong>이다.
+         거의 모든 컴퓨팅 시스템은 OS 위에서 돈다. 데스크톱/서버에는 Windows·Linux/Unix·MacOS, 모바일에는 iOS·Android,
+         가전(home appliances)에는 Android·Tizen·WebOS, 자동차(automotives)에는 Android OS·OSEK/AUTOSAR 등이 쓰인다.</p>
+      <div class="callout note"><span class="h">슬라이드의 질문: “이 로고들의 공통점은?”</span> FreeBSD, Linux, Fedora, Windows, Mac OS, Android, Symbian … 전부 <strong>운영체제</strong>라는 점이다. 형태는 달라도 모두 같은 본질적 역할을 한다.</div>
+
+      <h3>1.1 사용자의 관점 vs 우리의 관점 <span class="en">User's View vs Our View</span></h3>
+      <p>일반 사용자(IT natives)에게 OS는 <em>“숨 쉬듯 자연스러운 도구(a natural tool as easy as breathing)”</em>다. 그냥 클릭하면 동작한다.
+         하지만 이 강의의 관점은 다르다. <strong>“컴퓨터를 쓰는 게 어떻게 이렇게 쉬워졌는가?”</strong>를 묻는다.</p>
+      <p>초창기에는 진공관 기계의 배선을 직접 꽂고(plugboards), 펀치 카드(punch card)에 FORTRAN을 찍고, DOS 명령줄에 <code>dir</code>를 입력해야 했다.
+         그런데 지금은 스마트폰에서 앱 아이콘을 터치하기만 하면 된다. 그 사이의 간극을 메운 것이 바로 <strong>추상화를 제공하는 (복잡한) 운영체제</strong>다.</p>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div><strong>핵심:</strong> 쉬움(easy)의 비밀은 <strong>추상화(abstractions)</strong>다. Android Internals 그림처럼, 앱 아래에는 application framework · services · Linux kernel · hardware가 켜켜이 쌓여 복잡함을 감춰준다.</div>
+      </div>
+
+      <h3>1.2 4계층 구조: 사용자·프로그램·OS·하드웨어 <span class="en">The Four Layers</span></h3>
+      <p>OS를 이해하는 고전적 그림은 4개의 층으로 이루어진다. OSTEP 슬라이드의 분류를 그대로 옮기면:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">①~④</th><th>계층</th><th>역할</th></tr></thead>
+          <tbody>
+            <tr><td class="c">1</td><td><strong>Users</strong> (사용자)</td><td>사람 또는 다른 컴퓨터 기계. <strong>computing problem을 풀고 싶어</strong> 한다.</td></tr>
+            <tr><td class="c">2</td><td><strong>Programs / Applications</strong></td><td>컴퓨터 자원을 사용해 사용자의 문제를 푸는 프로그램. 예: compiler, assembler, text editor, database system.</td></tr>
+            <tr><td class="c">3</td><td><strong>Operating System (kernel)</strong></td><td>여러 응용과 사용자 사이에서 하드웨어 사용을 <strong>제어(control)하고 조율(coordinate)</strong>한다. ← OS의 자리.</td></tr>
+            <tr><td class="c">4</td><td><strong>Hardware</strong></td><td><strong>기본(basic)</strong> 컴퓨팅 자원을 제공. CPU, memory, I/O devices.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 640 340" role="img" aria-label="사용자-프로그램-OS-하드웨어 4계층 구조">
+          <!-- users -->
+          <rect x="40"  y="20" width="80" height="40" rx="6" class="dg-box"/>
+          <rect x="150" y="20" width="80" height="40" rx="6" class="dg-box"/>
+          <rect x="260" y="20" width="80" height="40" rx="6" class="dg-box"/>
+          <rect x="430" y="20" width="80" height="40" rx="6" class="dg-box"/>
+          <text x="80"  y="45" text-anchor="middle" class="dg-text" font-size="12">user 1</text>
+          <text x="190" y="45" text-anchor="middle" class="dg-text" font-size="12">user 2</text>
+          <text x="300" y="45" text-anchor="middle" class="dg-text" font-size="12">user 3</text>
+          <text x="385" y="45" text-anchor="middle" class="dg-text" font-size="14">…</text>
+          <text x="470" y="45" text-anchor="middle" class="dg-text" font-size="12">user n</text>
+          <!-- arrows to programs -->
+          <line x1="80"  y1="60" x2="80"  y2="92" class="dg-line" stroke-width="2" marker-end="url(#a1)"/>
+          <line x1="190" y1="60" x2="190" y2="92" class="dg-line" stroke-width="2" marker-end="url(#a1)"/>
+          <line x1="300" y1="60" x2="300" y2="92" class="dg-line" stroke-width="2" marker-end="url(#a1)"/>
+          <line x1="470" y1="60" x2="470" y2="92" class="dg-line" stroke-width="2" marker-end="url(#a1)"/>
+          <!-- programs band -->
+          <rect x="30" y="95" width="500" height="58" rx="8" class="dg-box"/>
+          <text x="70"  y="118" text-anchor="middle" class="dg-text" font-size="11">compiler</text>
+          <text x="175" y="118" text-anchor="middle" class="dg-text" font-size="11">assembler</text>
+          <text x="285" y="118" text-anchor="middle" class="dg-text" font-size="11">text editor</text>
+          <text x="390" y="118" text-anchor="middle" class="dg-text" font-size="12">…</text>
+          <text x="478" y="118" text-anchor="middle" class="dg-text" font-size="11">database</text>
+          <text x="280" y="143" text-anchor="middle" class="dg-text" font-size="11" font-style="italic">system and application programs</text>
+          <!-- OS band -->
+          <rect x="110" y="190" width="340" height="48" rx="8" class="dg-accent"/>
+          <text x="280" y="219" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">operating system (kernel)</text>
+          <line x1="280" y1="153" x2="280" y2="190" class="dg-line" stroke-width="2" marker-end="url(#a1)"/>
+          <!-- hardware -->
+          <rect x="190" y="270" width="180" height="44" rx="8" class="dg-box"/>
+          <text x="280" y="297" text-anchor="middle" class="dg-text" font-size="12">computer hardware</text>
+          <line x1="280" y1="238" x2="280" y2="270" class="dg-line" stroke-width="2" marker-end="url(#a1)"/>
+          <text x="280" y="332" text-anchor="middle" class="dg-text" font-size="11" fill="var(--ku)" font-weight="700">CPU · memory · I/O devices</text>
+          <defs><marker id="a1" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 1. 사용자 → 프로그램 → 운영체제(kernel) → 하드웨어. OS는 가운데서 하드웨어 사용을 제어·조율한다.</figcaption>
+      </figure>
+
+      <div class="callout exam"><span class="h">시험 포인트</span> 슬라이드는 OS의 핵심 역할을 두 동사로 강조한다: OS(kernel)는 다양한 응용과 사용자 사이에서 하드웨어 사용을 <strong>“controls and coordinates”</strong> 한다. 또한 “User programs cannot access the OS without permission(허가 없이 OS에 접근 불가)”라는 보호(protection) 개념도 기억하자.</div>
+
+      <h2>2. 컴퓨터의 짧은 역사 <span class="en">A Brief History</span></h2>
+      <p>OS의 기능은 한 번에 설계된 것이 아니라 하드웨어 발전과 함께 <strong>세대(generation)별로 누적</strong>되어 왔다. 슬라이드의 1G~4G를 순서대로 보자.</p>
+
+      <h3>2.1 1세대 (1G, 1945–55): 진공관과 배선판 <span class="en">Vacuum Tubes</span></h3>
+      <ul>
+        <li>하드웨어: <strong>진공관(vacuum tubes)과 배선판(plugboards)</strong>.</li>
+        <li><strong>No OS</strong> — 운영체제가 없었다.</li>
+        <li><strong>No programming languages</strong> — 고급 언어 없음.</li>
+        <li><strong>No assembly languages</strong> — 어셈블리어조차 없었다. 기계를 직접 배선해 프로그래밍.</li>
+        <li>대표 기계: <strong>ENIAC</strong>(Electronic Numerical Integrator And Computer), 1946년.</li>
+      </ul>
+
+      <h3>2.2 2세대 (2G, 1955–65): 트랜지스터와 배치 시스템 <span class="en">Batch Systems</span></h3>
+      <ul>
+        <li>하드웨어: <strong>트랜지스터(transistors)와 메인프레임(mainframes)</strong>.</li>
+        <li><strong>Batch systems(배치 시스템)</strong>: 한 번에 <strong>하나의 작업(one job at a time)</strong>만 처리. 입출력은 card readers, tape drives, line printers로.</li>
+        <li>OS는 항상 메모리에 상주(always resident in memory)하면서 단지 제어를 넘겨주는 <u>“just a library(라이브러리에 불과)”</u> 수준이었다.</li>
+        <li><strong>문제:</strong> I/O 병목(bottleneck) 때문에 <strong>CPU가 충분히 활용되지 못함(underutilized)</strong>. 카드를 읽는 동안 CPU는 놀았다.</li>
+      </ul>
+      <div class="callout note"><span class="h">메모리 구도</span> 이 시기 메모리는 위쪽에 <strong>Operating system</strong>, 아래쪽에 <strong>User program area</strong>로 단순 분할되었다. OS는 작고 수동적이었다.</div>
+
+      <h3>2.3 3세대 (3G, 1965–80): IC, 멀티프로그래밍, 시분할 <span class="en">Multiprogramming &amp; Time-sharing</span></h3>
+      <p>가장 많은 OS 개념이 폭발적으로 등장한 시기다. 슬라이드가 세 장에 걸쳐 다룬다.</p>
+      <div class="card">
+        <h4>① 아키텍처 발전 &amp; OS/User 경계의 명확화</h4>
+        <ul>
+          <li><strong>Integrated Circuits(ICs)</strong>: 더 좋은 가격/성능(price/performance), 디스크 드라이브(disk drives), 온라인 터미널(on-line terminals) 등장.</li>
+          <li><strong>“Computer Architecture”</strong>라는 개념이 확립됨 — 대표: <strong>IBM System/360 family</strong>.</li>
+          <li>OS와 사용자 프로그램의 구분이 명확해짐: 사용자 프로그램은 <strong>허가 없이 OS에 접근 불가</strong>. 이를 위해 <span class="term">시스템 콜 인터페이스(System Call Interface, SCI)</span> 등장.</li>
+          <li>모드 분리: <strong>USER MODE</strong>(User Application → Glibc) ↔ <strong>KERNEL MODE</strong>(SCI → Kernel → Hardware). 둘 사이를 “Transition from User Mode to Kernel Mode”로 넘나든다.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>② Multiprogrammed systems (멀티프로그래밍)</h4>
+        <p>목표: <strong>CPU utilization(이용률) 증가</strong>. 메모리에 여러 Job(Job 1~4)을 동시에 올려두고, 한 작업이 I/O로 막히면 다른 작업을 돌린다. 이때 새로 필요해진 <strong>OS 기능들</strong>:</p>
+        <ul>
+          <li>Job scheduling(작업 스케줄링)</li>
+          <li>Memory management(메모리 관리)</li>
+          <li>CPU scheduling(CPU 스케줄링)</li>
+          <li>Concurrency(동시성)</li>
+          <li>Protection(보호)</li>
+          <li>Spooling(<strong>S</strong>imultaneous <strong>P</strong>eripheral <strong>O</strong>peration <strong>O</strong>n-<strong>L</strong>ine)</li>
+        </ul>
+        <p class="muted">대표 OS: <strong>IBM OS/360 (1964)</strong>.</p>
+      </div>
+      <div class="card">
+        <h4>③ Time-sharing systems (시분할)</h4>
+        <p>목표: <strong>response time(응답 시간) 개선</strong>. CPU 시간을 <strong>time slice(타임 슬라이스, 예: 10ms)</strong> 단위로 잘게 쪼개 Job 1~6을 빠르게 번갈아 실행한다. 사용자는 마치 자기 작업이 즉시 반응하는 것처럼 느낀다. 새로 필요해진 OS 기능:</p>
+        <ul>
+          <li>Sophisticated CPU scheduling(정교한 CPU 스케줄링)</li>
+          <li>Virtual memory and swapping(가상 메모리와 스와핑)</li>
+          <li>File system(파일 시스템)</li>
+          <li>Synchronization(동기화), Interprocess communication(프로세스 간 통신)</li>
+          <li>Interactive shell(대화형 셸), More protection(더 강한 보호)</li>
+        </ul>
+        <p class="muted">대표 시스템: <strong>MIT CTSS (1961), Multics (1965), Unix (1969)</strong>.</p>
+      </div>
+
+      <h3>2.4 4세대 (4G, 1980–현재): 마이크로프로세서와 현대 OS <span class="en">Modern OS</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">아키텍처 발전 <small>Architecture</small></div>
+          <strong>Microprocessors(LSI &amp; VLSI)</strong>로 더 작고 빠르게. 저장장치는 더 크고 빠르게. <strong>Personal computers(개인용 컴퓨터)</strong> 보급. CPU 작업이 I/O 장치로 분담(offloaded)됨.</div>
+        <div class="concept"><div class="t">현대 OS 기능 <small>Features</small></div>
+          <strong>GUI</strong>(Graphical User Interface), Multimedia, Internet &amp; Web, Mobile / Networked / Distributed, 그리고 <strong>Virtualization</strong> 등.</div>
+      </div>
+
+      <h2>3. 프로그램이 실행될 때 무슨 일이? <span class="en">When a Program Runs</span></h2>
+      <p>OS 개념의 출발점은 “프로그램이 돈다(run)”는 것이 무엇인지다. 실행 중인 프로그램은 <strong>명령어(instructions)를 실행</strong>한다. 한 사이클은:</p>
+      <ol>
+        <li><strong>Fetch(인출):</strong> 프로세서가 메모리에서 명령어를 가져온다.</li>
+        <li><strong>Decode(해독):</strong> 이게 어떤 명령어인지 알아낸다.</li>
+        <li><strong>Execute(실행):</strong> 두 수를 더하거나, 메모리에 접근하거나, 조건을 검사하거나, 함수로 점프하는 등 실제 작업을 수행한다.</li>
+        <li><strong>다음 명령어로 이동(next instruction)</strong> — 그리고 이 과정을 반복한다.</li>
+      </ol>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 560 220" role="img" aria-label="Fetch-Decode-Execute 명령어 사이클">
+          <rect x="40"  y="50" width="150" height="110" rx="8" class="dg-box"/>
+          <text x="115" y="42" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">FETCH CYCLE</text>
+          <text x="115" y="80" text-anchor="middle" class="dg-text" font-size="11">2. Decode</text>
+          <text x="115" y="135" text-anchor="middle" class="dg-text" font-size="11">1. Fetch Instruction</text>
+          <rect x="230" y="50" width="70" height="110" rx="8" class="dg-accent" opacity="0.85"/>
+          <text x="265" y="108" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" transform="rotate(-90 265 108)">Registers</text>
+          <rect x="340" y="50" width="150" height="110" rx="8" class="dg-box"/>
+          <text x="415" y="42" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">EXECUTION CYCLE</text>
+          <text x="415" y="80" text-anchor="middle" class="dg-text" font-size="11">3. Get Data</text>
+          <text x="415" y="135" text-anchor="middle" class="dg-text" font-size="11">4. Execute</text>
+          <rect x="40" y="178" width="450" height="30" rx="6" class="dg-box"/>
+          <text x="265" y="198" text-anchor="middle" class="dg-text" font-size="11">Main Memory</text>
+          <!-- loop arrows -->
+          <line x1="115" y1="178" x2="115" y2="160" class="dg-line" stroke-width="2" marker-end="url(#a2)"/>
+          <line x1="265" y1="50" x2="265" y2="30" class="dg-line" stroke-width="0"/>
+          <line x1="415" y1="160" x2="415" y2="178" class="dg-line" stroke-width="2" marker-end="url(#a2)"/>
+          <line x1="190" y1="105" x2="228" y2="105" class="dg-line" stroke-width="2" marker-end="url(#a2)"/>
+          <line x1="302" y1="105" x2="338" y2="105" class="dg-line" stroke-width="2" marker-end="url(#a2)"/>
+          <defs><marker id="a2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 2. 명령어 사이클: Fetch → Decode → (Get Data) → Execute → 다음 명령. 프로세서는 이를 끝없이 반복한다.</figcaption>
+      </figure>
+
+      <div class="callout tip"><span class="h">OS의 책임(Responsible for)</span> 슬라이드 18쪽은 OS의 역할을 셋으로 요약한다: ① 프로그램을 쉽게 <strong>실행(run)</strong>하게 하고, ② 프로그램들이 메모리를 <strong>공유(share)</strong>하게 하며, ③ 프로그램이 I/O 장치와 <strong>상호작용(interact)</strong>하게 한다. 한마디로 <strong>“OS is in charge of making sure the system operates correctly and efficiently(시스템이 올바르고 효율적으로 동작하도록 책임진다)”</strong>.</div>
+
+      <h2>4. 세 가지 기둥 ① 가상화 — CPU <span class="en">Virtualizing the CPU</span></h2>
+      <p><span class="term">가상화(Virtualization)</span>란 OS가 <strong>물리 자원(physical resource)을 더 일반적이고(general)·강력하고(powerful)·쓰기 쉬운(easy-to-use) 가상 형태(virtual form)</strong>로 바꾸는 것이다.
+         물리 자원은 processor, memory, disk 등이며, 이 때문에 OS를 종종 <strong>가상 머신(virtual machine)</strong>이라 부른다.</p>
+      <p>OS는 동시에 <span class="term">자원 관리자(resource manager)</span>이기도 하다. CPU·memory·disk를 관리하여 여러 프로그램이:
+         CPU를 공유(sharing the CPU)하며 실행되게 하고, 각자의 명령어/데이터를 위해 메모리를 공유(sharing memory)하게 하며, 파일을 위해 디스크를 공유(sharing disks)하게 한다.</p>
+
+      <h3>4.1 시스템 콜 — OS에게 일을 시키는 통로 <span class="en">System Call</span></h3>
+      <p>그렇다면 응용 프로그램은 OS가 관리하는 이 자원들(CPU·메모리·장치)을 어떻게 쓸까? 답은 <span class="term">시스템 콜(system call)</span>이다.
+         시스템 콜은 <strong>사용자/프로그램이 OS에게 “무엇을 하라”고 요청·지시하는 인터페이스</strong>다 — 슬라이드의 표현 그대로
+         <em>“System calls allow users <strong>to tell the OS what to do</strong>(시스템 콜은 사용자가 OS에게 할 일을 알려 주게 해 준다)”</em>.</p>
+      <ul>
+        <li><strong>OS는 인터페이스를 제공한다(provides some interfaces)</strong> — <strong>API(Application Programming Interface)</strong>와 <strong>표준 라이브러리(standard library)</strong> 형태로. 프로그래머는 하드웨어를 직접 만지는 대신 이 인터페이스를 호출한다.</li>
+        <li><strong>일반적인 OS는 수백 개(a few hundred)의 시스템 콜을 export</strong> 한다 — 즉 외부에 공개·노출한다. 프로그램은 이 수백 개의 “할 일 메뉴” 중에서 골라 OS에 요청한다.</li>
+      </ul>
+      <p>이 수백 개의 시스템 콜은 결국 <strong>세 가지 대표 범주</strong>로 묶을 수 있는데, 이는 앞서 본 OS의 3대 책임(run · share memory · interact with I/O)과 정확히 대응한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>시스템 콜 범주</th><th>하는 일</th><th>대표 예 (이 강의)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Run programs</strong><br><small class="muted">프로그램 실행</small></td><td>프로그램을 띄우고 실행·종료를 제어한다.</td><td class="mono">fork() · exec() · exit()</td></tr>
+            <tr><td><strong>Access memory</strong><br><small class="muted">메모리 접근</small></td><td>메모리를 할당·해제하고 주소 공간을 다룬다.</td><td class="mono">malloc() → sbrk()/mmap()</td></tr>
+            <tr><td><strong>Access devices</strong><br><small class="muted">장치 접근</small></td><td>파일·디스크 등 I/O 장치를 읽고 쓴다.</td><td class="mono">open() · write() · close()</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="diagram">
+        <svg id="anim1d1" viewBox="0 0 600 250" role="img" aria-label="시스템 콜이 user mode에서 kernel mode로 진입하는 경로">
+          <!-- USER MODE band -->
+          <rect x="20" y="20" width="560" height="92" rx="10" class="dg-box"/>
+          <text x="40" y="42" class="dg-text" font-size="12" font-weight="800" fill="var(--ku)">USER MODE</text>
+          <rect id="anim1d1_app" x="48" y="54" width="150" height="42" rx="7" class="dg-box"/>
+          <text id="anim1d1_appt" x="123" y="73" text-anchor="middle" class="dg-text" font-size="11">User Application</text>
+          <text id="anim1d1_appt2" x="123" y="88" text-anchor="middle" class="dg-text" font-size="10" fill="var(--text-faint)">printf("hi")</text>
+          <rect id="anim1d1_lib" x="232" y="54" width="180" height="42" rx="7" class="dg-box"/>
+          <text id="anim1d1_libt" x="322" y="73" text-anchor="middle" class="dg-text" font-size="11">API / standard library</text>
+          <text id="anim1d1_libt2" x="322" y="88" text-anchor="middle" class="dg-text" font-size="10" fill="var(--text-faint)">glibc · open()/write()…</text>
+          <line id="anim1d1_l1" x1="198" y1="75" x2="230" y2="75" class="dg-line" stroke-width="2" marker-end="url(#a4)"/>
+          <!-- transition arrow -->
+          <line id="anim1d1_trap" x1="322" y1="96" x2="322" y2="146" class="dg-line" stroke-width="2.5" marker-end="url(#a4)"/>
+          <text id="anim1d1_trapt" x="338" y="125" class="dg-text" font-size="10" font-style="italic" fill="var(--warn)">system call ↯</text>
+          <text id="anim1d1_trapt2" x="338" y="138" class="dg-text" font-size="9" fill="var(--text-faint)">trap: USER → KERNEL</text>
+          <!-- KERNEL MODE band -->
+          <rect x="20" y="150" width="560" height="84" rx="10" class="dg-accent" opacity="0.92"/>
+          <text x="40" y="172" fill="#fff" font-size="12" font-weight="800">KERNEL MODE</text>
+          <rect id="anim1d1_sci" x="232" y="184" width="180" height="38" rx="7" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.5)"/>
+          <text id="anim1d1_scit" x="322" y="207" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">System Call Interface (SCI)</text>
+          <text id="anim1d1_kern" x="455" y="200" fill="#fff" font-size="10">→ Kernel → Hardware</text>
+          <text x="150" y="200" fill="#fff" font-size="10">a few hundred syscalls</text>
+          <defs><marker id="a4" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 3. 응용은 API·표준 라이브러리를 통해 시스템 콜을 부르고, 그 호출이 <strong>USER MODE → KERNEL MODE 전환(trap)</strong>을 일으켜 SCI를 거쳐 커널로 들어간다. OS는 이런 진입점을 수백 개 export 한다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim1d1P">▶ 동작 보기</button><button class="btn ghost" id="anim1d1R">↺</button></div>
+      <div class="dg-cap" id="anim1d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim1d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim1d1_app","anim1d1_appt","anim1d1_appt2"], cap:"USER MODE의 응용 프로그램이 printf(\"hi\") 같은 함수를 호출한다 — 아직 사용자 모드(user mode)에서 실행 중이다."},
+          {ids:["anim1d1_l1","anim1d1_lib","anim1d1_libt","anim1d1_libt2"], cap:"호출은 API·표준 라이브러리(standard library, glibc)로 전달된다. 라이브러리가 실제 시스템 콜로 가는 다리(bridge) 역할을 한다."},
+          {ids:["anim1d1_trap","anim1d1_trapt","anim1d1_trapt2"], cap:"라이브러리가 system call을 일으키면 trap이 발생해 USER MODE → KERNEL MODE로 권한이 전환(mode switch)된다."},
+          {ids:["anim1d1_sci","anim1d1_scit"], cap:"커널의 System Call Interface(SCI)가 trap을 받아 요청한 시스템 콜(수백 개 중 하나)을 찾아 처리(dispatch)한다."},
+          {ids:["anim1d1_kern"], cap:"SCI는 커널(kernel) 코드로, 다시 하드웨어(hardware)로 요청을 내려보낸다 → 작업이 끝나면 다시 user mode로 복귀(return)한다."}
+        ];
+        var cap=document.getElementById("anim1d1C"), play=document.getElementById("anim1d1P"), rst=document.getElementById("anim1d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <div class="callout note"><span class="h">앞 내용과 연결</span> 시스템 콜은 새 개념이 아니라 이미 두 번 등장했다. ① 3세대에서 본 <strong>시스템 콜 인터페이스(SCI)</strong>가 바로 이 진입점이며, 시스템 콜은 <strong>USER MODE → KERNEL MODE 전환을 일으키는 OS 진입점</strong>이다. ② 뒤(영속성)에서 볼 <code>open()</code>·<code>write()</code>·<code>close()</code>가 정확히 “Access devices” 범주의 시스템 콜이다. 즉 우리가 쓰는 라이브러리 함수 상당수는 결국 이 수백 개의 시스템 콜 중 하나로 이어진다.</div>
+      <div class="callout exam"><span class="h">시험 포인트</span> 시스템 콜의 정의 = <strong>사용자/프로그램이 OS에게 할 일을 지시하는 인터페이스</strong>(to tell the OS what to do). OS는 이를 <strong>API·표준 라이브러리</strong>로 제공하고, 일반적 OS는 <strong>수백 개(a few hundred)</strong>를 export 한다. 3대 범주: <strong>Run programs · Access memory · Access devices</strong>.</div>
+
+      <h3>4.2 CPU 가상화의 아이디어 <span class="en">Many Virtual CPUs</span></h3>
+      <p>물리 CPU는 보통 하나뿐인데, OS는 마치 시스템에 <u>“거의 무한한 수(seemingly infinite number)”</u>의 가상 CPU가 있는 것처럼 보이게 한다.
+         그래서 여러 프로그램이 <u>동시에 도는 것처럼(seemingly run at once)</u> 보인다. 이것이 바로 <strong>CPU 가상화(Virtualizing the CPU)</strong>다.</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 560 220" role="img" aria-label="하나의 물리 CPU를 여러 가상 CPU로">
+          <rect x="20" y="80" width="100" height="60" rx="8" class="dg-box"/>
+          <text x="70" y="108" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Physical</text>
+          <text x="70" y="124" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">CPU</text>
+          <circle cx="245" cy="110" r="42" fill="none" stroke="var(--ku)" stroke-width="3" stroke-dasharray="6 4"/>
+          <text x="245" y="106" text-anchor="middle" class="dg-text" font-size="10" fill="var(--ku)" font-weight="700">OS</text>
+          <text x="245" y="120" text-anchor="middle" class="dg-text" font-size="9">time-share</text>
+          <line x1="120" y1="110" x2="200" y2="110" class="dg-line" stroke-width="2" marker-end="url(#a3)"/>
+          <!-- vCPUs -->
+          <g>
+            <rect x="360" y="20"  width="60" height="30" rx="5" class="dg-accent"/><text x="390" y="40" text-anchor="middle" fill="#fff" font-size="10">vCPU</text>
+            <rect x="360" y="75"  width="60" height="30" rx="5" class="dg-accent"/><text x="390" y="95" text-anchor="middle" fill="#fff" font-size="10">vCPU</text>
+            <rect x="360" y="120" width="60" height="30" rx="5" class="dg-accent"/><text x="390" y="140" text-anchor="middle" fill="#fff" font-size="10">vCPU</text>
+            <rect x="360" y="170" width="60" height="30" rx="5" class="dg-accent"/><text x="390" y="190" text-anchor="middle" fill="#fff" font-size="10">vCPU</text>
+          </g>
+          <g>
+            <rect x="470" y="20"  width="60" height="30" rx="5" class="dg-box"/><text x="500" y="40" text-anchor="middle" class="dg-text" font-size="10">App</text>
+            <rect x="470" y="75"  width="60" height="30" rx="5" class="dg-box"/><text x="500" y="95" text-anchor="middle" class="dg-text" font-size="10">App</text>
+            <rect x="470" y="120" width="60" height="30" rx="5" class="dg-box"/><text x="500" y="140" text-anchor="middle" class="dg-text" font-size="10">App</text>
+            <rect x="470" y="170" width="60" height="30" rx="5" class="dg-box"/><text x="500" y="190" text-anchor="middle" class="dg-text" font-size="10">App</text>
+          </g>
+          <line x1="288" y1="90"  x2="358" y2="35"  class="dg-line" stroke-width="1.5" marker-end="url(#a3)"/>
+          <line x1="288" y1="100" x2="358" y2="90"  class="dg-line" stroke-width="1.5" marker-end="url(#a3)"/>
+          <line x1="288" y1="120" x2="358" y2="135" class="dg-line" stroke-width="1.5" marker-end="url(#a3)"/>
+          <line x1="288" y1="130" x2="358" y2="185" class="dg-line" stroke-width="1.5" marker-end="url(#a3)"/>
+          <line x1="420" y1="35"  x2="468" y2="35"  class="dg-line" stroke-width="1.5" marker-end="url(#a3)"/>
+          <line x1="420" y1="90"  x2="468" y2="90"  class="dg-line" stroke-width="1.5" marker-end="url(#a3)"/>
+          <line x1="420" y1="135" x2="468" y2="135" class="dg-line" stroke-width="1.5" marker-end="url(#a3)"/>
+          <line x1="420" y1="185" x2="468" y2="185" class="dg-line" stroke-width="1.5" marker-end="url(#a3)"/>
+          <defs><marker id="a3" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 4. 하나의 물리 CPU를 OS가 시분할(time-share)하여 여러 vCPU처럼 보이게 → 여러 App이 동시에 도는 듯 보인다.</figcaption>
+      </figure>
+
+      <h3>4.3 예제 코드 cpu.c <span class="en">Code That Loops and Prints</span></h3>
+      <p>OSTEP 예제 <code>cpu.c</code> — 인자로 받은 문자열을 1초에 한 번씩 무한히 출력하는 단순 프로그램이다. (출처: github.com/remzi-arpacidusseau/ostep-code)</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt">#include &lt;stdio.h&gt;</span>
+<span class="ln">2</span><span class="cmt">#include &lt;stdlib.h&gt;</span>
+<span class="ln">3</span><span class="cmt">#include &lt;sys/time.h&gt;</span>
+<span class="ln">4</span><span class="cmt">#include &lt;assert.h&gt;</span>
+<span class="ln">5</span><span class="cmt">#include "common.h"</span>
+<span class="ln">6</span>
+<span class="ln">7</span><span class="kw">int</span>
+<span class="ln">8</span><span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[])
+<span class="ln">9</span>{
+<span class="ln">10</span>    <span class="kw">if</span> (argc != <span class="num">2</span>) {
+<span class="ln">11</span>        <span class="fn">fprintf</span>(stderr, <span class="str">"usage: cpu &lt;string&gt;\n"</span>);
+<span class="ln">12</span>        <span class="fn">exit</span>(<span class="num">1</span>);
+<span class="ln">13</span>    }
+<span class="ln">14</span>    <span class="kw">char</span> *str = argv[<span class="num">1</span>];
+<span class="ln">15</span>    <span class="kw">while</span> (<span class="num">1</span>) {
+<span class="ln">16</span>        <span class="fn">Spin</span>(<span class="num">1</span>);   <span class="cmt">// 시간을 반복 확인하다 1초가 지나면 리턴</span>
+<span class="ln">17</span>        <span class="fn">printf</span>(<span class="str">"%s\n"</span>, str);
+<span class="ln">18</span>    }
+<span class="ln">19</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">20</span>}</pre>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <h4>실행 결과 ① — 하나만 실행</h4>
+          <pre class="code"><span class="cmt">prompt&gt; gcc -o cpu cpu.c -Wall</span>
+<span class="cmt">prompt&gt; ./cpu "A"</span>
+A
+A
+A
+^C
+prompt&gt;</pre>
+          <p class="muted">영원히 돈다(run forever). <strong>Control-c(^C)</strong>를 눌러야만 멈춘다.</p>
+        </div>
+        <div class="card">
+          <h4>실행 결과 ② — 넷을 동시에 (&amp;로 백그라운드)</h4>
+          <pre class="code"><span class="cmt">prompt&gt; ./cpu A &amp; ./cpu B &amp; ./cpu C &amp; ./cpu D &amp;</span>
+[1] 7353
+[2] 7354
+[3] 7355
+[4] 7356
+A
+B
+D
+C
+A
+B
+D
+C
+...</pre>
+          <p class="muted">프로세서는 <strong>하나(one processor)</strong>뿐인데도 A·B·C·D 네 프로그램이 <strong>동시에 도는 것처럼</strong> 출력된다!</p>
+        </div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> “물리 CPU가 1개인데 어떻게 여러 프로그램이 동시에 도는가?” → OS가 <strong>시분할(time-sharing)</strong>로 CPU를 잘게 나눠 번갈아 할당하기 때문이다. 이것이 <strong>CPU 가상화</strong>의 직접적 증거다. (출력 순서가 A B C D가 아니라 섞이는 것은 스케줄링 결정 때문 — 4강 이후에서 다룬다.)</div>
+
+      <h2>5. 세 가지 기둥 ① 가상화 — 메모리 <span class="en">Virtualizing Memory</span></h2>
+      <p>물리 메모리(physical memory)는 단순히 <strong>바이트의 배열(an array of bytes)</strong>이다. 프로그램은 모든 자료구조(data structures)를 메모리에 둔다.</p>
+      <ul>
+        <li><strong>Read memory (load):</strong> 데이터를 읽으려면 <strong>주소(address)</strong>를 지정한다.</li>
+        <li><strong>Write memory (store):</strong> 주어진 주소에 쓸 데이터(data)를 지정한다.</li>
+      </ul>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Address</th><th>Contents (예시)</th></tr></thead>
+          <tbody>
+            <tr><td class="c mono">0</td><td class="mono">01010011</td></tr>
+            <tr><td class="c mono">1</td><td class="mono">01110101</td></tr>
+            <tr><td class="c mono">2</td><td class="mono">01110011</td></tr>
+            <tr><td class="c mono">3</td><td class="mono">01100001</td></tr>
+            <tr><td class="c mono">4</td><td class="mono">01101110</td></tr>
+            <tr><td class="c mono">⋮</td><td class="mono">⋮</td></tr>
+            <tr><td class="c mono">n-1</td><td class="mono">01000011</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>5.1 예제 코드 mem.c <span class="en">A Program That Accesses Memory</span></h3>
+      <pre class="code"><span class="ln">1</span><span class="cmt">#include &lt;unistd.h&gt;</span>
+<span class="ln">2</span><span class="cmt">#include &lt;stdio.h&gt;</span>
+<span class="ln">3</span><span class="cmt">#include &lt;stdlib.h&gt;</span>
+<span class="ln">4</span><span class="cmt">#include "common.h"</span>
+<span class="ln">5</span>
+<span class="ln">6</span><span class="kw">int</span>
+<span class="ln">7</span><span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[])
+<span class="ln">8</span>{
+<span class="ln">9</span>    <span class="kw">int</span> *p = <span class="fn">malloc</span>(<span class="kw">sizeof</span>(<span class="kw">int</span>));  <span class="cmt">// a1: 메모리 할당</span>
+<span class="ln">10</span>    <span class="fn">assert</span>(p != <span class="num">NULL</span>);
+<span class="ln">11</span>    <span class="fn">printf</span>(<span class="str">"(%d) address of p: %08x\n"</span>,
+<span class="ln">12</span>           <span class="fn">getpid</span>(), (<span class="kw">unsigned</span>) p);  <span class="cmt">// a2: 메모리 주소 출력</span>
+<span class="ln">13</span>    *p = <span class="num">0</span>;  <span class="cmt">// a3: 첫 슬롯에 0 저장</span>
+<span class="ln">14</span>    <span class="kw">while</span> (<span class="num">1</span>) {
+<span class="ln">15</span>        <span class="fn">Spin</span>(<span class="num">1</span>);
+<span class="ln">16</span>        *p = *p + <span class="num">1</span>;
+<span class="ln">17</span>        <span class="fn">printf</span>(<span class="str">"(%d) p: %d\n"</span>, <span class="fn">getpid</span>(), *p);  <span class="cmt">// a4</span>
+<span class="ln">18</span>    }
+<span class="ln">19</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">20</span>}</pre>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <h4>출력 ① — 한 번 실행</h4>
+          <pre class="code"><span class="cmt">prompt&gt; ./mem</span>
+(2134) memory address of p: 00200000
+(2134) p: 1
+(2134) p: 2
+(2134) p: 3
+(2134) p: 4
+(2134) p: 5
+^C</pre>
+          <p class="muted">새로 할당된 메모리는 주소 <code>00200000</code>에 있고, 값을 1씩 증가시키며 출력한다.</p>
+        </div>
+        <div class="card">
+          <h4>출력 ② — 두 번 동시에 실행</h4>
+          <pre class="code"><span class="cmt">prompt&gt; ./mem &amp; ./mem &amp;</span>
+[1] 24113
+[2] 24114
+(24113) memory address of p: 00200000
+(24114) memory address of p: 00200000
+(24113) p: 1
+(24114) p: 1
+(24114) p: 2
+(24113) p: 2
+(24113) p: 3
+(24114) p: 3
+...</pre>
+        </div>
+      </div>
+      <div class="callout warn"><span class="h">놀라운 점 — 같은 주소 00200000?!</span> 서로 다른 두 프로세스(PID 24113, 24114)가 <strong>동일한 주소</strong>를 출력하는데도, 값은 <strong>각자 독립적으로(independently)</strong> 1, 2, 3… 증가한다. 마치 각 프로그램이 <strong>자기만의 사적 메모리(own private memory)</strong>를 가진 것 같다.</div>
+
+      <h3>5.2 가상 주소 공간 <span class="en">Virtual Address Space</span></h3>
+      <p>비밀은 이것이다. 각 실행 프로그램은 자기만의 사적 <strong>가상 주소 공간(virtual address space)</strong>에 접근한다.</p>
+      <ul>
+        <li>OS가 각 프로세스의 <strong>주소 공간(address space)을 물리 메모리(physical memory)에 매핑(maps)</strong>한다. 그래서 같은 가상 주소 <code>00200000</code>이 실제로는 서로 다른 물리 위치를 가리킨다.</li>
+        <li>한 프로그램 안의 메모리 참조는 <strong>다른 프로세스의 주소 공간에 영향을 주지 않는다(does not affect)</strong>.</li>
+        <li>물리 메모리는 OS가 관리하는 <strong>공유 자원(shared resource)</strong>이다.</li>
+      </ul>
+      <div class="callout tip"><span class="h">메모리 가상화의 효과</span> ① <strong>편의성</strong>: 프로그래머는 다른 프로세스를 신경 쓰지 않고 깔끔한 주소 공간을 쓴다. ② <strong>보호(protection)/격리(isolation)</strong>: 한 프로세스가 남의 메모리를 망가뜨릴 수 없다.</div>
+
+      <h2>6. 세 가지 기둥 ② 동시성 <span class="en">Concurrency</span></h2>
+      <p><span class="term">동시성(Concurrency)</span> 문제는 OS가 한 번에 <strong>여러 일을 저글링(juggling many things at once)</strong>하면서 생긴다 — 한 프로그램을 돌리다 다음을 돌리고… 이런 식으로.
+         그리고 현대의 <strong>멀티스레드 프로그램(multi-threaded programs)</strong>도 똑같은 동시성 문제를 보인다. 두 프로그램(또는 스레드)이 <strong>공유 자원(shared resource)</strong>에 동시에 접근할 때 문제가 터진다.</p>
+
+      <h3>6.1 예제 코드 thread.c <span class="en">A Multi-threaded Program</span></h3>
+      <pre class="code"><span class="ln">1</span><span class="cmt">#include &lt;stdio.h&gt;</span>
+<span class="ln">2</span><span class="cmt">#include &lt;stdlib.h&gt;</span>
+<span class="ln">3</span><span class="cmt">#include "common.h"</span>
+<span class="ln">4</span>
+<span class="ln">5</span><span class="kw">volatile int</span> counter = <span class="num">0</span>;
+<span class="ln">6</span><span class="kw">int</span> loops;
+<span class="ln">7</span>
+<span class="ln">8</span><span class="kw">void</span> *<span class="fn">worker</span>(<span class="kw">void</span> *arg) {
+<span class="ln">9</span>    <span class="kw">int</span> i;
+<span class="ln">10</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">11</span>        counter++;
+<span class="ln">12</span>    }
+<span class="ln">13</span>    <span class="kw">return</span> <span class="num">NULL</span>;
+<span class="ln">14</span>}
+<span class="ln">15</span>...
+<span class="ln">16</span><span class="kw">int</span>
+<span class="ln">17</span><span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[])
+<span class="ln">18</span>{
+<span class="ln">19</span>    <span class="kw">if</span> (argc != <span class="num">2</span>) {
+<span class="ln">20</span>        <span class="fn">fprintf</span>(stderr, <span class="str">"usage: threads &lt;value&gt;\n"</span>);
+<span class="ln">21</span>        <span class="fn">exit</span>(<span class="num">1</span>);
+<span class="ln">22</span>    }
+<span class="ln">23</span>    loops = <span class="fn">atoi</span>(argv[<span class="num">1</span>]);
+<span class="ln">24</span>    pthread_t p1, p2;
+<span class="ln">25</span>    <span class="fn">printf</span>(<span class="str">"Initial value : %d\n"</span>, counter);
+<span class="ln">26</span>
+<span class="ln">27</span>    <span class="fn">pthread_create</span>(&amp;p1, <span class="num">NULL</span>, worker, <span class="num">NULL</span>);
+<span class="ln">28</span>    <span class="fn">pthread_create</span>(&amp;p2, <span class="num">NULL</span>, worker, <span class="num">NULL</span>);
+<span class="ln">29</span>    <span class="fn">pthread_join</span>(p1, <span class="num">NULL</span>);
+<span class="ln">30</span>    <span class="fn">pthread_join</span>(p2, <span class="num">NULL</span>);
+<span class="ln">31</span>    <span class="fn">printf</span>(<span class="str">"Final value : %d\n"</span>, counter);
+<span class="ln">32</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">33</span>}</pre>
+      <p>메인 프로그램은 <strong>두 개의 스레드(two threads)</strong>를 만든다. <strong>스레드(Thread)</strong>란 같은 메모리 공간(same memory space) 안에서 도는 함수다.
+         각 스레드는 <code>worker()</code> 루틴에서 시작하며, <code>worker()</code>는 공유 변수 <code>counter</code>를 증가시킨다. <code>loops</code>는 각 worker가 counter를 몇 번 증가시킬지를 결정한다.</p>
+
+      <h3>6.2 실행 결과 — 답이 틀린다 <span class="en">huh??</span></h3>
+      <div class="grid cols-2">
+        <div class="card">
+          <h4>loops = 1000 (정상)</h4>
+          <pre class="code"><span class="cmt">prompt&gt; gcc -o thread thread.c -Wall -pthread</span>
+<span class="cmt">prompt&gt; ./thread 1000</span>
+Initial value : 0
+Final value : 2000</pre>
+          <p class="muted">2개 스레드 × 1000 = <strong>2000</strong>. 기대대로다.</p>
+        </div>
+        <div class="card">
+          <h4>loops = 100000 (이상!)</h4>
+          <pre class="code"><span class="cmt">prompt&gt; ./thread 100000</span>
+Initial value : 0
+Final value : 143012 <span class="cmt">// huh??</span>
+<span class="cmt">prompt&gt; ./thread 100000</span>
+Initial value : 0
+Final value : 137298 <span class="cmt">// what the??</span></pre>
+          <p class="muted">기대값은 <strong>200000</strong>인데, 매번 <strong>다르고</strong> 모자란 값이 나온다!</p>
+        </div>
+      </div>
+
+      <h3>6.3 왜 이런 일이? <span class="en">Why is this happening?</span></h3>
+      <p>공유 카운터 하나를 증가시키는 <code>counter++</code>는 사실 <strong>3개의 명령어(three instructions)</strong>로 나뉜다:</p>
+      <ol>
+        <li><strong>Load:</strong> 메모리에서 counter 값을 레지스터(register)로 읽어온다.</li>
+        <li><strong>Increment:</strong> 레지스터에서 1을 더한다.</li>
+        <li><strong>Store:</strong> 그 값을 다시 메모리에 저장한다.</li>
+      </ol>
+      <p>이 세 명령어가 <strong>원자적으로(atomically) 실행되지 않기 때문에</strong> 문제가 생긴다. 두 스레드가 동시에 끼어들면 한쪽의 증가가 묻혀버린다 → <strong>동시성 문제(problem of concurrency) 발생</strong>.</p>
+
+      <figure class="diagram">
+        <svg id="anim1d2" viewBox="0 0 600 230" role="img" aria-label="두 스레드의 load-increment-store 인터리빙으로 증가가 손실됨">
+          <text x="120" y="20" text-anchor="middle" class="dg-text" font-size="13" font-weight="800" fill="var(--ku)">Thread 1</text>
+          <text x="420" y="20" text-anchor="middle" class="dg-text" font-size="13" font-weight="800" fill="var(--note)">Thread 2</text>
+          <text x="300" y="20" text-anchor="middle" class="dg-text" font-size="11">counter (memory)</text>
+          <!-- timeline -->
+          <line x1="300" y1="30" x2="300" y2="210" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="3 3"/>
+          <!-- T1 load -->
+          <rect id="anim1d2_t1load" x="30" y="38" width="180" height="26" rx="5" class="dg-box"/>
+          <text id="anim1d2_t1loadt" x="120" y="55" text-anchor="middle" class="dg-text" font-size="11">load counter (=50) → reg</text>
+          <text id="anim1d2_m1" x="300" y="55" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">50</text>
+          <!-- T1 inc -->
+          <rect id="anim1d2_t1inc" x="30" y="70" width="180" height="26" rx="5" class="dg-box"/>
+          <text id="anim1d2_t1inct" x="120" y="87" text-anchor="middle" class="dg-text" font-size="11">inc reg → 51</text>
+          <text id="anim1d2_m2" x="300" y="87" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">50</text>
+          <!-- interrupt -->
+          <text id="anim1d2_cs" x="300" y="112" text-anchor="middle" class="dg-text" font-size="10" font-style="italic" fill="var(--warn)">↯ context switch</text>
+          <!-- T2 load -->
+          <rect id="anim1d2_t2load" x="330" y="120" width="180" height="26" rx="5" class="dg-accent" opacity="0.55"/>
+          <text id="anim1d2_t2loadt" x="420" y="137" text-anchor="middle" fill="#fff" font-size="11">load counter (=50) → reg</text>
+          <text id="anim1d2_m3" x="300" y="137" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">50</text>
+          <!-- T2 inc+store -->
+          <rect id="anim1d2_t2inc" x="330" y="152" width="180" height="26" rx="5" class="dg-accent" opacity="0.55"/>
+          <text id="anim1d2_t2inct" x="420" y="169" text-anchor="middle" fill="#fff" font-size="11">inc→51, store</text>
+          <text id="anim1d2_m4" x="300" y="169" text-anchor="middle" class="dg-text" font-size="11" font-weight="700" fill="var(--warn)">51</text>
+          <!-- T1 store -->
+          <rect id="anim1d2_t1store" x="30" y="184" width="180" height="26" rx="5" class="dg-box"/>
+          <text id="anim1d2_t1storet" x="120" y="201" text-anchor="middle" class="dg-text" font-size="11">store reg (51) → counter</text>
+          <text id="anim1d2_m5" x="300" y="201" text-anchor="middle" class="dg-text" font-size="11" font-weight="700" fill="var(--warn)">51</text>
+        </svg>
+        <figcaption>그림 5. 두 번 증가했는데 결과는 51(52가 아님)! T1의 store가 T2의 결과를 덮어써서 <strong>한 번의 증가가 손실</strong>된다 — 이것이 비원자성이 부른 동시성 버그다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim1d2P">▶ 동작 보기</button><button class="btn ghost" id="anim1d2R">↺</button></div>
+      <div class="dg-cap" id="anim1d2C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim1d2"); if(!svg) return;
+        var steps=[
+          {ids:["anim1d2_t1load","anim1d2_t1loadt","anim1d2_m1"], cap:"Thread 1이 메모리의 counter(=50)를 자기 레지스터로 load 한다. 메모리 값은 아직 50."},
+          {ids:["anim1d2_t1inc","anim1d2_t1inct","anim1d2_m2"], cap:"Thread 1이 레지스터에서 +1 하여 51을 만든다. 하지만 아직 store 전이라 메모리는 여전히 50."},
+          {ids:["anim1d2_cs"], cap:"여기서 context switch(↯)! Thread 1이 store를 끝내기 전에 CPU가 Thread 2로 넘어간다 — 비원자성(non-atomic)의 핵심 순간."},
+          {ids:["anim1d2_t2load","anim1d2_t2loadt","anim1d2_m3"], cap:"Thread 2가 counter를 load 한다. 메모리는 아직 50이므로 T2도 똑같은 옛 값 50을 읽는다."},
+          {ids:["anim1d2_t2inc","anim1d2_t2inct","anim1d2_m4"], cap:"Thread 2가 +1 하여 51을 만들고 메모리에 store. 메모리 값이 51이 된다."},
+          {ids:["anim1d2_t1store","anim1d2_t1storet","anim1d2_m5"], cap:"이제 T1이 재개되어 자기 값 51을 store. T2의 증가를 덮어써(overwrite) 결과는 52가 아닌 51 — 한 번의 증가가 유실(lost update)됐다."}
+        ];
+        var cap=document.getElementById("anim1d2C"), play=document.getElementById("anim1d2P"), rst=document.getElementById("anim1d2R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <div class="callout exam"><span class="h">시험 포인트</span> <code>counter++</code>는 원자적(atomic)이지 않고 <strong>load → increment → store</strong> 3단계로 쪼개진다. 그 사이 다른 스레드가 끼어들면(interleaving) 갱신이 유실(lost update)되어 최종값이 기대보다 작아진다. 그래서 두 번째 실행마다 값이 달라진다(비결정적, non-deterministic). 이 문제의 해법(lock/synchronization)은 동시성 단원에서 자세히 다룬다.</div>
+
+      <h2>7. 세 가지 기둥 ③ 영속성 <span class="en">Persistence</span></h2>
+      <p><span class="term">DRAM</span> 같은 장치는 값을 <strong>휘발성(volatile)</strong>으로 저장한다 — 전원이 끊기면 사라진다. 데이터를 <strong>영속적으로(persistently)</strong> 저장하려면 <strong>하드웨어와 소프트웨어</strong>가 모두 필요하다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Hardware <small>저장 장치</small></div>
+          <strong>I/O 장치</strong> — 하드 드라이브(hard drive), 솔리드 스테이트 드라이브(solid-state drives, SSDs).</div>
+        <div class="concept"><div class="t">Software <small>File System</small></div>
+          <strong>파일 시스템(File system)</strong> — 디스크를 관리하고(manages the disk), 사용자가 만든 <strong>모든 파일(any files)</strong>을 저장할 책임을 진다.</div>
+      </div>
+
+      <h3>7.1 예제 코드 — 파일 생성 <span class="en">Create /tmp/file</span></h3>
+      <p>문자열 “hello world”를 담은 파일 <code>/tmp/file</code>을 만드는 프로그램이다.</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt">#include &lt;stdio.h&gt;</span>
+<span class="ln">2</span><span class="cmt">#include &lt;unistd.h&gt;</span>
+<span class="ln">3</span><span class="cmt">#include &lt;assert.h&gt;</span>
+<span class="ln">4</span><span class="cmt">#include &lt;fcntl.h&gt;</span>
+<span class="ln">5</span><span class="cmt">#include &lt;sys/types.h&gt;</span>
+<span class="ln">6</span>
+<span class="ln">7</span><span class="kw">int</span>
+<span class="ln">8</span><span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[])
+<span class="ln">9</span>{
+<span class="ln">10</span>    <span class="kw">int</span> fd = <span class="fn">open</span>(<span class="str">"/tmp/file"</span>, O_WRONLY | O_CREAT
+<span class="ln"> </span>                  | O_TRUNC, S_IRWXU);
+<span class="ln">11</span>    <span class="fn">assert</span>(fd &gt; -<span class="num">1</span>);
+<span class="ln">12</span>    <span class="kw">int</span> rc = <span class="fn">write</span>(fd, <span class="str">"hello world\n"</span>, <span class="num">12</span>);
+<span class="ln">13</span>    <span class="fn">assert</span>(rc == <span class="num">12</span>);
+<span class="ln">14</span>    <span class="fn">close</span>(fd);
+<span class="ln">15</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">16</span>}</pre>
+      <p><code>open()</code>, <code>write()</code>, <code>close()</code> <strong>시스템 콜</strong>(§4.1의 “Access devices” 범주)은 OS의 <strong>파일 시스템(file system)</strong> 부분으로 전달(routed)되어 요청을 처리한다. 이 호출들은 라이브러리를 거쳐 USER MODE에서 KERNEL MODE로 진입한다.</p>
+
+      <h3>7.2 OS는 디스크에 쓰기 위해 무엇을 하나 <span class="en">Writing to Disk</span></h3>
+      <ul>
+        <li>이 새 데이터가 디스크의 <strong>어디(where)</strong>에 위치할지 알아낸다.</li>
+        <li>아래의 저장 장치(underlying storage device)에 <strong>I/O 요청(issue I/O)</strong>을 보낸다.</li>
+      </ul>
+      <p>또한 파일 시스템은 <strong>쓰기 도중 시스템 충돌(system crashes during write)</strong>도 처리해야 한다:</p>
+      <ul>
+        <li><strong>Journaling(저널링)</strong> 또는 <strong>copy-on-write(쓰기 시 복사)</strong> 기법을 사용.</li>
+        <li>디스크 쓰기를 <strong>신중히 순서 짓기(carefully ordering writes)</strong>.</li>
+      </ul>
+      <div class="callout note"><span class="h">왜 충돌이 문제인가</span> 파일을 쓰는 도중에 전원이 나가면, 데이터가 절반만 기록되어 파일 시스템이 깨질 수 있다. 저널링/COW는 “언제 멈춰도 일관된 상태(consistent state)로 복구 가능”하게 만든다 — 자세한 건 영속성 단원에서.</div>
+
+      <h2>8. OS 설계 목표 <span class="en">Design Goals</span></h2>
+      <p>지금까지의 기능들을 OS는 그냥 제공하는 게 아니라 <strong>좋은 목표(design goals)</strong>를 만족시키며 제공해야 한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>설계 목표</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Abstraction</strong> (추상화)</td><td>시스템을 편리하고 쓰기 쉽게(convenient and easy to use) 만든다.</td></tr>
+            <tr><td><strong>Performance</strong> (성능)</td><td>OS의 오버헤드를 최소화. 가상화를 <strong>과도한 오버헤드 없이(without excessive overhead)</strong> 제공해야 한다.</td></tr>
+            <tr><td><strong>Protection</strong> (보호)</td><td>응용 간 <strong>격리(isolation)</strong>. 한 프로그램의 나쁜 동작이 다른 프로그램이나 OS 자신을 해치지 못하게 한다.</td></tr>
+            <tr><td><strong>Reliability</strong> (신뢰성)</td><td>OS는 <strong>멈추지 않고(non-stop)</strong> 계속 실행되어야 한다.</td></tr>
+            <tr><td><strong>Other issues</strong></td><td>Energy-efficiency(에너지 효율), Security(보안), Mobility(이동성) 등.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip"><span class="h">한눈 정리</span> 18쪽의 “correctly and efficiently”가 여기서 구체화된다. <strong>correctly</strong> ← protection · reliability, <strong>efficiently</strong> ← performance · energy-efficiency. 그리고 abstraction이 이 모두를 사용자에게 편하게 포장한다.</div>
+
+      <h2>9. 인터랙티브: 세 기둥 &amp; CPU 가상화 데모 <span class="en">Interactive</span></h2>
+      <p>먼저 OS의 세 기둥을 탭으로 복습하고, 그 아래에서 “하나의 CPU가 여러 프로그램을 시분할로 번갈아 도는” 모습을 직접 돌려 보자.</p>
+
+      <div class="tabs">
+        <div class="tab-btns">
+          <button class="tab-btn active">Virtualization</button>
+          <button class="tab-btn">Concurrency</button>
+          <button class="tab-btn">Persistence</button>
+        </div>
+        <div class="tab-panel active">
+          <p><strong>가상화(Virtualization)</strong> — 물리 자원을 가상 형태로 바꾼다.
+             <strong>CPU</strong>: 하나의 물리 CPU를 시분할해 여러 가상 CPU처럼(<code>./cpu A &amp; ./cpu B &amp; ...</code>).
+             <strong>Memory</strong>: 각 프로세스에 사적 가상 주소 공간을 줘서, 서로 다른 프로세스가 같은 주소(<code>00200000</code>)를 안전하게 쓴다.</p>
+        </div>
+        <div class="tab-panel">
+          <p><strong>동시성(Concurrency)</strong> — 여러 일을 한꺼번에 저글링할 때 생기는 문제. 공유 데이터(<code>counter</code>)에 대한 <code>load/inc/store</code>가 원자적이지 않아 갱신이 유실된다. 그래서 <code>./thread 100000</code>이 200000이 아닌 엉뚱한 값을 낸다.</p>
+        </div>
+        <div class="tab-panel">
+          <p><strong>영속성(Persistence)</strong> — DRAM은 휘발성이라 전원이 끊기면 사라진다. 디스크(HDD/SSD)와 파일 시스템(file system)이 <code>open/write/close</code>로 데이터를 영구 저장하며, 충돌 대비로 journaling/copy-on-write를 쓴다.</p>
+        </div>
+      </div>
+
+      <div class="sim" id="cpu-sim">
+        <div class="sim-title">CPU Virtualization Demo — 단일 CPU 시분할</div>
+        <div class="sim-sub">프로세스 <b>A · B · C · D</b>가 하나의 물리 CPU를 <b>타임 슬라이스</b> 단위로 번갈아 차지한다. 현재 실행 중인 프로세스만 한 글자를 출력한다 → 출력은 섞여 보이지만 실제로는 한 번에 하나만 돈다.</div>
+        <div id="cpu-procs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="c-slice">0</div><div class="l">실행한 타임슬라이스</div></div>
+          <div class="stat"><div class="v" id="c-cur" style="color:var(--ku)">—</div><div class="l">지금 CPU 점유</div></div>
+          <div class="stat"><div class="v" id="c-procn">4</div><div class="l">프로세스 수</div></div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="cpu-step">▶ 다음 타임슬라이스</button>
+          <button class="btn ghost" id="cpu-auto">⏩ 자동 실행</button>
+          <button class="btn ghost" id="cpu-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="cpu-log">대기 중… “다음 타임슬라이스”를 눌러 스케줄러를 돌려 보세요. 각 줄은 그 슬라이스 동안 CPU를 차지한 프로세스의 출력입니다.</div>
+      </div>
+      <div class="callout note"><span class="h">관찰 포인트</span> "지금 CPU 점유"는 항상 <strong>딱 하나</strong>다(물리 CPU 1개). 그런데 로그를 보면 A·B·C·D가 빠르게 번갈아 등장 → 사용자에겐 <strong>동시에 도는 것처럼(seemingly at once)</strong> 보인다. 이것이 CPU 가상화의 핵심이다.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>주제</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>OS의 정의</td><td>응용과 하드웨어 사이의 중재자. 하드웨어 사용을 controls &amp; coordinates 하는 kernel.</td></tr>
+            <tr><td>시스템 콜</td><td>사용자가 OS에게 할 일을 지시하는 인터페이스(API·표준 라이브러리). 일반 OS는 수백 개를 export. 범주: run / access memory / access devices. USER→KERNEL 전환의 진입점.</td></tr>
+            <tr><td>추상화</td><td>복잡한 하드웨어를 가려 “쉬움”을 제공. 컴퓨터를 누구나 쓰게 만든 비결.</td></tr>
+            <tr><td>역사</td><td>1G(No OS) → 2G(batch, just a library) → 3G(multiprogramming·time-sharing, 대부분의 개념 등장) → 4G(GUI·mobile·virtualization).</td></tr>
+            <tr><td>가상화 CPU</td><td>1개 물리 CPU를 시분할 → 무한히 많은 vCPU처럼. 여러 프로그램이 동시에 도는 듯.</td></tr>
+            <tr><td>가상화 메모리</td><td>각 프로세스에 사적 가상 주소 공간. 같은 주소라도 서로 다른 물리 위치 → 격리.</td></tr>
+            <tr><td>동시성</td><td>공유 데이터 갱신(load/inc/store)이 비원자적 → 인터리빙 시 갱신 유실. 결과 비결정적.</td></tr>
+            <tr><td>영속성</td><td>DRAM은 휘발성. 파일 시스템이 디스크에 영구 저장, 충돌 대비 journaling/COW.</td></tr>
+            <tr><td>설계 목표</td><td>abstraction · performance · protection · reliability(+ energy/security/mobility). “correctly &amp; efficiently”.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>운영체제를 “응용과 하드웨어 사이의 중재자”로 볼 때, 4계층 그림에서 OS(kernel)가 하는 핵심 역할을 가장 잘 표현한 것은?</div>
+        <button class="opt">하드웨어를 더 비싸게 만든다</button>
+        <button class="opt" data-correct="1">여러 응용·사용자 사이에서 하드웨어 사용을 제어(control)하고 조율(coordinate)한다</button>
+        <button class="opt">사용자가 직접 배선판을 꽂게 돕는다</button>
+        <button class="opt">프로그래밍 언어를 컴파일한다</button>
+        <div class="explain"><span class="h">해설</span> 슬라이드 8쪽 정의 그대로: OS(kernel)는 다양한 applications와 users 사이에서 하드웨어 사용을 “controls and coordinates” 한다. 컴파일은 compiler(응용)의 일이다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>시스템 콜(system call)에 대한 설명으로 옳은 것은?</div>
+        <button class="opt">OS가 사용자에게 무엇을 하라고 지시하는 명령이다</button>
+        <button class="opt">일반적인 OS는 시스템 콜을 단 3개만 export 한다</button>
+        <button class="opt" data-correct="1">사용자/프로그램이 OS에게 할 일을 지시하는 인터페이스이며, OS는 API·표준 라이브러리로 수백 개를 제공한다</button>
+        <button class="opt">하드웨어가 OS를 거치지 않고 직접 호출하는 회로다</button>
+        <div class="explain"><span class="h">해설</span> 시스템 콜은 “users to tell the OS what to do” — 즉 사용자가 OS에게 할 일을 알려 주는 인터페이스다(방향이 반대인 ①은 오답). OS는 API·표준 라이브러리 형태로 인터페이스를 제공하고, 일반적 OS는 <strong>수백 개(a few hundred)</strong>를 export 한다. 대표 범주는 run programs · access memory · access devices.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>2세대(2G) 배치 시스템에서 CPU가 충분히 활용되지 못한(underutilized) 주된 이유는?</div>
+        <button class="opt">진공관이 너무 느려서</button>
+        <button class="opt">GUI 렌더링 부담 때문에</button>
+        <button class="opt" data-correct="1">I/O 병목(bottleneck) 때문에 — 카드 읽기 등 입출력 동안 CPU가 놀았다</button>
+        <button class="opt">가상 메모리가 너무 커서</button>
+        <div class="explain"><span class="h">해설</span> 2G는 한 번에 한 작업(one job at a time)만 돌렸고, I/O가 느려 그동안 CPU가 idle 했다. 이 문제를 풀려고 3G에서 multiprogramming이 등장했다(I/O 중인 작업 대신 다른 작업 실행).</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span><code>./mem &amp; ./mem &amp;</code> 로 두 프로세스를 돌렸더니 둘 다 주소 <code>00200000</code>을 출력하지만 값은 독립적으로 증가했다. 이를 가능하게 하는 메커니즘은?</div>
+        <button class="opt">두 프로세스가 같은 물리 메모리 셀을 공유한다</button>
+        <button class="opt" data-correct="1">각 프로세스가 자기만의 가상 주소 공간을 갖고, OS가 이를 서로 다른 물리 메모리에 매핑한다</button>
+        <button class="opt">malloc이 매번 다른 주소를 반환한다</button>
+        <button class="opt">CPU가 주소를 무작위로 바꾼다</button>
+        <div class="explain"><span class="h">해설</span> 메모리 가상화 덕분에 같은 <em>가상</em> 주소 00200000이 프로세스마다 다른 <em>물리</em> 위치로 매핑된다. 그래서 서로 영향 없이 독립적으로 동작하고, 이는 격리(isolation/protection)도 제공한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span><code>./thread 100000</code> 의 최종값이 200000이 아니라 143012처럼 매번 다른 값이 나오는 근본 원인은?</div>
+        <button class="opt">loops 값이 너무 커서 오버플로가 난다</button>
+        <button class="opt">printf가 값을 잘못 출력한다</button>
+        <button class="opt" data-correct="1"><code>counter++</code>가 load·increment·store 3단계로 비원자적이라, 스레드 인터리빙 시 갱신이 유실된다</button>
+        <button class="opt">스레드가 서로 다른 counter를 본다</button>
+        <div class="explain"><span class="h">해설</span> counter++는 원자적이지 않다. 두 스레드가 같은 옛 값을 load한 뒤 각자 store하면 한 번의 증가가 사라진다(lost update). 그래서 결과가 기대보다 작고 비결정적이다 — 동시성 문제의 전형이다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">6</span>다음 중 OS의 설계 목표(design goal)와 그 의미가 잘못 짝지어진 것은?</div>
+        <button class="opt">Abstraction — 시스템을 편리하고 쓰기 쉽게</button>
+        <button class="opt">Performance — 가상화를 과도한 오버헤드 없이 제공</button>
+        <button class="opt">Protection — 응용 간 격리(isolation)</button>
+        <button class="opt" data-correct="1">Reliability — 전원이 꺼지면 즉시 종료되어야 한다</button>
+        <div class="explain"><span class="h">해설</span> Reliability(신뢰성)는 OS가 <strong>멈추지 않고 계속(non-stop)</strong> 실행되어야 한다는 목표다. “즉시 종료”는 정반대. 나머지 셋은 슬라이드 39쪽과 정확히 일치한다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: “물리 CPU가 하나뿐인데도 여러 프로그램이 동시에 도는 것처럼 보이는 이유”를 시분할(time-sharing)과 가상화(virtualization) 개념을 써서 4문장으로 설명해 보세요.</summary>
+        <div class="ans">
+          OS는 CPU 시간을 짧은 타임 슬라이스(time slice) 단위로 잘게 쪼갠다. 그리고 매 슬라이스마다 한 프로그램에게 CPU를 주고, 다음 슬라이스에는 다른 프로그램으로 빠르게 전환(switch)한다.
+          전환이 충분히 빠르기 때문에 사용자에게는 모든 프로그램이 동시에 진행되는 것처럼 느껴진다. 이렇게 하나의 물리 CPU를 마치 여러 개의 가상 CPU처럼 보이게 하는 것이 바로 <strong>CPU 가상화(virtualizing the CPU)</strong>이며, OS는 그 과정에서 자원 관리자(resource manager)로서 누가 언제 CPU를 쓸지 스케줄링한다.
+        </div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>In the four-layer view, the operating system (kernel) controls and coordinates the use of hardware among various applications and users.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 슬라이드 정의 그대로 OS(kernel)는 여러 응용·사용자 사이에서 하드웨어 사용을 <strong>controls and coordinates</strong> 한다. 사용자 프로그램은 허가 없이 OS에 접근할 수 없다(protection).</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>First-generation (1G, 1945–55) computers ran a small operating system that loaded jobs from punch cards.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 1세대는 진공관(vacuum tubes)과 배선판(plugboards)을 직접 꽂던 시기로 <strong>운영체제도, 고급 언어도, 어셈블리어도 없었다(No OS)</strong>. 배치 시스템은 2세대(2G)에 등장한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>A system call is the interface that lets a user/program tell the OS what to do, and a typical OS exports a few hundred of them.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 시스템 콜은 “users to tell the OS what to do”인 인터페이스이며, OS는 이를 <strong>API·표준 라이브러리(standard library)</strong>로 제공하고 일반적으로 <strong>수백 개(a few hundred)</strong>를 export 한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>When two processes both print address <code>00200000</code> in the <code>mem.c</code> example, it means they are reading and writing the same physical memory cell.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 두 프로세스가 같은 <strong>가상(virtual)</strong> 주소를 출력해도, OS가 각 주소 공간(address space)을 서로 다른 <strong>물리(physical) 메모리</strong>에 매핑하므로 값은 독립적으로 증가한다. 이것이 메모리 가상화의 격리(isolation) 효과다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>The increment operation <code>counter++</code> is a single atomic instruction, so multi-threaded updates are always correct.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> <code>counter++</code>는 <strong>load → increment → store</strong> 3개 명령어로 쪼개지며 원자적(atomic)이 아니다. 스레드 인터리빙 시 갱신이 유실(lost update)되어 결과가 기대보다 작고 비결정적(non-deterministic)이 된다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>The OS turns physical resources into more general, powerful, easy-to-use virtual forms; this is called <span class="blank" data-a="virtualization"></span>, which is why the OS is often called a virtual machine.</li>
+          <li>The three main pillars of an operating system are <span class="blank" data-a="virtualization"></span>, <span class="blank" data-a="concurrency"></span>, and <span class="blank" data-a="persistence"></span>.</li>
+          <li>A system call causes a transition from <span class="blank" data-a="user mode"></span> to <span class="blank" data-a="kernel mode"></span> through the System Call Interface (SCI).</li>
+          <li>The three representative system-call categories are: run programs, access <span class="blank" data-a="memory"></span>, and access <span class="blank" data-a="devices"></span>.</li>
+          <li>Because DRAM stores data in a <span class="blank" data-a="volatile"></span> way, the <span class="blank" data-a="file system"></span> is responsible for storing files persistently on disk.</li>
+          <li>The OS design goal of <span class="blank" data-a="protection"></span> provides isolation so that one misbehaving program cannot harm others or the OS itself.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Explain how the OS virtualizes the CPU. Why does running <code>./cpu A &amp; ./cpu B &amp; ./cpu C &amp; ./cpu D &amp;</code> make four programs appear to run at once on a single physical CPU?</summary>
+        <div class="ans"><strong>모범답안.</strong> CPU 가상화(virtualizing the CPU)란 OS가 하나의 물리 CPU를 <strong>시분할(time-sharing)</strong>로 잘게 쪼개 여러 프로그램에 번갈아 할당하여, 마치 “거의 무한한 수(seemingly infinite)”의 가상 CPU가 있는 것처럼 보이게 하는 것이다. <code>./cpu A &amp; B &amp; C &amp; D</code>를 돌리면 물리 CPU는 1개뿐이지만 OS가 매 순간 한 프로그램에 CPU를 주고 빠르게 전환하므로, A·B·C·D가 동시에 도는 것처럼(seemingly at once) 출력된다. 이때 OS는 누가 언제 CPU를 쓸지 정하는 <strong>자원 관리자(resource manager)</strong> 역할을 한다.
+          <div class="pts"><b>채점 포인트:</b> ① 가상화 정의(물리 자원→가상 형태) ② 시분할(time-sharing)로 번갈아 할당 ③ 물리 CPU 1개라도 동시 실행처럼 보임 ④ OS=자원 관리자(스케줄링)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Using the <code>thread.c</code> example, explain why the final value of a shared counter is often less than expected and non-deterministic.</summary>
+        <div class="ans"><strong>모범답안.</strong> 두 스레드(thread)는 같은 메모리 공간(same memory space)을 공유하며 공유 변수 <code>counter</code>를 증가시킨다. <code>counter++</code>는 사실 <strong>load(메모리→레지스터) → increment(+1) → store(레지스터→메모리)</strong> 3단계로 쪼개지며 원자적(atomic)이지 않다. 한 스레드가 옛 값을 load한 뒤 store하기 전에 다른 스레드가 끼어들어(interleaving) 같은 옛 값을 load·store하면, 한 번의 증가가 덮어써져 유실(lost update)된다. 인터리빙 순서는 실행마다 달라지므로 최종값이 기대값(예: 200000)보다 작고 매번 다른(non-deterministic) 값이 나온다.
+          <div class="pts"><b>채점 포인트:</b> ① 공유 자원에 동시 접근 ② counter++ = load/inc/store 3단계, 비원자적 ③ 인터리빙으로 갱신 유실(lost update) ④ 결과가 기대보다 작고 비결정적</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. List and briefly explain the operating system's design goals.</summary>
+        <div class="ans"><strong>모범답안.</strong> ① <strong>Abstraction(추상화)</strong>: 복잡한 시스템을 편리하고 쓰기 쉽게(convenient and easy to use) 만든다. ② <strong>Performance(성능)</strong>: 가상화 등을 <strong>과도한 오버헤드 없이(without excessive overhead)</strong> 제공해 OS 오버헤드를 최소화한다. ③ <strong>Protection(보호)</strong>: 응용 간 격리(isolation)로 한 프로그램의 나쁜 동작이 다른 프로그램이나 OS 자신을 해치지 못하게 한다. ④ <strong>Reliability(신뢰성)</strong>: OS는 멈추지 않고(non-stop) 계속 실행되어야 한다. 이 밖에 energy-efficiency(에너지 효율)·security(보안)·mobility(이동성) 등도 있다. 결국 “시스템이 <strong>correctly &amp; efficiently</strong> 동작”하도록 보장하는 것이 목표다.
+          <div class="pts"><b>채점 포인트:</b> ① abstraction(편의성) ② performance(오버헤드 최소화) ③ protection(격리) ④ reliability(non-stop), (+ energy/security/mobility) ⑤ correctly &amp; efficiently로 귀결</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: single-CPU time-sharing demo ---- */
+(function () {
+  var procs = ["A", "B", "C", "D"];
+  var holder = document.getElementById("cpu-procs");
+  var log = document.getElementById("cpu-log");
+  if (!holder) return;
+
+  var els = [], slice = 0, cur = -1, timer = null;
+  // round-robin order is fixed; outputs look interleaved across slices
+  procs.forEach(function (name, idx) {
+    var d = document.createElement("div");
+    d.dataset.idx = idx;
+    d.style.cssText = "min-width:78px;text-align:center;padding:10px 8px;border-radius:10px;border:1px solid var(--border);font-family:var(--mono);background:var(--bg-sunken)";
+    d.innerHTML = "proc <b>" + name + "</b><br><span style='color:var(--text-faint);font-size:11px'>ready</span>";
+    holder.appendChild(d); els.push(d);
+  });
+
+  function paint() {
+    els.forEach(function (e, idx) {
+      var label = (idx === cur) ? "RUNNING" : "ready";
+      var color = (idx === cur) ? "var(--tip)" : "var(--text-faint)";
+      e.style.background = (idx === cur) ? "var(--tip-bg)" : "var(--bg-sunken)";
+      e.style.borderColor = (idx === cur) ? "var(--tip)" : "var(--border)";
+      e.querySelector("span").style.color = color;
+      e.querySelector("span").textContent = label;
+    });
+    document.getElementById("c-slice").textContent = slice;
+    document.getElementById("c-cur").textContent = (cur < 0 ? "—" : procs[cur]);
+  }
+
+  function step() {
+    cur = slice % procs.length;     // round-robin scheduler
+    slice++;
+    log.textContent += "\n[slice " + slice + "] CPU → proc " + procs[cur] + "  ⇒ 출력: " + procs[cur];
+    log.scrollTop = log.scrollHeight;
+    paint();
+  }
+
+  function reset() {
+    stopAuto(); slice = 0; cur = -1;
+    log.textContent = "대기 중… “다음 타임슬라이스”를 눌러 스케줄러를 돌려 보세요. 각 줄은 그 슬라이스 동안 CPU를 차지한 프로세스의 출력입니다.";
+    paint();
+  }
+
+  function stopAuto() {
+    if (timer) { clearInterval(timer); timer = null; document.getElementById("cpu-auto").textContent = "⏩ 자동 실행"; }
+  }
+
+  document.getElementById("cpu-step").onclick = step;
+  document.getElementById("cpu-reset").onclick = reset;
+  document.getElementById("cpu-auto").onclick = function () {
+    if (timer) { stopAuto(); return; }
+    this.textContent = "⏸ 정지";
+    timer = setInterval(step, 600);
+  };
+
+  paint();
+})();
+</script>
+</body>
+</html>

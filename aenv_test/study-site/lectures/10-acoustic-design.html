@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Acoustic Design | 건축환경계획</title>
+<link rel="stylesheet" href="../assets/style.css?v=4">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<script>(function(){try{var t=localStorage.getItem("aenv-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="10-acoustic-design">
+<div id="progress-bar"></div>
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">AE</span><span>건축환경계획 <small>· Lec 10</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../10_Acoustic Design.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+      <!-- ===== YOUR CONTENT GOES HERE ===== -->
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 10 · Acoustics</div>
+        <h1>Acoustic Design</h1>
+        <div class="ko">실내 음향 설계 — 잔향·흡음·반사·음향결함·차음, 그리고 강당/극장/사무실 설계</div>
+        <div class="meta">
+          <span class="chip">🔊 잔향시간 \( RT = \tfrac{0.16\,V}{A} \)</span>
+          <span class="chip">🧱 흡음률 α · NRC</span>
+          <span class="chip">🎻 콘서트홀 BR·EDT·ITDG</span>
+          <span class="chip">🛡️ 차음 STC</span>
+          <span class="chip">🏢 사무실 음성 프라이버시</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        실내 음향의 핵심은 <b>잔향시간(RT)</b>을 용도에 맞게 맞추는 것이다. Sabine 식 \( RT = \tfrac{0.16\,V}{A} \)(\( A = \sum S\alpha \))로 잔향을 예측·조정하고, 흡음률(α)·NRC로 마감재를 고른다. 강당·콘서트홀은 <mark>충분한 RT와 좋은 반사</mark>가 필요하고, 에코·플러터에코·집속(focusing)·음향 그림자 같은 <b>음향 결함</b>은 형태와 흡음으로 막는다. 방과 방 사이는 <b>차음(STC)</b>으로, 사무실은 <b>배경소음+흡음</b>으로 음성 프라이버시(AI)를 확보한다.
+      </div>
+
+      <ul class="objectives">
+        <li>잔향(reverberation)과 에코(echo)를 구분하고, 충격응답(impulse) 곡선으로 직접음·초기반사·잔향을 설명할 수 있다.</li>
+        <li>Sabine 식 \( RT = \tfrac{0.16\,V}{A} \)와 \( A = \sum S\alpha \)를 이용해 실의 잔향시간을 직접 계산할 수 있다.</li>
+        <li>실 용도별 최적 잔향시간(음악 vs 음성)과 BR·EDT·ITDG·C80 등 음향 평가지표의 의미를 안다.</li>
+        <li>흡음률(α)·NRC와 대표 마감재의 흡음 특성, 흡음재의 작동 원리(다공질·판/공명형)를 설명할 수 있다.</li>
+        <li>에코·플러터에코·집속·음향그림자 등 음향 결함의 원인과 형태적 대책을 제시할 수 있다.</li>
+        <li>차음(transmission loss·STC·질량법칙)과 충격음 개념을 이해하고 실간 차음 설계를 판단할 수 있다.</li>
+        <li>강당·극장·다목적홀·스튜디오·개방형 사무실의 음향 설계 요점과 배경소음(NC/RC) 기준을 안다.</li>
+      </ul>
+
+      <!-- ============================================================= -->
+      <h2>1. 기초 이론 <span class="en">Basic Theory</span></h2>
+
+      <h3>1.1 충격음 다이어그램과 잔향 <span class="en">Impulse diagram &amp; reverberation</span></h3>
+      <p>실내에서 음원이 짧게 소리를 내면(충격음), 청취자에게는 먼저 <span class="term">직접음(direct sound)</span>이 도달하고, 이어서 벽·천장·바닥에서 여러 번 반사된 <span class="term">반사음(reflected/reverberant sound)</span>이 차례로 도착한다. 음원이 멈춘 뒤에도 이 반사음들이 겹쳐지며 소리가 서서히 줄어드는 현상을 <mark>잔향(reverberation)</mark>이라 한다. 잔향은 "부드럽게 이어지며 감쇠하는 소리"로 들린다.</p>
+
+      <div class="callout note">
+        <span class="h">잔향 vs 에코</span>
+        감쇠가 매끄럽고 연속적이면 <b>잔향</b>, 특정 반사음이 유난히 커서 또렷이 분리되어 들리면(상대적으로 반사음 레벨이 높음) <b>에코(echo)</b>다. 에코는 음향 결함이다(5장 참조).
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 520 260" role="img" aria-label="충격음 응답: 직접음, 초기반사, 잔향이 시간에 따라 감쇠하는 임펄스 다이어그램">
+          <line class="dg-line" x1="50" y1="220" x2="500" y2="220"/>
+          <line class="dg-line" x1="50" y1="220" x2="50" y2="30"/>
+          <text class="dg-text" x="8" y="120" transform="rotate(-90 18,120)">SPL (dB)</text>
+          <text class="dg-text" x="470" y="245">Time →</text>
+          <!-- direct sound -->
+          <line class="dg-accent" x1="80" y1="220" x2="80" y2="55" stroke-width="3"/>
+          <text class="dg-text" x="60" y="48">직접음</text>
+          <!-- early reflections -->
+          <line class="dg-line" x1="120" y1="220" x2="120" y2="95"/>
+          <line class="dg-line" x1="140" y1="220" x2="140" y2="110"/>
+          <line class="dg-line" x1="160" y1="220" x2="160" y2="100"/>
+          <text class="dg-text" x="118" y="88">초기반사</text>
+          <!-- reverberation tail -->
+          <line class="dg-line" x1="200" y1="220" x2="200" y2="140"/>
+          <line class="dg-line" x1="220" y1="220" x2="220" y2="150"/>
+          <line class="dg-line" x1="240" y1="220" x2="240" y2="158"/>
+          <line class="dg-line" x1="260" y1="220" x2="260" y2="168"/>
+          <line class="dg-line" x1="280" y1="220" x2="280" y2="178"/>
+          <line class="dg-line" x1="300" y1="220" x2="300" y2="186"/>
+          <line class="dg-line" x1="320" y1="220" x2="320" y2="194"/>
+          <line class="dg-line" x1="340" y1="220" x2="340" y2="200"/>
+          <line class="dg-line" x1="360" y1="220" x2="360" y2="206"/>
+          <line class="dg-line" x1="380" y1="220" x2="380" y2="210"/>
+          <path class="dg-accent" d="M80 55 Q150 120 380 212" fill="none" stroke-dasharray="5 4"/>
+          <text class="dg-text" x="300" y="120">잔향 (감쇠 꼬리, RT60)</text>
+        </svg>
+        <figcaption>그림 1. 충격음 응답 — 직접음 → 초기반사 → 잔향. 잔향 꼬리가 −60dB까지 떨어지는 시간이 RT60.</figcaption>
+      </figure>
+
+      <h3>1.2 잔향시간 RT와 Sabine 식 <span class="en">Reverberation Time &amp; Sabine's formula</span></h3>
+      <p><span class="term">잔향시간(Reverberation Time, RT 또는 RT60)</span>은 1895년 하버드대 <b>Wallace Sabine</b> 교수가 정의했다. <mark>음원이 멈춘 순간부터 음압레벨이 60dB 감쇠하는 데 걸리는 시간</b></mark>이며, 보통 <b>500Hz</b> 기준으로 표기한다. Sabine 식은 다음과 같다.</p>
+
+      <div class="eqs">\[ \begin{aligned}
+RT &amp;= \dfrac{0.16\,V}{A} \ \ \ [\text{s}] \quad (\text{500Hz 기준, Sabine 식}) \\
+A &amp;= \sum \alpha_i\, S_i \ \ \ [\text{m}^2\cdot\text{sabin} = \text{흡음력}] \\
+V &amp;= \text{실의 체적}\ (\text{m}^3) \\
+A &amp;= \text{실의 총 흡음력}\ (\text{sabins},\ \text{m}^2\text{-sabin}) \\
+\alpha_i &amp;= \text{마감재 } i \text{ 의 흡음률}\ (0\sim 1) \\
+S_i &amp;= \text{마감재 } i \text{ 의 면적}\ (\text{m}^2)
+\end{aligned} \]</div>
+
+      <div class="callout exam">
+        <span class="h">시험 포인트</span>
+        ① RT는 V에 <b>비례</b>, A에 <b>반비례</b> → 방이 크면 잔향↑, 흡음이 많으면 잔향↓.
+        ② 계수 <b>0.16</b>(≈0.161)은 음속·단위에서 나온 상수.
+        ③ "60dB 감쇠"가 RT60의 정의. ④ 흡음력 A는 <b>면적×흡음률의 합</b>(\( A = \sum S\alpha \)).
+      </div>
+
+      <h3>1.3 잔향시간 계산 예제 <span class="en">Worked example</span></h3>
+      <div class="callout tip">
+        <span class="h">예제 — 교실 (12m × 8m × 2.5m, 500Hz)</span>
+        벽 흡음률 α=0.3, 천장 α=0.05, 바닥 α=0.1 일 때 RT를 구하라.
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>표면</th><th>면적 S (m²)</th><th>흡음률 α</th><th>흡음력 Sα (sabin)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>벽 (둘레 2×(12+8)=40m × 높이 2.5m)</td><td>100</td><td>0.30</td><td>30.0</td></tr>
+            <tr><td>천장 (12×8)</td><td>96</td><td>0.05</td><td>4.8</td></tr>
+            <tr><td>바닥 (12×8)</td><td>96</td><td>0.10</td><td>9.6</td></tr>
+            <tr><td><b>합계 A</b></td><td>292</td><td>—</td><td><b>44.4</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="eqs">\[ \begin{aligned}
+V &amp;= 12 \times 8 \times 2.5 = 240\ \text{m}^3 \\
+A &amp;= 30.0 + 4.8 + 9.6 = 44.4\ \text{sabins} \\
+RT &amp;= \dfrac{0.16 \times 240}{44.4} = \dfrac{38.4}{44.4} \approx 0.86\ \text{s} \quad (\text{공실 기준, 500Hz})
+\end{aligned} \]</div>
+      <div class="takeaway"><div class="ico">🎯</div><div>약 <b>0.86초</b> — 음성 위주 교실에 적당한 범위(0.6~1.0s 부근). 재실자가 차면 사람·옷이 흡음을 더해 RT는 더 짧아진다.</div></div>
+
+      <h3>1.4 저주파 잔향과 BR <span class="en">Low-frequency RT &amp; Bass Ratio</span></h3>
+      <p>콘서트홀처럼 음악 연주 공간에서는 <b>저주파의 긴 잔향</b>이 따뜻함(warmth)을 주어 매우 중요하다. 이를 정량화한 것이 <span class="term">BR (Bass Ratio, 저음비)</span>이다.</p>
+      <div class="eqs">\[ \begin{aligned}
+BR &amp;= \dfrac{RT_{125} + RT_{250}}{RT_{500} + RT_{1000}} \\
+\text{권장: } BR &amp;= 1.1 \sim 1.25 \quad (RT \ge 2.2\ \text{s 인 큰 홀}) \\
+BR &amp;= 1.1 \sim 1.45 \quad (RT \le 1.8\ \text{s})
+\end{aligned} \]</div>
+      <div class="callout note"><span class="h">의미</span> \( BR \gt 1 \) 이면 저음의 잔향이 중·고음보다 길다는 뜻 → 풍부하고 따뜻한 음. 너무 크면 탁해진다.</div>
+
+      <h3>1.5 음악홀의 음 전달 경로 <span class="en">Sound transmission path</span></h3>
+      <p>청취자에게 도달하는 소리는 <b>직접음 + 무대반사(stage reflection) + 천장반사 + 측벽반사</b>로 구성된다. 좋은 홀은 직접음만이 아니라 유용한 <b>초기 반사음</b>을 적절히 청중에게 보내 명료도와 풍부함을 동시에 확보한다.</p>
+
+      <!-- ============================================================= -->
+      <h2>2. 실내 음향 설계 인자 <span class="en">Interior acoustic design factors</span></h2>
+
+      <h3>2.1 실내 음향 평가지표 <span class="en">Indoor acoustic evaluation index</span></h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>주관적 느낌</th><th>지표(단위)</th><th>설명</th></tr>
+          </thead>
+          <tbody>
+            <tr><td rowspan="2">잔향감 Reverberance</td><td>RT (s)</td><td>잔향시간</td></tr>
+            <tr><td>EDT (s)</td><td>초기감쇠시간, 주관적 잔향감</td></tr>
+            <tr><td rowspan="2">명료도 Clarity</td><td>C80 (dB)</td><td>음악 명료도</td></tr>
+            <tr><td>D50</td><td>회화(언어) 명료도</td></tr>
+            <tr><td rowspan="2">공간감 Spaciousness</td><td>LF</td><td>측면반사 / 전방향반사 비</td></tr>
+            <tr><td>IACC</td><td>양 귀 신호의 상관도</td></tr>
+            <tr><td>친밀감 Intimacy</td><td>ITDG (ms)</td><td>직접음과 초기반사음의 시간차</td></tr>
+            <tr><td>크기감 Loudness</td><td>G (dB)</td><td>음압레벨(강도)</td></tr>
+            <tr><td>따뜻함 Warmth</td><td>BR</td><td>저주파의 상대적 잔향시간</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>2.2 EDT·명료도·친밀감 <span class="en">EDT, Clarity, ITDG</span></h3>
+      <div class="grid cols-3">
+        <div class="concept"><div class="t">EDT <small>Early Decay Time</small></div>충격응답에서 <b>최대값 −10dB</b>까지 감쇠하는 시간을 6배한 값. 초기반사로 결정되며 공간 <b>형태(geometry)</b>의 영향이 크다. 사람이 느끼는 "주관적 잔향감"에 더 가깝다.</div>
+        <div class="concept"><div class="t">C80 <small>Clarity</small></div>초기 80ms 에너지와 그 이후 에너지의 비.<br>\( C80 = E_{0\text{-}80} - E_{80\text{-}\infty}\ \ [\text{dB}] \)<br>초기 에너지가 크면 음이 또렷(명료)하고, 작으면 풍부(fullness of tone). RT와 <b>반비례</b>.</div>
+        <div class="concept"><div class="t">ITDG <small>Initial Time Delay Gap</small></div>직접음과 첫 반사음의 시간차(ms). <b>작을수록 친밀감↑</b> — 음원이 가까이 있는 듯한 느낌. 작은 홀에서 ITDG가 작아 친밀하다.</div>
+      </div>
+
+      <h3>2.3 공간감·확산 / 따뜻함·광휘 <span class="en">Spaciousness &amp; Brilliance</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">공간감 Spaciousness / ASW</div>음에 둘러싸인("enveloped by") 느낌. 초기 <b>80ms 내의 강한 측면반사</b>가 핵심 인자. 측면반사로 음원 폭이 넓게 느껴지는 정도를 <b>ASW(Apparent Source Width)</b>라 하며 클수록 좋다. 확산은 내부 표면의 <b>질감(texture)</b>에 좌우된다.</div>
+        <div class="concept"><div class="t">광휘 Brilliance</div>고주파 EDT가 너무 짧으면 음이 또렷하지 못하고 광휘가 낮다.<br>\( \tfrac{EDT_{4k}}{EDT_{mid}} \ge 0.8 \) → 광휘 높음<br>\( \tfrac{EDT_{4k}}{EDT_{mid}} \le 0.8 \) → 광휘 낮음</div>
+      </div>
+
+      <!-- ============================================================= -->
+      <h2>3. 흡음과 흡음재 <span class="en">Sound absorption &amp; absorbers</span></h2>
+
+      <h3>3.1 흡음률 α 와 NRC <span class="en">Absorption coefficient &amp; NRC</span></h3>
+      <p><span class="term">흡음률(absorption coefficient, α)</span>은 표면에 입사한 음에너지 중 흡수(투과 포함)되어 되돌아오지 않는 비율로, <b>0(완전 반사)~1(완전 흡음)</b> 사이 값이다. 주파수마다 다르므로 보통 125·250·500·1000·2000·4000Hz 6개 대역으로 표기한다.</p>
+      <p><span class="term">NRC (Noise Reduction Coefficient, 흡음감소계수)</span>는 250·500·1000·2000Hz 네 대역 흡음률의 산술평균을 0.05 단위로 반올림한 단일값으로, 재료의 전반적 흡음력을 한 숫자로 비교할 때 쓴다.</p>
+      <div class="eqs">\[ NRC = \dfrac{\alpha_{250} + \alpha_{500} + \alpha_{1000} + \alpha_{2000}}{4} \quad (\text{0.05 단위 반올림}) \]</div>
+
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>재료 / 마감</th><th>125Hz</th><th>500Hz</th><th>2000Hz</th><th>NRC(대략)</th><th>경향</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>콘크리트(미장)·유리 벽돌</td><td>0.01</td><td>0.02</td><td>0.05</td><td>0.00</td><td>반사성(딱딱)</td></tr>
+            <tr><td>유리(두꺼운 판)</td><td>0.18</td><td>0.04</td><td>0.02</td><td>0.05</td><td>반사성</td></tr>
+            <tr><td>석고보드 1/2", 스터드 위</td><td>0.29</td><td>0.05</td><td>0.07</td><td>0.05</td><td>반사성</td></tr>
+            <tr><td>합판(목재 패널, 배후 공기층)</td><td>0.28</td><td>0.17</td><td>0.10</td><td>0.15</td><td>저음 패널흡음</td></tr>
+            <tr><td>코르크/타일</td><td>0.14</td><td>0.05</td><td>0.05</td><td>0.05</td><td>약한 흡음</td></tr>
+            <tr><td>중량 드레이프(벽에서 띄움, 주름)</td><td>0.07</td><td>0.49</td><td>0.70</td><td>0.55</td><td>다공질·고음 흡음</td></tr>
+            <tr><td>콘크리트 블록(거친 면)</td><td>0.36</td><td>0.31</td><td>0.29</td><td>0.30</td><td>다공질 흡음</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn"><span class="h">주의</span> 다공질 흡음재(드레이프·유리섬유 등)는 <b>고주파에 강하고 저주파에 약하다</b>. 저주파를 잡으려면 <b>판/공명형 흡음기</b>나 두꺼운 배후 공기층이 필요하다.</div>
+
+      <h3>3.2 흡음재의 작동 원리 <span class="en">How absorbers work</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">다공질 흡음재 <small>Porous absorber</small></div>유리섬유·암면·직물처럼 미세한 빈틈이 많은 재료. 음파가 틈을 드나들 때 <b>공기 마찰·점성</b>으로 에너지를 열로 바꾼다. <b>고주파에 효과적</b>, 두께·배후 공기층이 클수록 저주파도 일부 흡수.</div>
+        <div class="concept"><div class="t">판·공명형 흡음기 <small>Panel / resonant absorber</small></div>배후에 공기층을 둔 얇은 판(합판 등)이 입사음에 공진하며 진동, 그 운동에너지를 소산. 또는 구멍 뚫린 판+공동(헬름홀츠 공명)으로 <b>특정 저~중주파</b>를 선택적으로 흡음.</div>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 520 230" role="img" aria-label="다공질 흡음재와 판형 흡음기의 흡음 원리 비교 도식">
+          <!-- porous -->
+          <rect class="dg-box" x="40" y="40" width="40" height="150" fill="var(--ku-soft)"/>
+          <text class="dg-text" x="30" y="210">다공질(섬유)</text>
+          <path class="dg-accent" d="M170 70 L82 90" fill="none" stroke-width="2"/>
+          <path class="dg-line" d="M82 90 L120 100 M82 90 L118 84" fill="none"/>
+          <text class="dg-text" x="120" y="60">입사음 → 마찰로 열 소산</text>
+          <text class="dg-text" x="130" y="120">고주파 흡음 ↑</text>
+          <!-- panel -->
+          <line class="dg-line" x1="430" y1="40" x2="430" y2="190"/>
+          <rect class="dg-box" x="400" y="40" width="10" height="150" fill="var(--ku-soft)"/>
+          <text class="dg-text" x="360" y="210">판 + 공기층</text>
+          <path class="dg-accent" d="M300 80 L398 95" fill="none" stroke-width="2"/>
+          <path class="dg-line" d="M405 60 Q420 115 405 170" fill="none" stroke-dasharray="4 3"/>
+          <text class="dg-text" x="300" y="70">입사음</text>
+          <text class="dg-text" x="320" y="150">판 진동 → 저주파 흡음</text>
+        </svg>
+        <figcaption>그림 2. 다공질 흡음(마찰 소산, 고주파 유리) vs 판형 흡음(공진 진동, 저주파 유리).</figcaption>
+      </figure>
+
+      <!-- ============================================================= -->
+      <h2>4. 실내 음향 설계 <span class="en">Indoor acoustic design</span></h2>
+
+      <h3>4.1 강의·강연 공간의 5대 고려사항 <span class="en">Space for lecture</span></h3>
+      <ol>
+        <li>용도에 맞는 <b>적절한 잔향시간</b> 확보</li>
+        <li><b>음향 결함</b>(에코·플러터에코 등) 제거</li>
+        <li>충분한 <b>음압(sound pressure)</b> 전달</li>
+        <li>실의 <b>배경소음(noise) 최소화</b></li>
+        <li>필요시에만 <b>전기음향 보강(electroacoustic reinforcement)</b> 시스템</li>
+      </ol>
+      <div class="callout tip"><span class="h">경험칙</span> "무대의 화자가 <b>잘 보이면 잘 들린다</b>." 직접음(음과 동작)의 유효 거리는 대략 <b>20m</b>. 강의실은 최원거리 약 25m(80ft), 드라마 극장은 약 20m(65ft) 이내가 권장된다.</div>
+
+      <div class="stats">
+        <div class="stat"><div class="v">0.6–1.0s</div><div class="l">교실·강의실 최적 RT (음성)</div></div>
+        <div class="stat"><div class="v">1.5–2.5s</div><div class="l">음성+음악 겸용 강당</div></div>
+        <div class="stat"><div class="v">1.8–2.2s</div><div class="l">콘서트홀(음악) 권장 RT</div></div>
+        <div class="stat"><div class="v">20m</div><div class="l">직접음 유효거리(음 vs 동작)</div></div>
+      </div>
+
+      <h3>4.2 최적 잔향시간 — 음악 vs 음성 <span class="en">Desirable Reverberation Time</span></h3>
+      <p>최적 RT는 <b>실의 용도와 체적</b>에 따라 다르다. 일반적으로 같은 체적에서 <b>음악용 \( RT \gt \) 음성용 RT</b>이고, 체적이 클수록 최적 RT도 길어진다. 강의·언어 명료도가 중요한 공간은 짧게(흡음↑), 음악의 풍부함이 중요한 공간은 길게(반사↑) 설계한다.</p>
+      <div class="tabs">
+        <div class="tab-btns">
+          <button class="tab-btn active">음성 위주</button>
+          <button class="tab-btn">음악 위주</button>
+          <button class="tab-btn">설계 절차</button>
+        </div>
+        <div class="tab-panel active">
+          <b>음성(speech) 위주</b> — 명료도가 최우선. 짧은 RT(교실 ~0.6–1.0s, 강의실 ~1.0s)로 음절이 겹치지 않게 한다. 흡음 표면을 늘리고 후벽·천장에서의 늦은 반사를 억제. 스튜디오·녹음실은 명료도를 위해 RT를 더 짧게.
+        </div>
+        <div class="tab-panel">
+          <b>음악(music) 위주</b> — 풍부함·따뜻함이 중요. 긴 RT(1.8–2.5s)와 \( BR \gt 1 \)(저음 잔향 길게)을 노린다. 유효한 측면·천장 반사로 공간감(ASW)을 확보. 표면은 반사성으로, 확산을 위해 표면 질감을 준다.
+        </div>
+        <div class="tab-panel">
+          <b>설계 절차</b> ① 용도별 <b>최적 RT 결정</b> → ② 125·500·2000Hz에서 RT 계산 → ③ 저주파는 변동 허용폭이 큼(±, dead space 회피). 목표 곡선의 허용범위(±10~20%) 안에 들도록 마감 흡음을 조정.
+        </div>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 520 250" role="img" aria-label="실 체적 대 최적 잔향시간: 음악용 선이 음성용 선보다 위에 있는 그래프">
+          <line class="dg-line" x1="55" y1="210" x2="500" y2="210"/>
+          <line class="dg-line" x1="55" y1="210" x2="55" y2="25"/>
+          <text class="dg-text" x="10" y="120" transform="rotate(-90 18,120)">최적 RT (s) @500Hz</text>
+          <text class="dg-text" x="380" y="235">실 체적 V (m³, 로그)</text>
+          <line class="dg-accent" x1="70" y1="150" x2="490" y2="60" stroke-width="2.5"/>
+          <text class="dg-text" x="300" y="80">음악용 (For music)</text>
+          <line class="dg-line" x1="70" y1="195" x2="490" y2="120" stroke-width="2.5"/>
+          <text class="dg-text" x="300" y="160">음성용 (For speech)</text>
+          <text class="dg-text" x="60" y="225">300</text>
+          <text class="dg-text" x="240" y="225">3,000</text>
+          <text class="dg-text" x="450" y="225">30,000</text>
+        </svg>
+        <figcaption>그림 3. 체적이 클수록·음악 용도일수록 최적 잔향시간이 길어진다.</figcaption>
+      </figure>
+
+      <h3>4.3 발코니·홀 길이·객석 경사 <span class="en">Balcony, hall length &amp; slope</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">홀 길이·형태</div>연주자–청중 거리를 줄이는 <b>부채꼴(fan shape)</b>이 유리. <b>좌석당 체적이 작을수록</b> 좌석에 전달되는 에너지가 크고, <b>반사면이 넓을수록</b> 소리가 크게 들린다. 발코니 전면은 에코 발생을 고려해 처리(흡음·각도)한다.</div>
+        <div class="concept"><div class="t">객석 경사 Slope</div>객석을 경사지게 하면 직접음의 <b>객석에 의한 흡음(grazing absorption)</b>이 줄어 더 잘 들린다. 경사각이 클수록(가파를수록) 흡음↓. 모든 객석에서 무대 중앙·최저점이 보이도록 하고, 무대는 약간 높이되 보통 <b>1m</b>를 넘지 않게 한다.</div>
+      </div>
+
+      <h3>4.4 천장·배경소음 <span class="en">Ceiling &amp; background noise</span></h3>
+      <p>천장은 <b>반사판</b>으로 활용해 객석 전체에 유용한 반사음을 고르게 분배한다. 평천장보다 <b>경사·꺾인 천장</b>이 유용 반사 면적을 150% 이상 넓힐 수 있다. 공연장 배경소음을 키우는 요인은 ① <b>외부 소음</b>(교통·공사) ② <b>객석 소음</b> ③ <b>공조(HVAC) 소음</b>이다.</p>
+
+      <h3>4.5 극장·영화관·스튜디오·다목적실 <span class="en">Theaters, cinemas, studios</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">드라마 극장 / 다목적홀</div>가장 흔한 형태는 <b>프로시니엄(proscenium)</b> 무대 — 청중이 무대를 액자처럼 본다. 체크리스트: 부지·친밀감·발코니 깊이·체적·객석 경사와 마감·천장·후벽·잔향시간·무대 인클로저·오케스트라 피트·좌석·배경소음·음향보강. 다목적홀은 가동 흡음(커튼/패널)으로 RT를 가변.</div>
+        <div class="concept"><div class="t">영화관 · 스튜디오</div>영화관은 <b>반사면을 최소화</b>해 RT를 낮추고 음의 방향성·위치감을 유지한다. 방송/녹음 스튜디오는 용도별 기준이 다르며, 인접실과의 벽은 <b>긴밀한 조적벽+독립 스터드</b>의 복합벽으로 <b>STC 65 이상</b>의 우수한 차음을 요구한다.</div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트 — 공연장 형태 인자</span>
+        ① 오목한(concave) 벽은 음을 집속시키므로 <b>피한다</b>. ② 마주보는 <b>평행벽</b>은 한쪽에 흡음재를 써 <b>플러터에코</b>를 방지. ③ 극장 체적은 가능한 <b>작게</b>. ④ 배경소음은 <b>NC/RC 25 이하</b>(최대 30 이내).
+      </div>
+
+      <!-- ============================================================= -->
+      <h2>5. 음향 결함(왜곡) <span class="en">Sound distortion / defects</span></h2>
+
+      <h3>5.1 에코 <span class="en">Echo</span></h3>
+      <p>직접음과 반사음의 <b>경로차(시간지연)</b>가 커지면 반사음이 별개의 소리로 또렷이 들리는 <span class="term">에코(echo)</span>가 생긴다. 음속을 약 340m/s로 보면:</p>
+      <div class="eqs">\[ \begin{aligned}
+\text{시간지연} &amp;\le 0.035\ \text{s} \rightarrow \text{에코 없음 (보강 효과, 직접음 강화)} \\
+\text{시간지연} &amp;\gt 0.06\sim 0.07\ \text{s} \rightarrow \text{에코 발생} \\
+0.06\ \text{s} &amp;\rightarrow \text{음은 약 20 m 이동} \\
+0.07\ \text{s} &amp;\rightarrow \text{음은 약 24 m 이동} \\
+\therefore\ &amp;\text{경로차 20 m 이상이면 에코가 생긴다.}
+\end{aligned} \]</div>
+      <div class="callout note"><span class="h">대책</span> 후벽·천장의 늦은 강한 반사를 막기 위해 <b>후벽 깊은 흡음 처리</b>, <b>천장 단면(profile) 수정</b>으로 반사를 청중에게 고르게 분배한다.</div>
+
+      <h3>5.2 플러터 에코 <span class="en">Flutter echo</span></h3>
+      <p>마주보는 두 <b>평행 반사벽</b> 사이에 음에너지가 갇혀 빠르게 왕복하며 "다다다…" 떨리듯 들리는 결함이다. 음원과 벽, 두 평행면 사이에서 잘 생긴다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 520 200" role="img" aria-label="두 평행벽 사이에서 음이 반복 반사되는 플러터 에코 도식">
+          <rect class="dg-box" x="70" y="40" width="14" height="120" fill="var(--ku-soft)"/>
+          <rect class="dg-box" x="430" y="40" width="14" height="120" fill="var(--ku-soft)"/>
+          <text class="dg-text" x="55" y="178">평행벽 1</text>
+          <text class="dg-text" x="420" y="178">평행벽 2</text>
+          <circle class="dg-accent" cx="250" cy="100" r="6"/>
+          <text class="dg-text" x="240" y="85">음원 S</text>
+          <path class="dg-accent" d="M250 100 L430 70" fill="none"/>
+          <path class="dg-line" d="M430 70 L84 80" fill="none" stroke-dasharray="4 3"/>
+          <path class="dg-line" d="M84 80 L444 95" fill="none" stroke-dasharray="4 3"/>
+          <path class="dg-line" d="M444 95 L84 110" fill="none" stroke-dasharray="4 3"/>
+          <path class="dg-line" d="M84 110 L444 125" fill="none" stroke-dasharray="4 3"/>
+          <text class="dg-text" x="180" y="150">반복 반사(왕복) → 떨림</text>
+        </svg>
+        <figcaption>그림 4. 평행벽 사이에 갇혀 왕복하는 플러터 에코. 대책: 한쪽 벽 흡음, 벽 기울이기, 확산체.</figcaption>
+      </figure>
+      <div class="callout warn"><span class="h">대책</span> 평행면을 피해 <b>한쪽 벽을 기울이거나</b>, <b>한쪽에 흡음재</b>를 붙이거나, <b>확산(diffusion) 표면</b>을 둔다.</div>
+
+      <div class="concept">
+        <div class="t">📐 계산 예제 — 평행벽 사이 반사상(image) 거리와 플러터 에코</div>
+        <p><strong>문제.</strong> 음원 S 양쪽에 두 평행 반사벽이 있다(슬라이드 3.46). 벽 1은 S에서 5m, 벽 2는 S에서 10m 떨어져 있다. 음이 두 벽 사이에서 반복 반사될 때 청취자에게 도달하는 가상 음원(반사상)들의 거리를 구하고, 어느 반사상부터 에코로 들리는지 판정하라(음속 ≈ 340m/s).</p>
+        <div class="eqs">\[ \begin{aligned}
+&amp;\text{반사상은 벽에 대한 S의 거울상이 반복 생성된다.} \\
+\text{벽 간격} &amp;= 5 + 10 = 15\ \text{m} \\[4pt]
+&amp;\text{벽1(5m)}\cdot\text{벽2(10m)에서 만들어지는 주요 반사상까지의 경로:} \\
+I_1\ (\text{벽1 1회 반사}) &amp;: 2 \times 5 = 10\ \text{m} \\
+I_2\ (\text{벽2 1회 반사}) &amp;: 2 \times 10 = 20\ \text{m} \\
+I_{12}\ (\text{벽1}\rightarrow\text{벽2}) &amp;: \text{약 } 30\ \text{m} \\
+I_{21}\ (\text{벽2}\rightarrow\text{벽1}) &amp;: \text{약 } 60\ \text{m} \\
+I_{121} / I_{212}\ (\text{3회 반사}) &amp;: \text{약 } 80\ \text{m} \\
+I_{1212} / I_{2121}\ (\text{4회 반사}) &amp;: \text{약 } 120\ \text{m} \\[4pt]
+&amp;\text{에코 판정(경로차 = 반사상 경로 - 직접음 경로):} \\
+\Delta t &amp;= \dfrac{\text{경로차}}{340\ \text{m/s}} \\
+\text{경로차 20 m} &amp;\rightarrow \Delta t \approx 0.059\ \text{s} \rightarrow \text{에코 발생 } (\gt 0.06\text{s 근처}) \\
+\text{경로차 30 m} &amp;\rightarrow \Delta t \approx 0.088\ \text{s} \rightarrow \text{명확한 에코} \\
+\therefore\ &amp;\text{직접음보다 약 20 m 이상 더 돌아온 반사상}(I_2 \text{ 이후})\text{부터 에코로 분리되어 들린다.}
+\end{aligned} \]</div>
+        <p><strong>답.</strong> 반사상 경로는 약 <b>30·60·80·120m</b>로 길어지며, 직접음 대비 경로차 <b>20m(≈0.06s)</b>를 넘는 반사상부터 <b>플러터 에코</b>로 들린다 — 평행벽 간격이 클수록 더 또렷한 떨림이 생긴다.</p>
+      </div>
+
+      <h3>5.3 집속과 음향 그림자 <span class="en">Focusing &amp; Acoustic shadow</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">집속 Focusing</div><b>오목한(concave)</b> 천장·벽·돔은 반사음을 한 점(F, 초점)에 모은다. 초점 근처는 과도하게 크고 다른 곳은 약해져 음의 분포가 불균일 → <b>오목면은 피하거나</b> 확산·흡음 처리.</div>
+        <div class="concept"><div class="t">음향 그림자 Acoustic shadow</div>발코니 아래처럼 직접·반사음이 닿지 못하는 영역에서 소리가 약해진다(dead spot). 발코니 <b>깊이를 제한</b>하고 천장/소핏 단면을 조정해 반사음이 그늘진 좌석까지 들어가게 한다.</div>
+      </div>
+
+      <h3>5.4 반사음의 패턴 제어 <span class="en">Pattern of reflected sound</span></h3>
+      <p>같은 반사판도 <b>곡률과 기울기</b>에 따라 ① 한 점에 모이는 <b>집속(focused)</b> ② 적당히 퍼지는 <b>확산(spread)</b> ③ 넓게 분산되는 <b>광확산(widely diffused)</b>으로 달라진다. 설계에서는 보통 <b>유용한 반사를 객석 전체에 고르게 퍼뜨리는</b> 형태를 노린다.</p>
+
+      <!-- ============================================================= -->
+      <h2>6. 차음·차단 <span class="en">Sound insulation / isolation</span></h2>
+
+      <h3>6.1 투과손실 TL과 질량법칙 <span class="en">Transmission Loss &amp; Mass law</span></h3>
+      <p>벽 한쪽에서 발생한 공기전달음이 반대편으로 새어 나가는 것을 막는 성능이 <span class="term">차음(sound insulation)</span>이다. 정량 지표는 <span class="term">투과손실(Transmission Loss, TL)</span>로, 입사음과 투과음의 음압레벨 차(dB)다. TL이 클수록 차음이 좋다.</p>
+      <div class="eqs">\[ \begin{aligned}
+TL &amp;= 10 \cdot \log_{10}\!\left(\dfrac{1}{\tau}\right) \ \ [\text{dB}] \quad (\tau = \text{투과율}) \\[4pt]
+&amp;\text{질량법칙(mass law, 근사):} \\
+\Delta TL &amp;\approx 6\ \text{dB / (면밀도 2배)} \quad \text{또는} \quad 6\ \text{dB / (주파수 2배)}
+\end{aligned} \]</div>
+      <div class="callout tip"><span class="h">질량법칙(Mass law)</span> 단일벽의 차음은 <b>벽이 무거울수록(면밀도↑)·주파수가 높을수록</b> 좋아진다. 면밀도나 주파수가 <b>2배</b>가 될 때마다 TL은 약 <b>6dB</b> 증가한다. → 저주파 차음이 가장 어렵다.</div>
+
+      <h3>6.2 STC 등급 <span class="en">Sound Transmission Class</span></h3>
+      <p><span class="term">STC (Sound Transmission Class)</span>는 125~4000Hz의 16개 표준 주파수에서 측정한 TL 곡선을 표준 STC 기준곡선과 비교해 매기는 <b>단일 숫자</b> 등급이다(1961년 도입). 벽·바닥·문·창 등 조립체 전체의 <b>공기전달음 차단 성능</b>을 한 숫자로 나타내며, <b>높을수록 차음이 우수</b>하다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>STC</th><th>벽 반대편 큰 말소리의 들림 정도</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>25</td><td>쉽게 알아들음 (Easily understood)</td></tr>
+            <tr><td>30</td><td>대체로 알아들음 (Fairly understood)</td></tr>
+            <tr><td>35</td><td>들리지만 알아듣기 어려움</td></tr>
+            <tr><td>45</td><td>귀 기울여야 겨우 들림</td></tr>
+            <tr><td>48</td><td>거의 들리지 않음</td></tr>
+            <tr><td>50</td><td>들리지 않음 (Inaudible)</td></tr>
+            <tr><td>65+</td><td>스튜디오 인접실 등 고차음 벽 요구 수준</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout note"><span class="h">충격음 vs 공기전달음</span> STC/TL은 <b>공기전달음</b> 기준이다. 바닥에서 발걸음 같은 <b>충격음(impact noise)</b>은 구조를 통해 전달되므로 별도(완충재·뜬바닥·차음매트 등)로 다뤄야 한다.</div>
+
+      <h3>6.3 차음 벽 구성 원리 <span class="en">Isolation construction</span></h3>
+      <p>높은 차음을 얻으려면 ① <b>무겁게</b>(질량법칙) ② <b>이중벽/독립 스터드</b>로 구조적 연결을 끊고(structure-borne 차단) ③ 중공층에 <b>흡음재</b>를 채우며 ④ <b>틈·관통부</b>를 밀실하게 막는다. 인접 시네마/스튜디오 벽은 독립 스터드 복합벽으로 STC 65 이상을 노린다.</p>
+
+      <!-- ============================================================= -->
+      <h2>7. 사무실의 음성 프라이버시 <span class="en">Speech Privacy in Office Spaces</span></h2>
+      <p>개방형 사무실 음향 설계의 핵심은 <b>음성 명료도(speech intelligibility)를 낮춰</b> 옆 공간에서 말의 의미를 알아듣지 못하게 하는 <mark>음성 프라이버시(speech privacy)</mark>다. 이는 <b>적절한 배경소음 + 흡음 천장 + 흡음 칸막이</b>의 조합(이른바 ABC: Absorb·Block·Cover)으로 확보한다.</p>
+      <p>사무실 음성 프라이버시는 <span class="term">AI (Articulation Index, 명료도지수)</span>로 평가한다. 들은 문장에서 <b>알아들을 수 있는 음절 수 / 전체 음절 수</b>의 비로, 낮을수록 프라이버시가 좋다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>AI</th><th>음성 프라이버시 등급</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>0 – 0.05</td><td>매우 좋음 (기밀 프라이버시, confidential)</td></tr>
+            <tr><td>0.05 – 0.15</td><td>좋음 (일반 프라이버시, normal)</td></tr>
+            <tr><td>0.15 – 0.2</td><td>한계 (거의 프라이버시 없음, marginal)</td></tr>
+            <tr><td>\( \gt 0.2 \)</td><td>나쁨 (poor)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip"><span class="h">설계 팁</span> 흡음 천장은 칸막이 위로 넘어오는 반사 경로를 줄여 인접석 도달음을 낮춘다. 적정한 <b>배경소음(masking)</b>은 새어 들어온 말소리를 덮어 명료도를 떨어뜨린다 — 너무 조용한 사무실이 오히려 프라이버시에 불리.</div>
+
+      <!-- ============================================================= -->
+      <h2>8. 잔향시간 계산기 <span class="en">Reverberation Time Simulator</span></h2>
+      <div class="sim">
+        <div class="sim-title">🔊 Sabine 잔향시간 계산기</div>
+        <div class="sim-sub">실 체적 V와 마감(면적 S·평균 흡음률 α)으로 \( RT = \tfrac{0.16\,V}{A} \) (\( A = S\alpha \))를 계산하고, 선택한 용도의 최적 범위와 비교합니다.</div>
+        <div class="controls">
+          <div class="range-row">
+            <label for="rt-vol">실 체적 V</label>
+            <input type="range" id="rt-vol" min="50" max="20000" step="50" value="240">
+            <output id="rt-vol-o">240 m³</output>
+          </div>
+          <div class="range-row">
+            <label for="rt-area">총 표면적 S</label>
+            <input type="range" id="rt-area" min="50" max="8000" step="10" value="292">
+            <output id="rt-area-o">292 m²</output>
+          </div>
+          <div class="range-row">
+            <label for="rt-alpha">평균 흡음률 α</label>
+            <input type="range" id="rt-alpha" min="0.03" max="0.95" step="0.01" value="0.15">
+            <output id="rt-alpha-o">0.15</output>
+          </div>
+          <div class="range-row">
+            <label for="rt-use">용도</label>
+            <select id="rt-use">
+              <option value="speech">교실·강의 (음성) 0.6–1.0s</option>
+              <option value="multi">강당 겸용 1.5–2.5s</option>
+              <option value="music">콘서트홀 (음악) 1.8–2.2s</option>
+              <option value="studio">스튜디오·녹음 0.3–0.6s</option>
+            </select>
+          </div>
+          <button class="btn" id="rt-calc">계산하기</button>
+        </div>
+        <div class="log" id="rt-log" aria-live="polite"></div>
+      </div>
+
+      <!-- ============================================================= -->
+      <h2>9. 복습 퀴즈 <span class="en">Quiz &amp; Review</span></h2>
+
+      <h3>① 객관식</h3>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">1</span>Sabine 식 \( RT = \tfrac{0.16\,V}{A} \)에서 잔향시간 RT는 무엇과 어떤 관계인가?</div>
+        <button class="opt" data-correct="1">체적 V에 비례, 흡음력 A에 반비례</button>
+        <button class="opt">체적 V에 반비례, 흡음력 A에 비례</button>
+        <button class="opt">V와 A 모두에 비례</button>
+        <button class="opt">RT는 V·A와 무관하다</button>
+        <div class="explain"><span class="h">해설</span> \( RT = \tfrac{0.16\,V}{A} \) 이므로 방이 클수록(V↑) 잔향이 길고, 흡음이 많을수록(A↑) 잔향이 짧다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">2</span>잔향시간 RT60의 정의로 옳은 것은?</div>
+        <button class="opt">음이 30dB 감쇠하는 시간</button>
+        <button class="opt" data-correct="1">음원이 멈춘 뒤 음압레벨이 60dB 감쇠하는 시간</button>
+        <button class="opt">직접음이 도달하는 시간</button>
+        <button class="opt">첫 반사음과 직접음의 시간차</button>
+        <div class="explain"><span class="h">해설</span> Sabine이 정의한 RT60은 음원 정지 후 60dB(백만분의 1 에너지) 감쇠까지의 시간이다. ④는 ITDG.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">3</span>마주보는 평행벽 사이에 음이 갇혀 반복 반사되며 떨리듯 들리는 음향 결함은?</div>
+        <button class="opt">집속(focusing)</button>
+        <button class="opt" data-correct="1">플러터 에코(flutter echo)</button>
+        <button class="opt">음향 그림자(acoustic shadow)</button>
+        <button class="opt">잔향(reverberation)</button>
+        <div class="explain"><span class="h">해설</span> 평행 반사면 사이의 반복 반사가 플러터 에코. 대책은 벽 기울이기·한쪽 흡음·확산이다.</div>
+      </div>
+
+      <div class="quiz">
+        <div class="q"><span class="qn">4</span>다공질 흡음재(유리섬유·드레이프 등)의 흡음 특성으로 옳은 것은?</div>
+        <button class="opt" data-correct="1">고주파 흡음에 강하고 저주파에 약하다</button>
+        <button class="opt">저주파에 특히 강하다</button>
+        <button class="opt">모든 주파수에 동일하게 흡음한다</button>
+        <button class="opt">주파수가 높을수록 흡음이 나빠진다</button>
+        <div class="explain"><span class="h">해설</span> 다공질재는 공기 마찰로 흡음하므로 고주파에 효과적. 저주파는 두께·배후 공기층이나 판/공명형 흡음기가 필요하다.</div>
+      </div>
+
+      <div class="quiz tf">
+        <div class="q"><span class="qn">5</span>(O/X) STC 값이 높을수록 벽의 공기전달음 차음 성능이 우수하다.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> 참. STC는 조립체의 공기전달음 차단 성능 단일 등급으로, 높을수록 차음이 좋다(STC 50 ≈ 들리지 않음).</div>
+      </div>
+
+      <div class="quiz tf">
+        <div class="q"><span class="qn">6</span>(O/X) 질량법칙에 따르면 벽의 면밀도가 2배가 될 때 투과손실(TL)은 약 6dB 증가한다.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> 참. 단일벽은 면밀도(또는 주파수)가 2배일 때마다 TL이 약 6dB 늘어 무거울수록·고주파일수록 차음이 좋다.</div>
+      </div>
+
+      <h3>② 빈칸 채우기</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다.</p>
+        <ol>
+          <li>Sabine 잔향식은 <span class="blank" data-a="RT = 0.16·V / A"></span> 이고, 흡음력은 <span class="blank" data-a="A = Σ Sα"></span> 로 구한다.</li>
+          <li>흡음률 α는 0(완전 반사)에서 <span class="blank" data-a="1 (완전 흡음)"></span> 사이 값이며, 네 대역 평균값을 <span class="blank" data-a="NRC"></span> 라 한다.</li>
+          <li>직접음과 첫 반사음의 시간차로 친밀감을 나타내는 지표는 <span class="blank" data-a="ITDG"></span> 이다.</li>
+          <li>저주파의 상대적 잔향시간을 나타내 따뜻함과 관련된 지표는 <span class="blank" data-a="BR (Bass Ratio)"></span> 이다.</li>
+          <li>경로차가 약 <span class="blank" data-a="20m"></span> 이상이면 반사음이 분리되어 <span class="blank" data-a="에코(echo)"></span> 가 발생한다.</li>
+          <li>벽·바닥의 공기전달음 차음 등급을 단일 숫자로 나타낸 것이 <span class="blank" data-a="STC"></span> 이고, 사무실 음성 프라이버시는 <span class="blank" data-a="AI (Articulation Index)"></span> 로 평가한다.</li>
+        </ol>
+      </div>
+
+      <h3>③ 서술형</h3>
+      <details class="reveal">
+        <summary>1. 잔향(reverberation)과 에코(echo)의 차이를 충격응답 관점에서 설명하라.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 충격음 이후 청취자에게는 직접음 → 초기반사 → 다수 반사음이 차례로 도착한다. 이 반사음들이 매끄럽고 연속적으로 겹쳐지며 서서히 감쇠하는 것이 <b>잔향</b>이며, RT60으로 정량화한다. 반면 특정 반사음의 레벨이 상대적으로 높아 직접음과 <b>시간차 약 0.06s(경로차 20m) 이상</b>으로 또렷이 분리되어 들리면 <b>에코</b>이며, 이는 명료도를 해치는 음향 결함이다.
+          <div class="pts"><b>채점 포인트:</b> ① 직접음·초기반사·잔향 순서 ② 잔향=연속 감쇠/RT60 정의 ③ 에코=분리된 강한 반사, 경로차 20m·0.06s 기준 ④ 에코는 결함</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. 음성용 공간과 음악용 공간의 최적 잔향시간 설계 방향을 흡음·반사·BR 관점에서 비교하라.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 음성 공간은 <b>명료도</b>가 최우선이므로 짧은 RT(교실 ~0.6–1.0s)를 위해 흡음 표면을 늘리고 늦은 반사를 억제한다. 음악 공간은 <b>풍부함·따뜻함</b>이 중요해 긴 RT(1.8–2.5s)와 반사성 표면, 유용한 측면·천장 반사로 공간감(ASW)을 확보하고, 저음 잔향이 길도록 <b>\( BR \gt 1 \)</b>(1.1–1.45)을 노린다. 같은 체적이면 음악용 \( RT \gt \) 음성용 RT이며, 체적이 클수록 최적 RT도 길어진다.
+          <div class="pts"><b>채점 포인트:</b> ① 음성=짧은 RT·흡음↑·명료도 ② 음악=긴 RT·반사↑·공간감 ③ \( BR \gt 1 \)로 따뜻함 ④ 음악 \( RT \gt \) 음성 RT, 체적 클수록 RT↑</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. 개방형 사무실에서 음성 프라이버시를 확보하는 방법(ABC)과 AI 지표의 의미를 설명하라.</summary>
+        <div class="ans">
+          <strong>모범답안.</strong> 음성 프라이버시는 옆 자리에서 말의 의미를 알아듣지 못하게 명료도를 낮추는 것이다. ① <b>흡음(Absorb)</b> 천장으로 칸막이 위 반사 경로를 줄이고, ② 흡음 <b>칸막이(Block)</b>로 직접 도달음을 차단하며, ③ 적정한 <b>배경소음(Cover/masking)</b>으로 새어든 말소리를 덮는다. 평가지표 <b>AI(Articulation Index)</b>는 인접 공간에서 알아들을 수 있는 음절 수/전체 음절 수의 비로, <b>0–0.05면 기밀 수준, 0.2 초과면 나쁨</b>이다(낮을수록 좋음).
+          <div class="pts"><b>채점 포인트:</b> ① 명료도 낮추기 목표 ② 흡음천장+흡음칸막이+배경소음(ABC) ③ AI=알아듣는 음절/전체 음절 비 ④ 낮을수록 프라이버시 우수</div>
+        </div>
+      </details>
+
+      <div class="complete-row"><input type="checkbox" id="mark-complete"><label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label></div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+<script defer src="../assets/katex/katex.min.js"></script>
+<script defer src="../assets/katex/contrib/auto-render.min.js"></script>
+<script defer src="../assets/app.js?v=4"></script>
+<script>
+(function(){
+  var vol = document.getElementById("rt-vol");
+  var area = document.getElementById("rt-area");
+  var alpha = document.getElementById("rt-alpha");
+  var use = document.getElementById("rt-use");
+  var btn = document.getElementById("rt-calc");
+  var log = document.getElementById("rt-log");
+  if(!vol || !area || !alpha || !use || !btn || !log) return;
+
+  var volO = document.getElementById("rt-vol-o");
+  var areaO = document.getElementById("rt-area-o");
+  var alphaO = document.getElementById("rt-alpha-o");
+
+  var ranges = {
+    speech: {lo:0.6, hi:1.0, name:"교실·강의 (음성)"},
+    multi:  {lo:1.5, hi:2.5, name:"강당 겸용"},
+    music:  {lo:1.8, hi:2.2, name:"콘서트홀 (음악)"},
+    studio: {lo:0.3, hi:0.6, name:"스튜디오·녹음"}
+  };
+
+  function syncLabels(){
+    volO.textContent = (+vol.value) + " m³";
+    areaO.textContent = (+area.value) + " m²";
+    alphaO.textContent = (+alpha.value).toFixed(2);
+  }
+
+  function calc(){
+    var V = +vol.value, S = +area.value, a = +alpha.value;
+    var A = S * a;                 // 총 흡음력 (sabins)
+    var RT = 0.16 * V / A;         // Sabine
+    var r = ranges[use.value];
+    var verdict, icon;
+    if (RT < r.lo){ verdict = "최적보다 짧음 — 흡음을 줄이거나(반사 표면↑) 체적을 키워 RT를 늘리세요."; icon="⬇️"; }
+    else if (RT > r.hi){ verdict = "최적보다 김 — 흡음재를 추가해(α↑/면적↑) RT를 줄이세요."; icon="⬆️"; }
+    else { verdict = "최적 범위 안 — 적합합니다."; icon="✅"; }
+
+    log.innerHTML =
+      "<div><b>입력</b> V=" + V + " m³, S=" + S + " m², 평균 α=" + a.toFixed(2) + "</div>" +
+      "<div><b>흡음력</b> A = S·α = " + S + " × " + a.toFixed(2) + " = <b>" + A.toFixed(1) + "</b> sabins</div>" +
+      "<div><b>잔향시간</b> RT = 0.16·V/A = 0.16 × " + V + " / " + A.toFixed(1) + " = <b>" + RT.toFixed(2) + " s</b></div>" +
+      "<div><b>용도</b> " + r.name + " (최적 " + r.lo + "–" + r.hi + " s)</div>" +
+      "<div>" + icon + " " + verdict + "</div>";
+  }
+
+  [vol, area, alpha].forEach(function(el){
+    el.addEventListener("input", function(){ syncLabels(); });
+  });
+  btn.addEventListener("click", calc);
+  use.addEventListener("change", calc);
+  syncLabels();
+  calc();
+})();
+</script>
+</body>
+</html>

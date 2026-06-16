@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>19. Condition Variables | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="19-condition-variables">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 19</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../19_Condition Variables.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 19 · Concurrency</div>
+        <h1>Condition Variables</h1>
+        <div class="ko">조건 변수 — 어떤 조건이 참이 될 때까지 잠들고, 깨우기</div>
+        <div class="meta">
+          <span class="chip">wait / signal</span>
+          <span class="chip">생산자-소비자 (bounded buffer)</span>
+          <span class="chip">while &gt; if</span>
+          <span class="chip">Mesa semantics</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        스레드가 “어떤 조건이 참이 될 때까지” 기다려야 할 때, 바쁘게 도는(spin) 대신
+        <span class="term">condition variable</span>(조건 변수)에 <strong>wait()</strong>로 잠들었다가
+        다른 스레드의 <strong>signal()</strong>로 깨어난다. 올바른 조건 변수 사용의 3대 규칙은
+        <strong>① 상태 변수(state variable)를 둘 것 ② lock을 잡은 채로 wait/signal 할 것
+        ③ 조건은 항상 <code>while</code>로 다시 검사할 것</strong>이다.
+      </div>
+
+      <ul class="objectives">
+        <li>spin 기반 대기가 왜 나쁜지, 조건 변수가 이를 어떻게 해결하는지 설명할 수 있다.</li>
+        <li><code>pthread_cond_wait()</code>가 lock을 풀고 잠들었다가 깨어나며 lock을 다시 잡는 과정을 추적할 수 있다.</li>
+        <li>상태 변수 <code>done</code>이 없을 때, 그리고 <code>if</code>로 검사할 때 생기는 race condition을 설명할 수 있다.</li>
+        <li>생산자-소비자 문제를 단일 CV → while → 두 개의 CV로 발전시키며 각 버그를 짚을 수 있다.</li>
+        <li>Mesa semantics가 “항상 <code>while</code>로 재검사”를 요구하는 이유를 말할 수 있다.</li>
+      </ul>
+
+      <h2>1. 왜 조건 변수가 필요한가 <span class="en">Why Condition Variables</span></h2>
+      <p>동시성 프로그래밍에서는 스레드가 <strong>계속 진행하기 전에 어떤 조건(condition)이 참인지 검사</strong>하고 싶은 경우가 많다.
+         대표적인 예가 <span class="term">join()</span>이다. 부모 스레드가 자식 스레드의 작업이 <em>끝났는지(completed)</em>를 확인한 뒤 계속 진행하고 싶은 상황이다.</p>
+
+      <h3>1.1 우리가 원하는 출력 <span class="en">Goal</span></h3>
+      <p>부모가 자식을 만들고, 자식이 끝나기를 기다린 뒤 종료하는 프로그램을 생각하자. 우리가 보고 싶은 출력은 항상 다음과 같아야 한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt"># 우리가 보고 싶은 출력 (순서가 보장되어야 함)</span>
+<span class="ln">2</span>parent: begin
+<span class="ln">3</span>child
+<span class="ln">4</span>parent: end</pre>
+      <p>즉 부모는 <code>parent: begin</code>을 찍고 자식을 만든 뒤, <strong>자식이 <code>child</code>를 찍을 때까지 반드시 기다렸다가</strong> <code>parent: end</code>를 찍어야 한다.</p>
+
+      <h3>1.2 첫 번째 시도: spin 기반 대기 <span class="en">Spin-Based Approach</span></h3>
+      <p>가장 단순한 방법은 공유 변수 <code>done</code>을 두고 부모가 <code>done</code>이 1이 될 때까지 <strong>바쁘게 도는(spin)</strong> 것이다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">volatile</span> <span class="kw">int</span> done = <span class="num">0</span>;
+<span class="ln">2</span>
+<span class="ln">3</span><span class="kw">void</span> *<span class="fn">child</span>(<span class="kw">void</span> *arg) {
+<span class="ln">4</span>    <span class="fn">printf</span>(<span class="str">"child\n"</span>);
+<span class="ln">5</span>    done = <span class="num">1</span>;
+<span class="ln">6</span>    <span class="kw">return</span> NULL;
+<span class="ln">7</span>}
+<span class="ln">8</span>
+<span class="ln">9</span><span class="kw">int</span> <span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[]) {
+<span class="ln">10</span>    <span class="fn">printf</span>(<span class="str">"parent: begin\n"</span>);
+<span class="ln">11</span>    pthread_t c;
+<span class="ln">12</span>    <span class="fn">pthread_create</span>(&amp;c, NULL, child, NULL); <span class="cmt">// create child</span>
+<span class="ln">13</span>    <span class="kw">while</span> (done == <span class="num">0</span>)
+<span class="ln">14</span>        ;  <span class="cmt">// spin</span>
+<span class="ln">15</span>    <span class="fn">printf</span>(<span class="str">"parent: end\n"</span>);
+<span class="ln">16</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">17</span>}</pre>
+      <div class="callout warn"><span class="h">왜 나쁜가</span> 이 방식은 정확성은 있지만 <strong>엄청나게 비효율적(hugely inefficient)</strong>이다. 부모는 자식이 끝날 때까지 CPU를 한 톨도 양보하지 않고 무한히 돌면서 <strong>CPU 시간을 낭비(wastes CPU time)</strong>한다. 우리가 원하는 것은 “할 일이 없으면 잠들고, 일이 생기면 깨어나는” 방식이다.</div>
+
+      <h2>2. 조건 변수의 정의와 동작 <span class="en">Definition and Routines</span></h2>
+      <p>조건 변수에는 두 가지 핵심 연산이 있다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Waiting <small>조건 위에서 기다리기</small></div>
+          실행 상태가 원하는 대로가 아닐 때, 스레드가 자기 자신을 올려놓는 <strong>명시적 큐(explicit queue)</strong>. 여기에 들어간 스레드는 잠든다.</div>
+        <div class="concept"><div class="t">Signaling <small>조건 위에서 깨우기</small></div>
+          다른 스레드가 <em>그 상태를 바꿀 때(when it changes said state)</em>, 큐에서 기다리는 스레드 중 하나를 깨워 계속 진행하게 한다.</div>
+      </div>
+
+      <h3>2.1 POSIX API <span class="en">The POSIX Calls</span></h3>
+      <p>조건 변수는 <code>pthread_cond_t</code> 타입으로 선언하며 <strong>적절한 초기화(proper initialization)가 필요</strong>하다.</p>
+      <pre class="code"><span class="ln">1</span>pthread_cond_t c;   <span class="cmt">// 선언 (초기화 필요)</span>
+<span class="ln">2</span>
+<span class="ln">3</span><span class="fn">pthread_cond_wait</span>(pthread_cond_t *c, pthread_mutex_t *m);  <span class="cmt">// wait()</span>
+<span class="ln">4</span><span class="fn">pthread_cond_signal</span>(pthread_cond_t *c);                    <span class="cmt">// signal()</span></pre>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">wait() <small>잠들기</small></div>
+          <strong>mutex를 인자로 받는다.</strong> wait() 호출 시 <strong>이미 lock을 잡고 있다고 가정</strong>한다. wait()는 ① 들고 있던 <strong>lock을 풀고(release)</strong> ② 호출 스레드를 <strong>잠재운다(sleep)</strong>. 나중에 깨어나면 ③ <strong>lock을 다시 잡고(re-acquire)</strong> 반환한다.</div>
+        <div class="concept"><div class="t">signal() <small>깨우기</small></div>
+          조건 변수에서 기다리는 스레드가 있으면 그중 <strong>하나(single thread)</strong>를 깨운다. 기다리는 스레드가 없으면 아무 일도 일어나지 않는다.</div>
+      </div>
+      <div class="callout note"><span class="h">왜 wait()가 lock을 인자로 받을까?</span> wait()가 “lock 풀기 + 잠들기”를 <strong>원자적으로(atomically)</strong> 수행하기 위해서다. 만약 두 동작이 분리되어 있으면, lock을 푼 직후·잠들기 직전에 끼어든 다른 스레드가 signal()을 보내버려 영원히 깨지 못하는 경쟁이 생긴다(이른바 wakeup/waiting race).</div>
+
+      <h2>3. join 구현: 조건 변수 사용 <span class="en">Parent Waiting for Child</span></h2>
+      <p>이제 spin 대신 조건 변수로 올바르게 구현하자. 핵심은 <strong>① 상태 변수 <code>done</code>, ② lock <code>m</code>, ③ 조건 변수 <code>c</code></strong> 세 가지를 함께 쓰는 것이다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> done = <span class="num">0</span>;
+<span class="ln">2</span>pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+<span class="ln">3</span>pthread_cond_t  c = PTHREAD_COND_INITIALIZER;
+<span class="ln">4</span>
+<span class="ln">5</span><span class="kw">void</span> <span class="fn">thr_exit</span>() {
+<span class="ln">6</span>    <span class="fn">pthread_mutex_lock</span>(&amp;m);
+<span class="ln">7</span>    done = <span class="num">1</span>;
+<span class="ln">8</span>    <span class="fn">pthread_cond_signal</span>(&amp;c);
+<span class="ln">9</span>    <span class="fn">pthread_mutex_unlock</span>(&amp;m);
+<span class="ln">10</span>}
+<span class="ln">11</span>
+<span class="ln">12</span><span class="kw">void</span> *<span class="fn">child</span>(<span class="kw">void</span> *arg) {
+<span class="ln">13</span>    <span class="fn">printf</span>(<span class="str">"child\n"</span>);
+<span class="ln">14</span>    <span class="fn">thr_exit</span>();
+<span class="ln">15</span>    <span class="kw">return</span> NULL;
+<span class="ln">16</span>}
+<span class="ln">17</span>
+<span class="ln">18</span><span class="kw">void</span> <span class="fn">thr_join</span>() {
+<span class="ln">19</span>    <span class="fn">pthread_mutex_lock</span>(&amp;m);
+<span class="ln">20</span>    <span class="kw">while</span> (done == <span class="num">0</span>)
+<span class="ln">21</span>        <span class="fn">pthread_cond_wait</span>(&amp;c, &amp;m);
+<span class="ln">22</span>    <span class="fn">pthread_mutex_unlock</span>(&amp;m);
+<span class="ln">23</span>}</pre>
+      <pre class="code"><span class="ln">25</span><span class="kw">int</span> <span class="fn">main</span>(<span class="kw">int</span> argc, <span class="kw">char</span> *argv[]) {
+<span class="ln">26</span>    <span class="fn">printf</span>(<span class="str">"parent: begin\n"</span>);
+<span class="ln">27</span>    pthread_t p;
+<span class="ln">28</span>    <span class="fn">pthread_create</span>(&amp;p, NULL, child, NULL);
+<span class="ln">29</span>    <span class="fn">thr_join</span>();
+<span class="ln">30</span>    <span class="fn">printf</span>(<span class="str">"parent: end\n"</span>);
+<span class="ln">31</span>    <span class="kw">return</span> <span class="num">0</span>;
+<span class="ln">32</span>}</pre>
+
+      <h3>3.1 두 가지 실행 시나리오 추적 <span class="en">Two Traces</span></h3>
+      <p>조건 변수의 묘미는 <strong>실행 순서가 어떻든 항상 옳게 동작</strong>한다는 데 있다. 두 경우를 모두 따라가 보자.</p>
+      <div class="tabs">
+        <div class="tab-btns">
+          <button class="tab-btn active">시나리오 ① 부모가 먼저 join</button>
+          <button class="tab-btn">시나리오 ② 자식이 먼저 실행</button>
+        </div>
+        <div class="tab-panel active">
+          <ol>
+            <li><strong>Parent:</strong> 자식 스레드를 만들고 자기 자신은 계속 진행. <code>thr_join()</code> 진입.
+              <ul><li>lock 획득(Acquire the lock)</li><li>자식이 끝났는지 검사(<code>done==0</code> → 참)</li><li><code>wait()</code> 호출로 <strong>잠듦</strong> (이때 lock은 자동으로 풀림)</li></ul>
+            </li>
+            <li><strong>Child:</strong> <code>child</code> 출력 후 <code>thr_exit()</code> 호출.
+              <ul><li>lock 획득(Grab the lock)</li><li>상태 변수 <code>done = 1</code> 설정</li><li>부모를 signal → 부모를 깨움</li></ul>
+            </li>
+            <li><strong>Parent:</strong> wait() 안에서 깨어남.
+              <ul><li>lock을 다시 잡고(Re-acquire) <code>thr_join()</code>으로 복귀</li><li>lock을 풀고 <code>main()</code>으로 복귀</li><li><code>parent: end</code> 출력 후 종료</li></ul>
+            </li>
+          </ol>
+        </div>
+        <div class="tab-panel">
+          <ol>
+            <li><strong>Parent:</strong> 자식 스레드를 만들자마자 <strong>context switch</strong>되어 자식이 먼저 실행됨.</li>
+            <li><strong>Child:</strong> <code>child</code> 출력 후 <code>thr_exit()</code> 호출.
+              <ul><li>lock 획득(Grab the lock)</li><li>상태 변수 <code>done = 1</code> 설정</li><li>부모를 signal → 그런데 <strong>기다리는 스레드가 없으므로 그냥 반환(Just return)</strong></li></ul>
+            </li>
+            <li><strong>Parent:</strong> 이제 <code>thr_join()</code> 진입.
+              <ul><li>lock 획득</li><li>자식이 끝났는지 검사: <code>done==1</code> → 이미 끝남!</li><li><s>wait() 호출로 잠듦</s> ← <strong>건너뜀!</strong> (이것이 핵심)</li><li>lock을 풀고 main으로 복귀, <code>parent: end</code> 출력 후 종료</li></ul>
+            </li>
+          </ol>
+          <div class="callout tip"><span class="h">포인트</span> 자식이 먼저 끝나버려도, 부모는 <code>done==1</code>을 보고 <strong>아예 잠들지 않는다.</strong> 그래서 “아무도 안 깨워줘서 영원히 자는” 사태가 없다. 이 안전장치를 만드는 것이 바로 <strong>상태 변수 <code>done</code></strong>이다.</div>
+        </div>
+      </div>
+
+      <h2>4. 두 가지 흔한 실수 <span class="en">Two Common Bugs</span></h2>
+      <p>위 코드가 왜 그렇게 생겼는지는, <strong>빠뜨렸을 때 무슨 일이 벌어지는지</strong>를 봐야 진짜로 이해된다. 두 가지 망가진 구현을 살펴보자.</p>
+
+      <h3>4.1 상태 변수 <code>done</code>을 빼면? <span class="en">No State Variable</span></h3>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">thr_exit</span>() {
+<span class="ln">2</span>    <span class="fn">pthread_mutex_lock</span>(&amp;m);
+<span class="ln">3</span>    <span class="fn">pthread_cond_signal</span>(&amp;c);     <span class="cmt">// done = 1 없음!</span>
+<span class="ln">4</span>    <span class="fn">pthread_mutex_unlock</span>(&amp;m);
+<span class="ln">5</span>}
+<span class="ln">6</span>
+<span class="ln">7</span><span class="kw">void</span> <span class="fn">thr_join</span>() {
+<span class="ln">8</span>    <span class="fn">pthread_mutex_lock</span>(&amp;m);
+<span class="ln">9</span>    <span class="fn">pthread_cond_wait</span>(&amp;c, &amp;m);    <span class="cmt">// 무조건 잠듦!</span>
+<span class="ln">10</span>    <span class="fn">pthread_mutex_unlock</span>(&amp;m);
+<span class="ln">11</span>}</pre>
+      <div class="callout warn"><span class="h">버그: 영원히 잔다</span> <strong>자식이 먼저(immediately) 실행되는 경우</strong>를 상상하자. 자식은 signal을 보내지만, 그 순간 <strong>조건 위에서 자고 있는 스레드가 없다(no thread asleep)</strong>. signal은 그냥 사라진다. 이후 부모가 <code>wait()</code>를 호출하면 잠드는데, <strong>이제 그를 깨워줄 스레드는 영영 없다(No thread will ever wake it)</strong>. 데드록처럼 영구히 멈춘다.</div>
+
+      <h3>4.2 상태 변수는 두되 <code>if</code>로 검사하면? <span class="en">Another Poor Implementation</span></h3>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">thr_exit</span>() {
+<span class="ln">2</span>    done = <span class="num">1</span>;
+<span class="ln">3</span>    <span class="fn">pthread_cond_signal</span>(&amp;c);    <span class="cmt">// lock 없이 (의도적으로 단순화)</span>
+<span class="ln">4</span>}
+<span class="ln">5</span>
+<span class="ln">6</span><span class="kw">void</span> <span class="fn">thr_join</span>() {
+<span class="ln">7</span>    <span class="kw">if</span> (done == <span class="num">0</span>)               <span class="cmt">// while이 아니라 if!</span>
+<span class="ln">8</span>        <span class="fn">pthread_cond_wait</span>(&amp;c);
+<span class="ln">9</span>}</pre>
+      <div class="callout warn"><span class="h">버그: 미묘한 race condition</span>
+        ① 부모가 <code>thr_join()</code> 진입 → <code>done</code> 검사 → 0이므로 잠들기로 결정.
+        ② <strong>그런데 wait()를 호출하기 직전(just before)에 부모가 interrupt</strong>되어 자식이 실행됨.
+        ③ 자식이 <code>done = 1</code>로 바꾸고 signal → 그러나 <strong>아직 아무도 안 자고 있으니 아무도 안 깨어남</strong>.
+        ④ 부모가 다시 실행되면 그제서야 wait()로 잠들고 — <strong>영원히 잔다(sleeps forever)</strong>.</div>
+      <div class="callout note"><span class="h">교훈</span> 그래서 올바른 코드(3절)는 <strong>lock으로 검사·잠들기를 보호</strong>하고, <code>wait()</code>에 lock을 넘겨 “lock 풀기 + 잠들기”를 원자적으로 처리한다. 또한 <code>if</code>가 아니라 <code>while</code>로 검사한다(이유는 7절 Mesa semantics에서).</div>
+
+      <h2>5. 생산자-소비자 문제 <span class="en">Producer / Consumer (Bounded Buffer)</span></h2>
+      <p>조건 변수의 “끝판왕” 응용이 <span class="term">생산자-소비자 문제</span>(Producer/Consumer, 일명 <strong>bounded buffer problem</strong>)다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Producer <small>생산자</small></div>데이터 항목을 <strong>생산(produce)</strong>해서 공유 버퍼(buffer)에 넣고 싶어 한다.</div>
+        <div class="concept"><div class="t">Consumer <small>소비자</small></div>버퍼에서 데이터 항목을 꺼내(grab) 어떤 방식으로든 <strong>소비(consume)</strong>한다.</div>
+      </div>
+
+      <figure class="diagram">
+        <svg id="anim19d1" viewBox="0 0 640 230" role="img" aria-label="생산자가 버퍼에 데이터를 넣고 소비자가 꺼내는 bounded buffer 구조">
+          <!-- Producer label & arrow -->
+          <text id="anim19d1_prod" x="80" y="40" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Producer</text>
+          <line id="anim19d1_pl1" x1="80" y1="50" x2="80" y2="95" class="dg-line" stroke-width="2"/>
+          <line id="anim19d1_pl2" x1="80" y1="95" x2="135" y2="95" class="dg-line" stroke-width="2" marker-end="url(#ar19)"/>
+          <!-- Buffer cells -->
+          <g>
+            <rect id="anim19d1_s0" x="150" y="80" width="58" height="48" class="dg-accent"/>
+            <rect id="anim19d1_s1" x="208" y="80" width="58" height="48" class="dg-accent"/>
+            <rect id="anim19d1_s2" x="266" y="80" width="58" height="48" class="dg-accent"/>
+            <rect id="anim19d1_s3" x="324" y="80" width="58" height="48" class="dg-accent"/>
+            <rect id="anim19d1_e0" x="382" y="80" width="58" height="48" class="dg-box"/>
+            <rect id="anim19d1_e1" x="440" y="80" width="58" height="48" class="dg-box"/>
+            <rect id="anim19d1_e2" x="498" y="80" width="58" height="48" class="dg-box"/>
+          </g>
+          <text id="anim19d1_slotsT" x="353" y="155" text-anchor="middle" class="dg-text" font-size="11" font-style="italic">filled (data) · empty (free) slots</text>
+          <!-- Consumer label & arrow -->
+          <line id="anim19d1_cl1" x1="556" y1="104" x2="600" y2="104" class="dg-line" stroke-width="2"/>
+          <line id="anim19d1_cl2" x1="600" y1="104" x2="600" y2="150" class="dg-line" stroke-width="2" marker-end="url(#ar19)"/>
+          <text id="anim19d1_cons" x="600" y="178" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Consumer</text>
+          <defs><marker id="ar19" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 1. Bounded buffer. 생산자는 빈 칸이 있을 때만 넣고, 소비자는 채워진 칸이 있을 때만 꺼낸다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim19d1P">▶ 동작 보기</button><button class="btn ghost" id="anim19d1R">↺</button></div>
+      <div class="dg-cap" id="anim19d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim19d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim19d1_prod"], cap:"1) 생산자(producer)가 데이터 항목을 하나 생산(produce)한다."},
+          {ids:["anim19d1_prod","anim19d1_pl1","anim19d1_pl2","anim19d1_e0"], cap:"2) 빈 칸(empty/free slot)이 있으므로 생산자가 그 칸에 데이터를 넣는다(put) — 빈 칸이 없으면 생산자는 잠든다."},
+          {ids:["anim19d1_s0","anim19d1_s1","anim19d1_s2","anim19d1_s3","anim19d1_slotsT"], cap:"3) 버퍼(bounded buffer)에 채워진 칸(filled)이 쌓인다 — 이 버퍼는 공유 자원(shared resource)이라 동기화가 필요하다."},
+          {ids:["anim19d1_s0","anim19d1_cl1","anim19d1_cl2","anim19d1_cons"], cap:"4) 소비자(consumer)가 채워진 칸이 있을 때 데이터를 꺼낸다(get) — 채워진 칸이 없으면 소비자는 잠든다."},
+          {ids:["anim19d1_cons"], cap:"5) 소비자가 꺼낸 데이터를 소비(consume)하고, 그 칸은 다시 빈 칸이 되어 생산자가 재사용한다."}
+        ];
+        var cap=document.getElementById("anim19d1C"), play=document.getElementById("anim19d1P"), rst=document.getElementById("anim19d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <div class="callout note"><span class="h">실제 사례</span>
+        <strong>멀티스레드 웹 서버</strong>: 생산자가 HTTP 요청을 작업 큐(work queue)에 넣고, 여러 소비자 스레드가 큐에서 요청을 꺼내 처리한다.
+        <strong>쉘 파이프</strong>: <code>grep foo file.txt | wc -l</code>에서 <code>grep</code>은 생산자, <code>wc</code>는 소비자이고, 둘 사이에는 커널 안의 <strong>bounded buffer</strong>가 있다.
+        bounded buffer는 <strong>공유 자원(shared resource)</strong>이므로 <strong>동기화된 접근(synchronized access)</strong>이 반드시 필요하다.</div>
+
+      <h3>5.1 put / get 루틴 (Version 1) <span class="en">Put and Get</span></h3>
+      <p>먼저 버퍼 칸이 <strong>하나(single buffer)</strong>인 단순 버전. <code>count</code>가 0이면 비어 있고 1이면 차 있다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> buffer;
+<span class="ln">2</span><span class="kw">int</span> count = <span class="num">0</span>;   <span class="cmt">// initially, empty</span>
+<span class="ln">3</span>
+<span class="ln">4</span><span class="kw">void</span> <span class="fn">put</span>(<span class="kw">int</span> value) {
+<span class="ln">5</span>    <span class="fn">assert</span>(count == <span class="num">0</span>);    <span class="cmt">// 비어 있을 때만 넣는다</span>
+<span class="ln">6</span>    count = <span class="num">1</span>;
+<span class="ln">7</span>    buffer = value;
+<span class="ln">8</span>}
+<span class="ln">9</span>
+<span class="ln">10</span><span class="kw">int</span> <span class="fn">get</span>() {
+<span class="ln">11</span>    <span class="fn">assert</span>(count == <span class="num">1</span>);    <span class="cmt">// 차 있을 때만 꺼낸다</span>
+<span class="ln">12</span>    count = <span class="num">0</span>;
+<span class="ln">13</span>    <span class="kw">return</span> buffer;
+<span class="ln">14</span>}</pre>
+      <p>규칙은 단순하다: <strong>버퍼가 비었을 때(count==0)만 put</strong>, <strong>버퍼가 찼을 때(count==1)만 get</strong>. 그리고 생산자·소비자 스레드는 단순히 이 루틴을 반복 호출한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> *<span class="fn">producer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">2</span>    <span class="kw">int</span> i;
+<span class="ln">3</span>    <span class="kw">int</span> loops = (<span class="kw">int</span>) arg;
+<span class="ln">4</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">5</span>        <span class="fn">put</span>(i);
+<span class="ln">6</span>    }
+<span class="ln">7</span>}
+<span class="ln">8</span>
+<span class="ln">9</span><span class="kw">void</span> *<span class="fn">consumer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">10</span>    <span class="kw">int</span> i;
+<span class="ln">11</span>    <span class="kw">while</span> (<span class="num">1</span>) {
+<span class="ln">12</span>        <span class="kw">int</span> tmp = <span class="fn">get</span>();
+<span class="ln">13</span>        <span class="fn">printf</span>(<span class="str">"%d\n"</span>, tmp);
+<span class="ln">14</span>    }
+<span class="ln">15</span>}</pre>
+      <div class="callout warn"><span class="h">이 코드는 동작하지 않는다</span> <strong>상호 배제(mutual exclusion)가 보장되지 않는다.</strong> 두 스레드가 동시에 <code>count</code>/<code>buffer</code>를 건드리면 assert가 깨진다. 또한 버퍼가 차거나 비었을 때 <strong>기다리는(wait) 메커니즘</strong>도 없다. 그래서 조건 변수가 필요하다.</div>
+
+      <h2>6. 단일 CV와 <code>if</code> — 첫 번째 시도 <span class="en">Single CV &amp; if</span></h2>
+      <p>조건 변수 <code>cond</code> 하나와 그에 연결된 lock <code>mutex</code>를 도입한다. 생산자는 버퍼가 차 있으면 기다리고, 소비자는 비어 있으면 기다린다.</p>
+      <pre class="code"><span class="ln">1</span>cond_t cond;
+<span class="ln">2</span>mutex_t mutex;
+<span class="ln">3</span>
+<span class="ln">4</span><span class="kw">void</span> *<span class="fn">producer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">5</span>    <span class="kw">int</span> i;
+<span class="ln">6</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">7</span>        <span class="fn">pthread_mutex_lock</span>(&amp;mutex);          <span class="cmt">// p1</span>
+<span class="ln">8</span>        <span class="kw">if</span> (count == <span class="num">1</span>)                       <span class="cmt">// p2</span>
+<span class="ln">9</span>            <span class="fn">pthread_cond_wait</span>(&amp;cond, &amp;mutex);    <span class="cmt">// p3</span>
+<span class="ln">10</span>        <span class="fn">put</span>(i);                               <span class="cmt">// p4</span>
+<span class="ln">11</span>        <span class="fn">pthread_cond_signal</span>(&amp;cond);          <span class="cmt">// p5</span>
+<span class="ln">12</span>        <span class="fn">pthread_mutex_unlock</span>(&amp;mutex);        <span class="cmt">// p6</span>
+<span class="ln">13</span>    }
+<span class="ln">14</span>}
+<span class="ln">15</span>
+<span class="ln">16</span><span class="kw">void</span> *<span class="fn">consumer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">17</span>    <span class="kw">int</span> i;
+<span class="ln">18</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">19</span>        <span class="fn">pthread_mutex_lock</span>(&amp;mutex);          <span class="cmt">// c1</span>
+<span class="ln">20</span>        <span class="kw">if</span> (count == <span class="num">0</span>)                       <span class="cmt">// c2</span>
+<span class="ln">21</span>            <span class="fn">pthread_cond_wait</span>(&amp;cond, &amp;mutex);    <span class="cmt">// c3</span>
+<span class="ln">22</span>        <span class="kw">int</span> tmp = <span class="fn">get</span>();                     <span class="cmt">// c4</span>
+<span class="ln">23</span>        <span class="fn">pthread_cond_signal</span>(&amp;cond);          <span class="cmt">// c5</span>
+<span class="ln">24</span>        <span class="fn">pthread_mutex_unlock</span>(&amp;mutex);        <span class="cmt">// c6</span>
+<span class="ln">25</span>        <span class="fn">printf</span>(<span class="str">"%d\n"</span>, tmp);
+<span class="ln">26</span>    }
+<span class="ln">27</span>}</pre>
+      <ul>
+        <li><strong>p1–p3:</strong> 생산자는 버퍼가 비기를 기다린다.</li>
+        <li><strong>c1–c3:</strong> 소비자는 버퍼가 차기를 기다린다.</li>
+        <li><strong>생산자 1개 + 소비자 1개</strong>일 때는 이 코드가 잘 동작한다.</li>
+      </ul>
+      <div class="callout warn"><span class="h">하지만…</span> 생산자나 소비자가 <strong>둘 이상(more than one)</strong>이면? 바로 여기서 무너진다.</div>
+
+      <h3>6.1 Broken Solution (Version 1) — 스레드 트레이스 <span class="en">Thread Trace</span></h3>
+      <p>소비자 둘(<i>T<sub>c1</sub></i>, <i>T<sub>c2</sub></i>)과 생산자 하나(<i>T<sub>p</sub></i>)가 있다고 하자. 슬라이드의 트레이스를 요약하면:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>단계</th><th>일어나는 일</th><th class="c">count</th></tr></thead>
+          <tbody>
+            <tr><td><i>T<sub>c1</sub></i> c1→c3</td><td>소비자1이 lock 잡고 count==0 확인 → <strong>sleep</strong> (Nothing to get)</td><td class="c">0</td></tr>
+            <tr><td><i>T<sub>p</sub></i> p1→p4</td><td>생산자가 put → <strong>Buffer now full</strong>, count=1</td><td class="c">1</td></tr>
+            <tr><td><i>T<sub>p</sub></i> p5</td><td>signal → <i>T<sub>c1</sub></i>을 <strong>Ready로 깨움</strong> (아직 실행 전!)</td><td class="c">1</td></tr>
+            <tr><td><i>T<sub>p</sub></i> p1→p2→p3</td><td>생산자가 루프를 또 돌아 count==1 보고 <strong>Buffer full; sleep</strong></td><td class="c">1</td></tr>
+            <tr><td><i>T<sub>c2</sub></i> c1→c4</td><td>소비자2가 <strong>끼어들어(sneaks in)</strong> lock 잡고 데이터를 <strong>가로챔(grabs data)</strong>, count=0</td><td class="c">0</td></tr>
+            <tr><td><i>T<sub>c2</sub></i> c5</td><td>signal → <i>T<sub>p</sub></i>를 깨움</td><td class="c">0</td></tr>
+            <tr><td><i>T<sub>c1</sub></i> 실행</td><td>드디어 <i>T<sub>c1</sub></i>이 깨어나 <strong>c4: get() 시도</strong> → 그런데 버퍼가 비어 있음!</td><td class="c">0</td></tr>
+            <tr><td>💥</td><td><strong>Oh oh! No data</strong> — <code>assert(count==1)</code> 실패</td><td class="c">0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> 문제의 본질: <strong>생산자가 <i>T<sub>c1</sub></i>을 깨운 뒤, 그러나 <i>T<sub>c1</sub></i>이 실제로 실행되기 전에</strong>, 버퍼 상태가 <i>T<sub>c2</sub></i>에 의해 바뀌었다(state changed by T<sub>c2</sub>). 즉 “깨워진 시점의 조건”과 “실제 실행 시점의 조건”이 다를 수 있다.</div>
+
+      <h2>7. Mesa vs Hoare semantics <span class="en">Why while, not if</span></h2>
+      <p>위 버그가 가능한 근본 이유는 시스템이 쓰는 신호 의미론(semantics)에 있다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>구분</th><th>Mesa semantics</th><th>Hoare semantics</th></tr></thead>
+          <tbody>
+            <tr><td>signal의 의미</td><td>대기 스레드를 <strong>Ready 상태로만</strong> 만든다. 깨어난 스레드는 <strong>나중에</strong> 실행된다.</td><td>깨어난 스레드가 <strong>즉시(immediately)</strong> 실행되도록 더 강한 보장을 준다.</td></tr>
+            <tr><td>상태 보장</td><td><strong>보장 없음(no guarantee)</strong> — 깨어나 실행될 때 조건이 여전히 참인지 알 수 없다.</td><td>깨어나 실행되는 순간 <strong>조건이 여전히 참임을 보장</strong>한다.</td></tr>
+            <tr><td>결론</td><td>조건을 <strong>반드시 다시 검사(rechecked)</strong>해야 한다 → <code>while</code> 사용.</td><td>재검사 불필요하지만 <strong>구현이 어렵고 비효율적</strong>이다.</td></tr>
+            <tr><td>현실</td><td><strong>사실상 모든 시스템(virtually every system)</strong>이 채택.</td><td>이론적, 거의 안 쓰임.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip"><span class="h">황금률</span> 거의 모든 시스템이 Mesa semantics이므로 — <strong>조건 변수를 검사할 때는 <code>if</code>가 아니라 항상 <code>while</code>을 써라(always use while loops).</strong> 깨어난 뒤 조건을 다시 검사해서, 만약 아직 만족되지 않았으면 그냥 다시 잠들면 된다.</div>
+
+      <h2>8. 단일 CV와 <code>while</code> — 두 번째 시도 <span class="en">Single CV &amp; while</span></h2>
+      <p>이제 <code>if</code>를 <code>while</code>로 바꾼다. 소비자 <i>T<sub>c1</sub></i>은 깨어나면 공유 변수 상태를 <strong>다시 검사(re-check)</strong>하고, 버퍼가 비어 있으면 그냥 다시 잠든다.</p>
+      <pre class="code"><span class="ln">7</span>        <span class="fn">pthread_mutex_lock</span>(&amp;mutex);          <span class="cmt">// p1</span>
+<span class="ln">8</span>        <span class="kw">while</span> (count == <span class="num">1</span>)                    <span class="cmt">// p2  ← if가 아니라 while!</span>
+<span class="ln">9</span>            <span class="fn">pthread_cond_wait</span>(&amp;cond, &amp;mutex);    <span class="cmt">// p3</span>
+<span class="ln">10</span>        <span class="fn">put</span>(i);                               <span class="cmt">// p4</span>
+<span class="ln">11</span>        <span class="fn">pthread_cond_signal</span>(&amp;cond);          <span class="cmt">// p5</span>
+<span class="ln">12</span>        <span class="fn">pthread_mutex_unlock</span>(&amp;mutex);        <span class="cmt">// p6</span></pre>
+      <pre class="code"><span class="ln">19</span>        <span class="fn">pthread_mutex_lock</span>(&amp;mutex);          <span class="cmt">// c1</span>
+<span class="ln">20</span>        <span class="kw">while</span> (count == <span class="num">0</span>)                    <span class="cmt">// c2  ← while!</span>
+<span class="ln">21</span>            <span class="fn">pthread_cond_wait</span>(&amp;cond, &amp;mutex);    <span class="cmt">// c3</span>
+<span class="ln">22</span>        <span class="kw">int</span> tmp = <span class="fn">get</span>();                     <span class="cmt">// c4</span>
+<span class="ln">23</span>        <span class="fn">pthread_cond_signal</span>(&amp;cond);          <span class="cmt">// c5</span>
+<span class="ln">24</span>        <span class="fn">pthread_mutex_unlock</span>(&amp;mutex);        <span class="cmt">// c6</span></pre>
+      <p><code>while</code> 덕분에 6절의 “No data” 버그는 사라진다. 깨어난 <i>T<sub>c1</sub></i>은 <code>count==0</code>을 다시 보고 안전하게 다시 잠든다. <strong>하지만 이 코드에도 아직 버그가 남아 있다.</strong></p>
+
+      <h3>8.1 Broken Solution (Version 2) — 모두가 잠드는 버그 <span class="en">Everyone Asleep</span></h3>
+      <p>여전히 소비자 둘·생산자 하나. 슬라이드 트레이스의 결말을 따라가면:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>단계</th><th>일어나는 일</th></tr></thead>
+          <tbody>
+            <tr><td><i>T<sub>c1</sub></i>, <i>T<sub>c2</sub></i></td><td>둘 다 버퍼가 비어 있어 차례로 <strong>sleep</strong> (Nothing to get)</td></tr>
+            <tr><td><i>T<sub>p</sub></i></td><td>put으로 <strong>Buffer now full</strong> → signal → <i>T<sub>c1</sub></i>을 <strong>Ready로 깨움</strong>, 이어서 버퍼가 차서 자신은 <strong>sleep</strong></td></tr>
+            <tr><td><i>T<sub>c1</sub></i></td><td>깨어나 조건 재검사(OK) → <strong>데이터를 가져감(grabs data)</strong>, count=0</td></tr>
+            <tr><td><i>T<sub>c1</sub></i> c5</td><td>signal → 그런데 <strong>잘못해서 다른 소비자 <i>T<sub>c2</sub></i>를 깨움(Oops! Woke T<sub>c2</sub>)</strong></td></tr>
+            <tr><td><i>T<sub>c2</sub></i></td><td>깨어나 보니 버퍼가 비어 있음(Nothing to get) → 조건 재검사 후 <strong>다시 sleep</strong></td></tr>
+            <tr><td>💀</td><td>이제 정작 깨어나야 할 <i>T<sub>p</sub></i>(생산자)는 자고 있고, 깨어난 <i>T<sub>c2</sub></i>도 다시 잠듦 → <strong>Everyone asleep…</strong> 영구 정지</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> 원인은 신호의 <strong>방향이 잘못</strong>되었다는 것: 단일 CV에서는 소비자가 signal하면 <strong>다른 소비자</strong>를 깨울 수도 있다. 핵심 교훈 한 문장 —
+        <strong>“소비자는 다른 소비자를 깨우면 안 되고 오직 생산자를 깨워야 하며, 그 반대도 마찬가지다(A consumer should not wake other consumers, only producers, and vice-versa).”</strong></div>
+
+      <h2>9. 두 개의 CV — 올바른 단일 버퍼 해법 <span class="en">Two CVs &amp; while</span></h2>
+      <p>해결책은 조건 변수를 <strong>두 개(two condition variables)</strong>로 나눠 신호의 방향을 정확히 하는 것이다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">empty <small>빈 칸 신호</small></div>생산자는 <code>empty</code>에서 <strong>기다리고(wait)</strong>, 소비자는 <code>empty</code>를 <strong>signal</strong>한다(“이제 빈 칸 생겼어, 생산자 깨어나”).</div>
+        <div class="concept"><div class="t">fill <small>채워짐 신호</small></div>소비자는 <code>fill</code>에서 <strong>기다리고(wait)</strong>, 생산자는 <code>fill</code>을 <strong>signal</strong>한다(“데이터 넣었어, 소비자 깨어나”).</div>
+      </div>
+      <pre class="code"><span class="ln">1</span>cond_t empty, fill;
+<span class="ln">2</span>mutex_t mutex;
+<span class="ln">3</span>
+<span class="ln">4</span><span class="kw">void</span> *<span class="fn">producer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">5</span>    <span class="kw">int</span> i;
+<span class="ln">6</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">7</span>        <span class="fn">pthread_mutex_lock</span>(&amp;mutex);
+<span class="ln">8</span>        <span class="kw">while</span> (count == <span class="num">1</span>)
+<span class="ln">9</span>            <span class="fn">pthread_cond_wait</span>(&amp;empty, &amp;mutex);   <span class="cmt">// 빈 칸을 기다림</span>
+<span class="ln">10</span>        <span class="fn">put</span>(i);
+<span class="ln">11</span>        <span class="fn">pthread_cond_signal</span>(&amp;fill);          <span class="cmt">// 소비자를 깨움</span>
+<span class="ln">12</span>        <span class="fn">pthread_mutex_unlock</span>(&amp;mutex);
+<span class="ln">13</span>    }
+<span class="ln">14</span>}
+<span class="ln">15</span>
+<span class="ln">16</span><span class="kw">void</span> *<span class="fn">consumer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">17</span>    <span class="kw">int</span> i;
+<span class="ln">18</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">19</span>        <span class="fn">pthread_mutex_lock</span>(&amp;mutex);
+<span class="ln">20</span>        <span class="kw">while</span> (count == <span class="num">0</span>)
+<span class="ln">21</span>            <span class="fn">pthread_cond_wait</span>(&amp;fill, &amp;mutex);    <span class="cmt">// 데이터를 기다림</span>
+<span class="ln">22</span>        <span class="kw">int</span> tmp = <span class="fn">get</span>();
+<span class="ln">23</span>        <span class="fn">pthread_cond_signal</span>(&amp;empty);         <span class="cmt">// 생산자를 깨움</span>
+<span class="ln">24</span>        <span class="fn">pthread_mutex_unlock</span>(&amp;mutex);
+<span class="ln">25</span>        <span class="fn">printf</span>(<span class="str">"%d\n"</span>, tmp);
+<span class="ln">26</span>    }
+<span class="ln">27</span>}</pre>
+      <div class="callout tip"><span class="h">왜 이제 옳은가</span> 생산자는 오직 <code>fill</code>을 signal하므로 항상 <strong>소비자만</strong> 깨우고, 소비자는 오직 <code>empty</code>를 signal하므로 항상 <strong>생산자만</strong> 깨운다. “소비자가 소비자를 깨우는” 8절의 사고가 구조적으로 불가능해진다. <code>while</code>까지 함께 써서 Mesa semantics 문제도 막는다.</div>
+
+      <h2>10. 최종 해법 — 다중 버퍼 (원형 버퍼) <span class="en">The Final Solution</span></h2>
+      <p>버퍼 칸이 하나뿐이면 생산과 소비가 번갈아만 일어나 동시성이 낮다. <strong>버퍼 슬롯을 여러 개(MAX개)</strong>로 늘리면 <strong>동시 생산/소비를 허용</strong>하고 <strong>컨텍스트 스위치를 줄여</strong> 효율과 동시성이 모두 올라간다.</p>
+
+      <h3>10.1 원형 버퍼 put / get <span class="en">Circular Buffer</span></h3>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> buffer[MAX];
+<span class="ln">2</span><span class="kw">int</span> fill = <span class="num">0</span>;
+<span class="ln">3</span><span class="kw">int</span> use = <span class="num">0</span>;
+<span class="ln">4</span><span class="kw">int</span> count = <span class="num">0</span>;
+<span class="ln">5</span>
+<span class="ln">6</span><span class="kw">void</span> <span class="fn">put</span>(<span class="kw">int</span> value) {
+<span class="ln">7</span>    buffer[fill] = value;
+<span class="ln">8</span>    fill = (fill + <span class="num">1</span>) % MAX;   <span class="cmt">// 원형으로 한 칸 전진</span>
+<span class="ln">9</span>    count++;
+<span class="ln">10</span>}
+<span class="ln">11</span>
+<span class="ln">12</span><span class="kw">int</span> <span class="fn">get</span>() {
+<span class="ln">13</span>    <span class="kw">int</span> tmp = buffer[use];
+<span class="ln">14</span>    use = (use + <span class="num">1</span>) % MAX;     <span class="cmt">// 원형으로 한 칸 전진</span>
+<span class="ln">15</span>    count--;
+<span class="ln">16</span>    <span class="kw">return</span> tmp;
+<span class="ln">17</span>}</pre>
+      <p><code>fill</code>은 다음에 넣을 위치, <code>use</code>는 다음에 꺼낼 위치, <code>count</code>는 현재 들어 있는 데이터 개수다. 인덱스가 <code>MAX</code>에 도달하면 <code>% MAX</code>로 다시 0으로 감싸(wrap-around) 원형으로 동작한다.</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 360 320" role="img" aria-label="MAX=8 원형 버퍼. 4칸 데이터, use/fill 포인터 표시">
+          <text x="180" y="22" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Circular Buffer (MAX = 8, count = 4)</text>
+          <!-- 8 wedges via stroked arcs approximated by sectors using paths -->
+          <g transform="translate(180,170)">
+            <!-- filled (data) slots: 4 sectors highlighted -->
+            <!-- each sector 45deg. start at -90 (top). We'll color slots 0..3 as data -->
+            <!-- slot 0: -90 to -45 -->
+            <path d="M0,0 L0,-110 A110,110 0 0,1 77.8,-77.8 Z" class="dg-accent" opacity="0.85"/>
+            <path d="M0,0 L77.8,-77.8 A110,110 0 0,1 110,0 Z" class="dg-accent" opacity="0.85"/>
+            <path d="M0,0 L110,0 A110,110 0 0,1 77.8,77.8 Z" class="dg-accent" opacity="0.85"/>
+            <path d="M0,0 L77.8,77.8 A110,110 0 0,1 0,110 Z" class="dg-accent" opacity="0.85"/>
+            <!-- empty slots -->
+            <path d="M0,0 L0,110 A110,110 0 0,1 -77.8,77.8 Z" class="dg-box"/>
+            <path d="M0,0 L-77.8,77.8 A110,110 0 0,1 -110,0 Z" class="dg-box"/>
+            <path d="M0,0 L-110,0 A110,110 0 0,1 -77.8,-77.8 Z" class="dg-box"/>
+            <path d="M0,0 L-77.8,-77.8 A110,110 0 0,1 0,-110 Z" class="dg-box"/>
+            <!-- inner hole -->
+            <circle cx="0" cy="0" r="48" fill="var(--bg-elev)" stroke="var(--border)"/>
+            <text x="0" y="-2" text-anchor="middle" class="dg-text" font-size="11">Available</text>
+            <text x="0" y="14" text-anchor="middle" class="dg-text" font-size="11">data: 4</text>
+          </g>
+          <!-- use pointer (points at first data slot top) -->
+          <text x="92" y="78" text-anchor="end" class="dg-text" font-size="12" font-weight="700">use →</text>
+          <!-- fill pointer (points at first free slot, bottom-right) -->
+          <text x="270" y="262" class="dg-text" font-size="12" font-weight="700">→ fill</text>
+          <text x="180" y="306" text-anchor="middle" class="dg-text" font-size="11" font-style="italic">진한 칸 = 데이터, 연한 칸 = Free slot</text>
+        </svg>
+        <figcaption>그림 2. 원형 버퍼. <code>use</code>는 다음에 소비할 칸, <code>fill</code>은 다음에 생산할 빈 칸을 가리킨다.</figcaption>
+      </figure>
+
+      <h3>10.2 최종 생산자/소비자 코드 <span class="en">Final Working Solution</span></h3>
+      <p>유일하게 바뀌는 조건은 <code>count == 1</code> → <code>count == MAX</code>(꽉 찼는가)와 <code>count == 0</code>(완전히 비었는가)이다.</p>
+      <pre class="code"><span class="ln">1</span>cond_t empty, fill;
+<span class="ln">2</span>mutex_t mutex;
+<span class="ln">3</span>
+<span class="ln">4</span><span class="kw">void</span> *<span class="fn">producer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">5</span>    <span class="kw">int</span> i;
+<span class="ln">6</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">7</span>        <span class="fn">pthread_mutex_lock</span>(&amp;mutex);          <span class="cmt">// p1</span>
+<span class="ln">8</span>        <span class="kw">while</span> (count == MAX)                  <span class="cmt">// p2  ← 꽉 찼을 때만</span>
+<span class="ln">9</span>            <span class="fn">pthread_cond_wait</span>(&amp;empty, &amp;mutex);   <span class="cmt">// p3</span>
+<span class="ln">10</span>        <span class="fn">put</span>(i);                               <span class="cmt">// p4</span>
+<span class="ln">11</span>        <span class="fn">pthread_cond_signal</span>(&amp;fill);          <span class="cmt">// p5</span>
+<span class="ln">12</span>        <span class="fn">pthread_mutex_unlock</span>(&amp;mutex);        <span class="cmt">// p6</span>
+<span class="ln">13</span>    }
+<span class="ln">14</span>}
+<span class="ln">15</span>
+<span class="ln">16</span><span class="kw">void</span> *<span class="fn">consumer</span>(<span class="kw">void</span> *arg) {
+<span class="ln">17</span>    <span class="kw">int</span> i;
+<span class="ln">18</span>    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; loops; i++) {
+<span class="ln">19</span>        <span class="fn">pthread_mutex_lock</span>(&amp;mutex);          <span class="cmt">// c1</span>
+<span class="ln">20</span>        <span class="kw">while</span> (count == <span class="num">0</span>)                    <span class="cmt">// c2  ← 텅 비었을 때만</span>
+<span class="ln">21</span>            <span class="fn">pthread_cond_wait</span>(&amp;fill, &amp;mutex);    <span class="cmt">// c3</span>
+<span class="ln">22</span>        <span class="kw">int</span> tmp = <span class="fn">get</span>();                     <span class="cmt">// c4</span>
+<span class="ln">23</span>        <span class="fn">pthread_cond_signal</span>(&amp;empty);         <span class="cmt">// c5</span>
+<span class="ln">24</span>        <span class="fn">pthread_mutex_unlock</span>(&amp;mutex);        <span class="cmt">// c6</span>
+<span class="ln">25</span>        <span class="fn">printf</span>(<span class="str">"%d\n"</span>, tmp);
+<span class="ln">26</span>    }
+<span class="ln">27</span>}</pre>
+      <ul>
+        <li><strong>p2:</strong> 생산자는 <strong>모든 버퍼가 꽉 찼을 때만(count == MAX)</strong> 잠든다.</li>
+        <li><strong>c2:</strong> 소비자는 <strong>모든 버퍼가 텅 비었을 때만(count == 0)</strong> 잠든다.</li>
+      </ul>
+      <div class="callout exam"><span class="h">시험 포인트</span> 올바른 생산자-소비자 해법의 3대 요소를 한 번에 묻기 좋다: ① 두 개의 조건 변수(<code>empty</code>/<code>fill</code>)로 신호 방향 분리, ② 모든 wait를 <code>while</code>로 감싸기(Mesa), ③ 상태 변수 <code>count</code>로 조건 판단. 단일 버퍼 조건(<code>count==1</code>)과 다중 버퍼 조건(<code>count==MAX</code>)의 차이도 자주 출제된다.</div>
+
+      <h2>11. 인터랙티브: Bounded Buffer 시뮬레이터 <span class="en">Interactive</span></h2>
+      <p>아래에서 직접 <strong>produce / consume</strong>을 눌러 보자. 모드를 바꿔 “<code>if</code> 대신 <code>while</code>로 검사해야 하는 이유”를 눈으로 확인할 수 있다.
+         <strong>Mesa(if) 모드</strong>에서는 깨어난 스레드가 조건을 재검사하지 않아, 버퍼가 비었는데도 <code>get()</code>을 시도해 <strong>assert 실패(No data)</strong>가 날 수 있다. <strong>while 모드</strong>에서는 깨어나도 다시 검사하므로 안전하다.</p>
+
+      <div class="sim" id="cv-sim">
+        <div class="sim-title">Producer / Consumer Bounded-Buffer Simulator</div>
+        <div class="sim-sub">버퍼 크기 MAX=4. 생산자는 꽉 차면(<code>count==MAX</code>) 잠들고, 소비자는 비면(<code>count==0</code>) 잠든다. <b>if 모드</b>는 깨어난 뒤 재검사를 생략해 위험하다.</div>
+
+        <div id="cv-buf" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
+
+        <div class="stats">
+          <div class="stat"><div class="v" id="cv-count">0</div><div class="l">count</div></div>
+          <div class="stat"><div class="v" id="cv-fill">0</div><div class="l">fill (다음 put)</div></div>
+          <div class="stat"><div class="v" id="cv-use">0</div><div class="l">use (다음 get)</div></div>
+          <div class="stat"><div class="v" id="cv-sleep" style="color:var(--note)">0</div><div class="l">잠든 스레드</div></div>
+        </div>
+
+        <div class="range-row" style="margin:6px 0 2px">
+          <span>재검사 방식:</span>
+          <label><input type="radio" name="cv-mode" value="while" checked> <code>while</code> (안전 · Mesa 대응)</label>
+          <label style="margin-left:8px"><input type="radio" name="cv-mode" value="if"> <code>if</code> (위험)</label>
+        </div>
+
+        <div class="controls">
+          <button class="btn" id="cv-prod">⬆ Produce (put)</button>
+          <button class="btn" id="cv-cons">⬇ Consume (get)</button>
+          <button class="btn ghost" id="cv-auto">⏩ 자동 실행</button>
+          <button class="btn ghost" id="cv-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="cv-log">대기 중… Produce/Consume을 눌러 보세요. (MAX=4)</div>
+      </div>
+      <div class="callout tip"><span class="h">실험해 보기</span> <b>if 모드</b>로 바꾸고: ① 버퍼를 비운 상태에서 Consume을 눌러 소비자를 재운 뒤, ② Produce 한 번(소비자가 깨어남), ③ <strong>곧바로 다시 Consume</strong>을 눌러 그 데이터를 가로채 보자. 깨어난 소비자가 재검사 없이 <code>get()</code>을 시도하면 <strong>“💥 No data (assert 실패)”</strong>가 뜬다. <b>while 모드</b>에서는 같은 상황에서 깨어난 소비자가 다시 잠들어 안전하다.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>왜 CV인가</td><td>spin은 CPU를 낭비. 조건이 만족될 때까지 <strong>잠들었다가(wait)</strong> <strong>깨어남(signal)</strong>.</td></tr>
+            <tr><td>wait(c, m)</td><td>lock을 잡은 채 호출. <strong>lock 풀기 + 잠들기</strong>를 원자적으로. 깨어나면 lock 재획득.</td></tr>
+            <tr><td>signal(c)</td><td>대기 스레드 하나를 깨움. 대기자가 없으면 신호는 사라짐.</td></tr>
+            <tr><td>규칙 ① 상태 변수</td><td><code>done</code>/<code>count</code> 같은 상태 변수가 없으면 “먼저 끝난 신호”를 놓쳐 영원히 잠듦.</td></tr>
+            <tr><td>규칙 ② lock으로 보호</td><td>검사·잠들기·신호를 lock 안에서. 안 그러면 race condition으로 신호 유실.</td></tr>
+            <tr><td>규칙 ③ while로 재검사</td><td>Mesa semantics: 깨어나도 조건이 보장 안 됨 → 항상 <code>while</code>로 재검사.</td></tr>
+            <tr><td>생산자-소비자</td><td>두 개의 CV(<code>empty</code>/<code>fill</code>)로 “소비자→생산자, 생산자→소비자”만 깨움.</td></tr>
+            <tr><td>최종 해법</td><td>원형 버퍼(MAX 슬롯) + 두 CV + while + count. 동시성·효율 향상.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span><code>pthread_cond_wait(&amp;c, &amp;m)</code>가 mutex <code>m</code>을 인자로 받는 이유로 가장 알맞은 것은?</div>
+        <button class="opt">대기 중에도 lock을 계속 잡고 있기 위해</button>
+        <button class="opt" data-correct="1">“lock 풀기 + 잠들기”를 원자적으로 수행하고, 깨어날 때 lock을 다시 잡기 위해</button>
+        <button class="opt">signal을 보내기 위해</button>
+        <button class="opt">버퍼의 count를 0으로 만들기 위해</button>
+        <div class="explain"><span class="h">해설</span> wait()는 호출 시 lock을 잡고 있다고 가정하고, 내부에서 <strong>lock을 풀고 잠드는 동작을 원자적</strong>으로 수행한다. 깨어날 때는 lock을 다시 획득한 뒤 반환한다. 이 원자성이 깨지면 신호 유실 race가 생긴다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>join 예제에서 상태 변수 <code>done</code>을 제거하면 어떤 문제가 생기는가?</div>
+        <button class="opt">부모가 자식을 두 번 깨운다</button>
+        <button class="opt">자식이 먼저 끝나도 항상 정상 동작한다</button>
+        <button class="opt" data-correct="1">자식이 먼저 실행되면 signal이 사라지고, 이후 부모가 wait()로 잠들어 영원히 깨지 못한다</button>
+        <button class="opt">버퍼가 overflow된다</button>
+        <div class="explain"><span class="h">해설</span> 자식이 먼저 실행되어 signal을 보낼 때 자고 있는 스레드가 없으면 신호가 그냥 사라진다. <code>done</code>이 없으면 부모는 “이미 끝났음”을 알 길이 없어 무조건 wait()로 잠들고, 그를 깨울 스레드는 더 이상 없다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>거의 모든 시스템이 채택한 <strong>Mesa semantics</strong>에서 조건 변수를 검사할 때 권장되는 방식은?</div>
+        <button class="opt"><code>if</code>로 한 번만 검사하면 충분하다</button>
+        <button class="opt" data-correct="1"><code>while</code>로 감싸 깨어난 뒤 조건을 다시 검사한다</button>
+        <button class="opt">검사 자체가 필요 없다</button>
+        <button class="opt">signal을 두 번 보낸다</button>
+        <div class="explain"><span class="h">해설</span> Mesa semantics에서 signal은 대기 스레드를 Ready로만 만들 뿐, 실제 실행 시점에 조건이 여전히 참이라는 보장이 없다(no guarantee). 따라서 항상 <code>while</code>로 재검사하고, 아직이면 다시 잠들어야 한다. (Hoare semantics는 즉시 실행을 보장하지만 구현이 어렵고 비효율적이라 거의 안 쓴다.)</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>단일 조건 변수 하나만으로 다중 생산자/소비자를 구현했을 때 발생한 “Everyone asleep” 버그의 근본 원인은?</div>
+        <button class="opt">버퍼 크기가 너무 작아서</button>
+        <button class="opt"><code>if</code>를 쓰지 않아서</button>
+        <button class="opt" data-correct="1">소비자가 signal할 때 다른 소비자를 깨울 수 있어, 정작 깨어나야 할 생산자가 깨지 않아서</button>
+        <button class="opt">lock을 두 개 써서</button>
+        <div class="explain"><span class="h">해설</span> 단일 CV에서는 신호의 방향을 구분하지 못해 소비자가 다른 소비자를 깨우는 일이 생긴다. 해법은 CV를 둘로(<code>empty</code>/<code>fill</code>) 나눠 “소비자는 생산자만, 생산자는 소비자만” 깨우는 것이다. 원칙: <em>a consumer should not wake other consumers, only producers, and vice-versa.</em></div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>최종 원형 버퍼(MAX 슬롯) 해법에서 <strong>생산자</strong>가 잠드는(wait) 조건은?</div>
+        <button class="opt"><code>count == 0</code></button>
+        <button class="opt"><code>count == 1</code></button>
+        <button class="opt" data-correct="1"><code>count == MAX</code> (모든 슬롯이 꽉 참)</button>
+        <button class="opt"><code>fill == use</code></button>
+        <div class="explain"><span class="h">해설</span> 다중 버퍼에서 생산자는 <strong>모든 버퍼가 꽉 찼을 때만(count == MAX)</strong> <code>empty</code>에서 잠든다. 소비자는 <strong>완전히 비었을 때만(count == 0)</strong> <code>fill</code>에서 잠든다. (단일 버퍼였다면 생산자 조건은 <code>count == 1</code>이었다.)</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: “조건 변수를 안전하게 쓰기 위한 3가지 규칙”을 각각 한 문장으로, 어기면 어떤 버그가 나는지 함께 설명하라.</summary>
+        <div class="ans">
+          <p><strong>① 상태 변수(state variable)를 둘 것.</strong> <code>done</code>/<code>count</code> 같은 변수로 조건을 명시적으로 판단해야 한다. 없으면 먼저 도착한 signal이 사라져, 이후 wait한 스레드가 영원히 잠든다.</p>
+          <p><strong>② lock을 잡은 채로 검사·wait·signal 할 것.</strong> wait()에 mutex를 넘겨 “lock 풀기+잠들기”를 원자적으로 처리한다. 그렇지 않으면 검사 후 wait 사이에 끼어든 스레드가 신호를 유실시키는 race condition이 생긴다.</p>
+          <p><strong>③ 조건은 항상 <code>while</code>로 재검사할 것.</strong> Mesa semantics에서는 깨어난 시점에 조건이 참이라는 보장이 없으므로, <code>if</code>로 한 번만 검사하면 다른 스레드가 가로챈 잘못된 상태에서 진행해 assert 실패(No data) 등이 발생한다.</p>
+        </div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>Spin-based waiting (e.g., looping on <code>while (done == 0)</code>) is incorrect, so it never produces the right result.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> spin 방식은 <strong>정확성은 있다(correct)</strong>. 다만 자식이 끝날 때까지 CPU를 양보하지 않고 무한히 돌아 <strong>엄청나게 비효율적(hugely inefficient)</strong>으로 CPU 시간을 낭비하는 것이 문제다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span><code>pthread_cond_wait()</code> atomically releases the lock and puts the calling thread to sleep, then re-acquires the lock before returning.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> wait()는 호출 시 lock을 잡고 있다고 가정하고, <strong>lock 풀기 + 잠들기</strong>를 원자적으로(atomically) 수행한 뒤, 깨어날 때 lock을 다시 잡고(re-acquire) 반환한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>If a thread calls <code>signal()</code> but no thread is currently waiting on that condition variable, the signal is remembered and wakes the next thread that later waits.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> signal은 저장되지 않는다. 기다리는 스레드가 없으면 <strong>아무 일도 일어나지 않고(신호가 사라짐)</strong>, 나중에 wait한 스레드는 그 잃어버린 신호를 받지 못한다. 그래서 상태 변수(state variable)가 필요하다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>Under Mesa semantics, a thread that wakes from <code>wait()</code> is guaranteed that the condition it waited for is still true.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> Mesa semantics에서 signal은 대기 스레드를 <strong>Ready 상태로만</strong> 만들 뿐 <strong>조건이 여전히 참이라는 보장은 없다(no guarantee)</strong>. 그래서 <code>if</code>가 아니라 <code>while</code>로 재검사해야 한다. 즉시 실행을 보장하는 것은 Hoare semantics다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>Using two separate condition variables (<code>empty</code> and <code>fill</code>) ensures that a producer only wakes consumers and a consumer only wakes producers.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 생산자는 <code>fill</code>을 signal해 <strong>소비자만</strong> 깨우고, 소비자는 <code>empty</code>를 signal해 <strong>생산자만</strong> 깨운다. 단일 CV의 “소비자가 소비자를 깨우는” Everyone-asleep 사고가 구조적으로 불가능해진다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>The three rules for correct condition-variable usage are: keep a <span class="blank" data-a="state variable"></span>, hold the <span class="blank" data-a="lock"></span> while calling wait/signal, and always recheck the condition with a <span class="blank" data-a="while"></span> loop.</li>
+          <li><code>pthread_cond_wait()</code> takes a <span class="blank" data-a="mutex"></span> as an argument so that releasing the lock and going to sleep happen <span class="blank" data-a="atomically"></span>.</li>
+          <li><code>pthread_cond_signal()</code> wakes up at most a <span class="blank" data-a="single"></span> waiting thread.</li>
+          <li>Virtually every real system uses <span class="blank" data-a="Mesa"></span> semantics, whereas <span class="blank" data-a="Hoare"></span> semantics is mostly theoretical.</li>
+          <li>The classic application that motivates condition variables is the <span class="blank" data-a="producer/consumer"></span> problem, also called the bounded <span class="blank" data-a="buffer"></span> problem.</li>
+          <li>In the final circular-buffer solution, a producer sleeps when <code>count ==</code> <span class="blank" data-a="MAX"></span>, and a consumer sleeps when <code>count ==</code> <span class="blank" data-a="0"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Why is spin-based waiting a poor way to wait for a condition, and how does a condition variable solve the problem? Describe what <code>wait()</code> and <code>signal()</code> do.</summary>
+        <div class="ans"><strong>모범답안.</strong> spin 방식(예: <code>while(done==0);</code>)은 결과 자체는 맞지만, 부모가 자식이 끝날 때까지 CPU를 한 톨도 양보하지 않고 무한히 돌아 <strong>CPU 시간을 낭비(hugely inefficient)</strong>한다. 조건 변수(condition variable)는 “할 일이 없으면 잠들고, 일이 생기면 깨어나는” 방식으로 이를 해결한다. <code>wait()</code>는 잡고 있던 lock을 풀고 호출 스레드를 잠재웠다가 깨어날 때 lock을 다시 잡으며, <code>signal()</code>은 조건 변수에서 기다리는 스레드 하나(single thread)를 깨운다(기다리는 스레드가 없으면 아무 일도 일어나지 않는다).
+          <div class="pts"><b>채점 포인트:</b> ① spin의 문제(정확하지만 CPU 낭비) ② CV의 아이디어(잠들기/깨우기) ③ wait() 동작(lock 풀기+잠들기, 깨어나면 lock 재획득) ④ signal() 동작(대기 스레드 하나를 깨움, 없으면 무시)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. In the producer/consumer code, why must the condition be checked with <code>while</code> instead of <code>if</code>? Refer to Mesa semantics and the "No data" / assert-failure bug.</summary>
+        <div class="ans"><strong>모범답안.</strong> 거의 모든 시스템이 쓰는 <strong>Mesa semantics</strong>에서 signal은 대기 스레드를 Ready로만 만들 뿐, 그 스레드가 실제로 실행되는 시점에 조건이 여전히 참이라는 보장이 없다. 예컨대 생산자가 소비자 <i>T<sub>c1</sub></i>을 깨운 뒤 <i>T<sub>c1</sub></i>이 실행되기 전에 다른 소비자 <i>T<sub>c2</sub></i>가 끼어들어 데이터를 가로채면, 깨어난 <i>T<sub>c1</sub></i>은 빈 버퍼에서 <code>get()</code>을 시도해 <code>assert(count==1)</code>가 깨진다(“No data”). <code>while</code>로 감싸면 깨어난 스레드가 조건을 <strong>다시 검사(recheck)</strong>해, 아직 만족되지 않았으면 그냥 다시 잠들어 안전하다.
+          <div class="pts"><b>채점 포인트:</b> ① Mesa semantics = Ready로만 만듦, 조건 보장 없음 ② 깨운 시점과 실행 시점의 상태가 달라질 수 있음(다른 스레드가 가로챔) ③ if면 빈 버퍼에서 get → assert 실패(No data) ④ while로 재검사하면 다시 잠들어 안전</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. The "single condition variable + while" solution still deadlocks with multiple consumers ("Everyone asleep"). Explain the root cause and how using two condition variables fixes it.</summary>
+        <div class="ans"><strong>모범답안.</strong> 단일 조건 변수에서는 신호의 <strong>방향을 구분할 수 없어</strong>, 한 소비자가 signal할 때 깨워야 할 생산자가 아니라 <strong>다른 소비자</strong>를 깨울 수 있다. 그 소비자는 버퍼가 비어 있어 다시 잠들고, 정작 깨어나야 할 생산자도 자고 있어 <strong>모두가 잠드는(Everyone asleep)</strong> 영구 정지가 생긴다. 해결책은 조건 변수를 둘로 나누는 것이다: 생산자는 <code>empty</code>에서 기다리고 <code>fill</code>을 signal하며, 소비자는 <code>fill</code>에서 기다리고 <code>empty</code>를 signal한다. 그러면 소비자는 항상 생산자만, 생산자는 항상 소비자만 깨운다(<em>a consumer should not wake other consumers, only producers, and vice-versa</em>).
+          <div class="pts"><b>채점 포인트:</b> ① 원인: 단일 CV는 신호 방향 구분 불가 → 소비자가 소비자를 깨움 ② 결과: 생산자가 안 깨어나 Everyone asleep ③ 해법: empty/fill 두 CV로 분리 ④ 효과: 소비자→생산자, 생산자→소비자만 깨움</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: Producer/Consumer bounded-buffer simulator ---- */
+(function () {
+  var MAX = 4;
+  var bufEl = document.getElementById("cv-buf");
+  var log = document.getElementById("cv-log");
+  if (!bufEl) return;
+
+  var state, cells = [], timer = null, autoTurn = 0;
+
+  function mode() {
+    var r = document.querySelector('input[name="cv-mode"]:checked');
+    return r ? r.value : "while";
+  }
+
+  function build() {
+    bufEl.innerHTML = "";
+    cells = [];
+    for (var k = 0; k < MAX; k++) {
+      var d = document.createElement("div");
+      d.style.cssText = "width:64px;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);font-family:var(--mono);font-size:12px;background:var(--bg-sunken);color:var(--text-faint)";
+      d.innerHTML = "<span style='font-size:10px'>slot " + k + "</span><span class='val'>·</span>";
+      bufEl.appendChild(d);
+      cells.push(d);
+    }
+  }
+
+  function reset() {
+    stopAuto();
+    state = { buf: [null, null, null, null], count: 0, fill: 0, use: 0,
+              prodSleep: 0, consSleep: 0, nextVal: 0 };
+    build();
+    log.textContent = "대기 중… Produce/Consume을 눌러 보세요. (MAX=" + MAX + ")";
+    render();
+  }
+
+  function render() {
+    for (var k = 0; k < MAX; k++) {
+      var filled = state.buf[k] !== null;
+      cells[k].querySelector(".val").textContent = filled ? state.buf[k] : "·";
+      if (filled) {
+        cells[k].style.background = "var(--tip-bg)";
+        cells[k].style.borderColor = "var(--tip)";
+        cells[k].style.color = "var(--tip)";
+      } else {
+        cells[k].style.background = "var(--bg-sunken)";
+        cells[k].style.borderColor = "var(--border)";
+        cells[k].style.color = "var(--text-faint)";
+      }
+      cells[k].style.outline = "none";
+    }
+    if (state.count < MAX) cells[state.fill].style.outline = "2px dashed var(--note)";
+    if (state.count > 0)   cells[state.use].style.outline  = "2px solid var(--ku)";
+
+    document.getElementById("cv-count").textContent = state.count;
+    document.getElementById("cv-fill").textContent  = state.fill;
+    document.getElementById("cv-use").textContent   = state.use;
+    document.getElementById("cv-sleep").textContent = state.prodSleep + state.consSleep;
+  }
+
+  function out(s) { log.textContent += "\n" + s; log.scrollTop = log.scrollHeight; }
+
+  function doPut() {
+    var v = state.nextVal++;
+    state.buf[state.fill] = v;
+    state.fill = (state.fill + 1) % MAX;
+    state.count++;
+    return v;
+  }
+  function doGet() {
+    var v = state.buf[state.use];
+    state.buf[state.use] = null;
+    state.use = (state.use + 1) % MAX;
+    state.count--;
+    return v;
+  }
+
+  // Producer action
+  function produce() {
+    // p2: condition check
+    if (state.count === MAX) {
+      // sleep on 'empty'
+      state.prodSleep++;
+      out("Produce: 버퍼가 꽉 참(count==MAX) → 생산자 wait(&empty)로 💤 잠듦");
+      render();
+      return;
+    }
+    var v = doPut();
+    out("Produce: put(" + v + ") → count=" + state.count + ", signal(&fill)");
+    // wake a sleeping consumer if any
+    if (state.consSleep > 0) {
+      state.consSleep--;
+      out("   ↳ signal(&fill): 잠든 소비자 1명을 ✨ 깨움 (Ready 상태)");
+    }
+    render();
+  }
+
+  // Consumer action
+  function consume() {
+    if (mode() === "while") {
+      // safe path: re-check
+      if (state.count === 0) {
+        state.consSleep++;
+        out("Consume: 버퍼가 빔(count==0) → 소비자 wait(&fill)로 💤 잠듦  [while: 깨어나도 재검사]");
+        render();
+        return;
+      }
+      var v = doGet();
+      out("Consume: get()=" + v + " → count=" + state.count + ", signal(&empty)");
+      if (state.prodSleep > 0) {
+        state.prodSleep--;
+        out("   ↳ signal(&empty): 잠든 생산자 1명을 ✨ 깨움 (Ready 상태)");
+      }
+      render();
+      return;
+    }
+
+    // ---- if mode (dangerous, Mesa不対応) ----
+    // Model: a consumer woken earlier proceeds WITHOUT re-checking.
+    if (state.count === 0) {
+      // here the consumer was previously woken (count became >0) but data was
+      // stolen before it ran. With 'if', it does NOT re-check and calls get() blindly.
+      if (state.consSleep > 0) {
+        // a previously-woken consumer barges into get() -> assert fail
+        state.consSleep--;
+        out("Consume(if): 이전에 깨워진 소비자가 ⚠️ 재검사 없이 get() 시도…");
+        out("   💥 assert(count==1) 실패 — No data! (if 모드의 치명적 버그)");
+        render();
+        return;
+      }
+      // no woken consumer: just go to sleep
+      state.consSleep++;
+      out("Consume(if): 버퍼가 빔 → 소비자 💤 잠듦 (if는 깨어난 뒤 재검사를 안 함)");
+      render();
+      return;
+    }
+    var v2 = doGet();
+    out("Consume(if): get()=" + v2 + " → count=" + state.count + ", signal(&empty)");
+    if (state.prodSleep > 0) {
+      state.prodSleep--;
+      out("   ↳ signal(&empty): 잠든 생산자 1명을 ✨ 깨움");
+    }
+    render();
+  }
+
+  function stopAuto() {
+    if (timer) { clearInterval(timer); timer = null; document.getElementById("cv-auto").textContent = "⏩ 자동 실행"; }
+  }
+
+  document.getElementById("cv-prod").onclick = produce;
+  document.getElementById("cv-cons").onclick = consume;
+  document.getElementById("cv-reset").onclick = reset;
+  document.getElementById("cv-auto").onclick = function () {
+    if (timer) { stopAuto(); return; }
+    this.textContent = "⏸ 정지";
+    timer = setInterval(function () {
+      // alternate-ish: bias toward producing when near empty, consuming when near full
+      autoTurn++;
+      if (state.count < MAX && (state.count === 0 || autoTurn % 2 === 0)) produce();
+      else consume();
+    }, 750);
+  };
+
+  reset();
+})();
+</script>
+</body>
+</html>

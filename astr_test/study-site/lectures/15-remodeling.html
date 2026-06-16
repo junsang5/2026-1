@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15. 리모델링 · 증축 · 해체 | 건축시공학</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script>(function(){try{var t=localStorage.getItem("arch-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="15-remodeling">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BC</span><span>건축시공학 <small>· Lec 15</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../15_리모델링.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 15 · 리모델링</div>
+        <h1>리모델링 · 증축 · 해체</h1>
+        <div class="ko">법적 정의부터 구조 보강, 그리고 안전한 해체까지</div>
+        <div class="meta">
+          <span class="chip">리모델링/대수선/증축/개축</span>
+          <span class="chip">구조별 보강</span>
+          <span class="chip">전이층 · 조적조</span>
+          <span class="chip">해체계획서</span>
+          <span class="chip">CM</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        <span class="term">리모델링</span>·<span class="term">대수선</span>·<span class="term">증축</span>·<span class="term">개축</span>은 모두 <strong>건축법령에 근거</strong>한 정의다.
+        구조별로 보강이 다른데, 라멘은 <strong>철골조로 수직증축</strong>, 조적조는 <strong>철골 보강 + 테두리보</strong>가 핵심이다.
+        해체는 <span class="term">해체계획서</span>에 따라 <strong>벽체=압쇄·슬래브=커팅</strong>으로 안전하게 진행한다(붕괴사고 예방). 시공을 알면 사업까지 보는 <span class="term">CM</span>이 가능하다.
+      </div>
+
+      <ul class="objectives">
+        <li>리모델링·대수선·증축·개축을 <strong>법적 정의</strong>로 구분할 수 있다.</li>
+        <li>라멘·전이층·조적조 건물의 <strong>증축·보강 방식</strong> 차이를 설명할 수 있다.</li>
+        <li>해체계획서의 필요성과 <strong>철거 순서(압쇄/커팅)</strong>를 안다.</li>
+        <li>CM(시공의 가치)이 무엇인지 이해한다.</li>
+      </ul>
+
+      <h2>1. 네 가지 정의 — 정의는 법령에 근거한다 <span class="en">Four Definitions</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>용어</th><th>근거</th><th>정의(요약)</th></tr></thead>
+          <tbody>
+            <tr><td><strong>리모델링</strong></td><td>건축법 §2-10</td><td>노후화 억제·기능 향상 등을 위해 <strong>대수선하거나 일부 증축·개축</strong></td></tr>
+            <tr><td><strong>대수선</strong></td><td>건축법 §2-9</td><td>기둥·보·내력벽·주계단 등 <strong>구조나 외부 형태를 수선·변경·증설</strong></td></tr>
+            <tr><td><strong>증축</strong></td><td>시행령 §2</td><td>건축면적·연면적·층수·<strong>높이를 늘리는 것</strong></td></tr>
+            <tr><td><strong>개축</strong></td><td>시행령 §2</td><td>기존을 <strong>해체하고 같은 규모로 다시 축조</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sim" id="cls-sim">
+        <div class="sim-title">분류 맞히기 (리모델링 4분류)</div>
+        <div class="sim-sub">상황을 읽고 해당하는 분류를 고르세요. 정답과 해설이 표시됩니다.</div>
+        <div id="cls-stage"></div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="cls-score" style="color:var(--ku)">0 / 0</div><div class="l">맞힌 개수</div></div>
+        </div>
+        <div class="log" id="cls-log">버튼을 눌러 분류를 선택하세요.</div>
+      </div>
+
+      <h2>2. 구조별 증축·리모델링 <span class="en">Reinforcement by Structure</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">라멘구조</div>전형적 기둥-보 구조. 하중이 적은 <strong>철골조로 수직증축</strong>. 최상부 지붕은 허용하중이 낮아 <strong>철판·탄소섬유로 보강</strong>, 하중 증가에 따라 기둥·보도 보강.</div>
+        <div class="concept"><div class="t">전이층 <small>transfer floor</small></div>구조 형식이 바뀌는 층(상부 <strong>벽식 주거</strong> + 하부 <strong>라멘 필로티/상가</strong>). 증축·리모델링 시 구조 해석의 핵심.</div>
+      </div>
+      <div class="callout note"><span class="h">조적조의 보강</span> 조적조(벽돌)는 내진 기준 강화 전 소규모 건물에 쓰였다. 리모델링 시 <strong>철골로 구조보강</strong>하고, 기존 조적벽은 구조 역할을 못하므로 <strong>비내력벽으로 해석</strong>한다. <strong>테두리보(wall girder)</strong>가 조적벽이 뒤틀리지 않게 잡아주고(슬래브와 함께 타설), 줄기초가 많아 기둥을 지지할 <strong>온통기초</strong>로 보강한다.</div>
+
+      <h2>3. 해체계획서 <span class="en">Demolition Plan</span></h2>
+      <p>해체는 가장 위험한 공정이다(광주 학동·잠원동 <strong>붕괴사고</strong>로 인명 피해). 그래서 장비의 층간 이동과 <strong>철거 순서</strong>를 담은 <span class="term">해체계획서</span>를 세운다.
+         크레인으로 굴삭기를 옥상에 올리거나(50TON 크레인은 약 30m까지 인양), 도로·창문 하단으로 진입시켜 작업한다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 680 150" role="img" aria-label="철거 순서: 마감 → 비내력벽 → 내력벽 → 슬래브">
+          <g font-size="11" class="dg-text">
+            <rect x="20" y="50" width="110" height="44" rx="8" fill="var(--ku-soft)" stroke="var(--border-strong)"/><text x="75" y="70" text-anchor="middle">① 마감 철거</text><text x="75" y="84" text-anchor="middle" font-size="9">벽·바닥 마감</text>
+            <text x="138" y="76">→</text>
+            <rect x="155" y="50" width="120" height="44" rx="8" fill="var(--ku-soft)" stroke="var(--border-strong)"/><text x="215" y="70" text-anchor="middle">② 비내력벽</text><text x="215" y="84" text-anchor="middle" font-size="9">압쇄</text>
+            <text x="283" y="76">→</text>
+            <rect x="300" y="50" width="120" height="44" rx="8" fill="var(--ku-soft)" stroke="var(--border-strong)"/><text x="360" y="70" text-anchor="middle">③ 내력벽체</text><text x="360" y="84" text-anchor="middle" font-size="9">압쇄</text>
+            <text x="428" y="76">→</text>
+            <rect x="445" y="50" width="120" height="44" rx="8" fill="var(--warn)" opacity="0.25" stroke="var(--border-strong)"/><text x="505" y="70" text-anchor="middle">④ 슬래브</text><text x="505" y="84" text-anchor="middle" font-size="9" fill="var(--warn)">커팅</text>
+          </g>
+          <text x="300" y="125" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">벽체는 압쇄(壓碎), 슬래브는 커팅 — 진동·낙하 위험을 줄인다</text>
+        </svg>
+        <figcaption>그림 1. 철거는 위에서 아래로, 마감 → 비내력벽 → 내력벽 → 슬래브 순. 벽체는 압쇄, 슬래브는 커팅으로 분리한다.</figcaption>
+      </figure>
+
+      <h2>4. CM — 시공의 가치 <span class="en">Construction Management</span></h2>
+      <p>시공의 기본은 <strong>설계자가 의도한 공간</strong>을 <strong>정해진 비용 안에서 안전하고 하자 없이</strong> 완성하는 것이다.
+         나아가 대부분의 사업이 공간을 기반으로 하므로, <strong>비용 예측·수익성 검토·실행</strong>을 위해 시공 지식이 필수다 — 이것이 <span class="term">CM</span>의 관점이다.</p>
+      <div class="callout tip"><span class="h">핵심 메시지</span> 시공을 알면 더 훌륭한 건축가가 되고, 사업적으로 시공을 활용하는 전문가가 된다. 구조·재료·공정·비용을 꿰는 안목이 곧 경쟁력.</div>
+
+      <h2>5. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
+      <div class="callout">
+        <ul>
+          <li>기존 건물을 해체하고 같은 규모로 다시 축조하는 것은 <span class="blank" data-a="개축"></span>, 면적·층수·높이를 늘리는 것은 <span class="blank" data-a="증축"></span> 이다.</li>
+          <li>기둥·보·내력벽·주계단의 구조나 외형을 수선·변경·증설하는 것은 <span class="blank" data-a="대수선"></span> 이다.</li>
+          <li>조적조 리모델링에서 조적벽이 뒤틀리지 않게 잡아주는 보를 <span class="blank" data-a="테두리보(wall girder)"></span> 라 한다.</li>
+          <li>해체 시 벽체는 <span class="blank" data-a="압쇄"></span>, 슬래브는 <span class="blank" data-a="커팅"></span> 으로 철거한다.</li>
+          <li>라멘구조 위로 하중이 적은 <span class="blank" data-a="철골조"></span> 로 수직증축하는 경우가 많다.</li>
+        </ul>
+      </div>
+
+      <h2>6. 확인 퀴즈 <span class="en">Quiz</span></h2>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>‘건축물의 건축면적·연면적·층수 또는 높이를 늘리는 것’의 법적 용어는?</div>
+        <button class="opt">개축</button>
+        <button class="opt" data-correct="1">증축</button>
+        <button class="opt">대수선</button>
+        <button class="opt">리모델링</button>
+        <div class="explain"><span class="h">해설</span> 면적·층수·높이를 늘리는 것은 <strong>증축</strong>. 해체 후 같은 규모로 다시 짓는 것은 개축이다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>조적조 건물 리모델링에서 ‘테두리보(wall girder)’의 역할은?</div>
+        <button class="opt">바닥 난방을 위한 배관</button>
+        <button class="opt" data-correct="1">조적벽이 뒤틀리지 않게 잡아주며 슬래브와 함께 타설</button>
+        <button class="opt">단열 성능 향상</button>
+        <button class="opt">외장 마감재</button>
+        <div class="explain"><span class="h">해설</span> 테두리보는 조적벽 상부를 일체화해 뒤틀림을 막는다. 조적은 비내력벽으로 보고 철골로 구조 보강한다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>해체 공정에서 벽체와 슬래브의 철거 방식이 옳게 짝지어진 것은?</div>
+        <button class="opt">벽체=커팅, 슬래브=압쇄</button>
+        <button class="opt" data-correct="1">벽체=압쇄, 슬래브=커팅</button>
+        <button class="opt">둘 다 압쇄</button>
+        <button class="opt">둘 다 커팅</button>
+        <div class="explain"><span class="h">해설</span> 벽체는 압쇄, 슬래브는 커팅으로 분리한다. 진동·낙하로 인한 붕괴 위험을 줄이기 위한 순서·방식이 해체계획서의 핵심이다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>라멘구조 건물을 수직증축할 때 주로 사용하는 구조와 그 이유로 옳은 것은?</div>
+        <button class="opt">조적조 — 저렴해서</button>
+        <button class="opt" data-correct="1">철골조 — 하중이 상대적으로 적어서</button>
+        <button class="opt">온통기초 — 단열에 유리해서</button>
+        <button class="opt">벽식 — 평면이 자유로워서</button>
+        <div class="explain"><span class="h">해설</span> 기존 구조의 부담을 줄이려 하중이 적은 <strong>철골조</strong>로 수직증축한다. 최상부 지붕은 허용하중이 낮아 철판·탄소섬유로 보강한다.</div>
+      </div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>리모델링</td><td>노후 억제·기능 향상 위해 대수선/일부 증축·개축 (§2-10)</td></tr>
+            <tr><td>대수선</td><td>기둥·보·내력벽·주계단 구조/외형 수선·변경·증설 (§2-9)</td></tr>
+            <tr><td>증축 / 개축</td><td>면적·층수·높이 늘림 / 해체 후 같은 규모 재축조</td></tr>
+            <tr><td>라멘 증축</td><td>철골조 수직증축, 철판·탄소섬유 보강</td></tr>
+            <tr><td>조적조 보강</td><td>철골 보강 + 테두리보 + 온통기초</td></tr>
+            <tr><td>해체</td><td>마감→비내력벽→내력벽→슬래브, 벽=압쇄·슬래브=커팅</td></tr>
+            <tr><td>CM</td><td>안전·하자 없이 비용 내 완성 + 사업적 시공관리</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: ‘개축’과 ‘대수선’의 차이를 정의에 근거해 설명하라.</summary>
+        <div class="ans"><strong>개축</strong>은 기존 건축물의 전부 또는 일부를 <strong>해체하고 그 대지에 종전과 같은 규모로 다시 축조</strong>하는 것이다(시행령). 반면 <strong>대수선</strong>은 건물을 헐지 않고 <strong>기둥·보·내력벽·주계단 등 구조나 외부 형태를 수선·변경·증설</strong>하는 것이다(건축법 §2-9). 즉 개축은 ‘헐고 다시 짓기(규모 유지)’, 대수선은 ‘남겨 두고 구조·외형 손보기’가 핵심 차이다. 리모델링은 이 대수선에 일부 증축·개축을 더해 노후화 억제·기능 향상을 꾀하는 상위 개념이다.
+          <div class="pts"><b>채점 포인트:</b> ① 개축=해체 후 동일 규모 재축조 ② 대수선=구조·외형 수선/변경/증설 ③ 헐기 여부 차이 ④ 리모델링과의 관계</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=1"></script>
+<script>
+/* ---- 리모델링 4분류 맞히기 ---- */
+(function(){
+  var stage=document.getElementById("cls-stage"); if(!stage) return;
+  var score=document.getElementById("cls-score"), log=document.getElementById("cls-log");
+  var CATS=["리모델링","대수선","증축","개축"];
+  var CASES=[
+    {q:"내력벽을 철거하고 위치를 변경했다.", a:"대수선", why:"내력벽 등 구조의 변경은 대수선이다."},
+    {q:"건물 위에 한 개 층을 더 올려 연면적이 늘었다.", a:"증축", why:"연면적·층수·높이를 늘리는 것은 증축이다."},
+    {q:"낡은 건물을 헐고 같은 규모로 다시 지었다.", a:"개축", why:"해체 후 종전과 같은 규모로 재축조하는 것은 개축이다."},
+    {q:"노후 건물의 기능 향상을 위해 대수선하며 일부를 증축했다.", a:"리모델링", why:"노후 억제·기능 향상 목적의 대수선/일부 증축·개축은 리모델링이다."},
+    {q:"주계단의 형태를 수선·변경했다.", a:"대수선", why:"주계단의 구조·외형 변경은 대수선에 해당한다."}
+  ];
+  var done=0, correct=0;
+  function render(){
+    stage.innerHTML = CASES.map(function(c,i){
+      return '<div class="concept" data-i="'+i+'" style="margin-bottom:10px"><div style="font-weight:600;margin-bottom:8px">'+(i+1)+'. '+c.q+'</div>'+
+        '<div class="controls" style="margin:0">'+CATS.map(function(cat){
+          return '<button class="btn ghost" data-i="'+i+'" data-cat="'+cat+'">'+cat+'</button>';
+        }).join("")+'</div><div class="explain" data-exp="'+i+'" style="margin-top:8px"></div></div>';
+    }).join("");
+    stage.querySelectorAll("button").forEach(function(b){
+      b.addEventListener("click",function(){
+        var i=+b.getAttribute("data-i"), cat=b.getAttribute("data-cat"), c=CASES[i];
+        var box=b.closest(".concept");
+        if(box.getAttribute("data-answered")) return;
+        box.setAttribute("data-answered","1");
+        done++; var ok=(cat===c.a); if(ok)correct++;
+        box.querySelectorAll("button").forEach(function(x){
+          x.classList.add("disabled");
+          if(x.getAttribute("data-cat")===c.a) x.classList.add("correct");
+          if(x===b && !ok) x.classList.add("wrong");
+        });
+        var exp=box.querySelector(".explain");
+        exp.classList.add("show");
+        exp.innerHTML='<span class="h">'+(ok?"정답":"오답")+'</span> 정답: <b>'+c.a+'</b> — '+c.why;
+        score.textContent=correct+" / "+done;
+        log.textContent = done===CASES.length ? ("끝! "+correct+"/"+CASES.length+" 정답.") : "계속 풀어보세요.";
+      });
+    });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

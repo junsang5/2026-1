@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14. I/O Devices | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="14-io-devices">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 14</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../14_IO Devices.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 14 · Persistence · Storage</div>
+        <h1>I/O Devices</h1>
+        <div class="ko">입출력 장치 — 하드웨어 인터페이스, 상호작용 방식, 그리고 HDD·SSD</div>
+        <div class="meta">
+          <span class="chip">Registers: Status·Command·Data</span>
+          <span class="chip">Polling vs Interrupt</span>
+          <span class="chip">PIO vs DMA</span>
+          <span class="chip">HDD · SSD · FTL</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        컴퓨터가 바깥 세상과 소통하려면 <span class="term">I/O</span>가 필수다. 장치는 OS가 제어할 수 있는 <strong>하드웨어 인터페이스</strong>(Status·Command·Data 레지스터)와 구현에 따라 다른 <strong>내부 구조</strong>로 나뉜다.
+        OS는 <strong>상태 확인</strong>(Polling↔Interrupt), <strong>데이터 전송</strong>(PIO↔DMA), <strong>제어</strong>(I/O 명령어↔메모리 매핑 I/O) 방식을 골라 효율적으로 장치를 다루며, <strong>파일 시스템 추상화</strong>로 장치 차이를 숨긴다.
+        대표 장치인 <span class="term">HDD</span>(seek+rotation+transfer)와 <span class="term">SSD</span>(flash·FTL)의 동작·성능 차이를 이해하는 것이 이 강의의 핵심이다.
+      </div>
+
+      <ul class="objectives">
+        <li>I/O 장치의 하드웨어 인터페이스(세 레지스터)와 표준 상호작용 프로토콜을 설명할 수 있다.</li>
+        <li>Polling vs Interrupt, PIO vs DMA가 CPU 활용도에 미치는 차이를 타임라인으로 비교할 수 있다.</li>
+        <li>파일 시스템 추상화·디바이스 드라이버의 계층 구조와 장단점을 설명할 수 있다.</li>
+        <li>HDD의 I/O 시간(T<sub>seek</sub>+T<sub>rotation</sub>+T<sub>transfer</sub>)을 직접 계산하고, 디스크 스케줄링(FCFS/SSTF/SCAN/C-SCAN)을 비교할 수 있다.</li>
+        <li>SSD의 flash 특성(read/program/erase, erase-before-write)과 FTL의 필요성을 설명할 수 있다.</li>
+      </ul>
+
+      <h2>1. I/O가 왜 중요한가 <span class="en">Why I/O Matters</span></h2>
+      <p><span class="term">I/O</span>(Input/Output)는 컴퓨터 시스템이 <strong>바깥 세상과 상호작용</strong>(interact with the outside world)하기 위한 <strong>핵심</strong> 요소다. CPU가 아무리 빨라도 디스크·키보드·네트워크 같은 장치와 데이터를 주고받지 못하면 쓸모가 없다. 이 강의는 세 가지 질문에 답한다.</p>
+      <ul>
+        <li><strong>통합(integration):</strong> I/O를 시스템에 어떻게 끼워 넣을 것인가? (How should I/O be integrated into systems?)</li>
+        <li><strong>메커니즘(mechanism):</strong> 일반적인 동작 방식은 무엇인가? (What are the general mechanisms?)</li>
+        <li><strong>효율(efficiency):</strong> 어떻게 효율적으로 만들 것인가? (How can we make it efficiently?)</li>
+      </ul>
+      <p>이번 강의는 <strong>Persistence</strong>(영속성) 챕터의 첫 강의로, Storage(저장장치)를 다룬다. 본문은 크게 ① I/O 장치 일반(하드웨어 인터페이스 · 상호작용 방식 · 파일 시스템 추상화)과 ② 대표 예시 두 가지(HDD, SSD)로 구성된다.</p>
+
+      <h2>2. I/O 장치의 구조 <span class="en">Structure of I/O Devices</span></h2>
+      <p>전형적인 시스템 아키텍처는 <strong>버스(bus)의 계층 구조</strong>로 되어 있다. 빠르고 비싼 버스일수록 CPU·메모리에 가깝고, 느리고 싼 버스일수록 멀리 떨어진 주변장치를 연결한다.</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 720 330" role="img" aria-label="버스 계층으로 본 시스템 아키텍처">
+          <!-- CPU & Memory boxes -->
+          <rect x="170" y="20" width="100" height="40" rx="7" class="dg-box"/>
+          <text x="220" y="45" text-anchor="middle" class="dg-text" font-size="14" font-weight="700">CPU</text>
+          <rect x="430" y="20" width="110" height="40" rx="7" class="dg-box"/>
+          <text x="485" y="45" text-anchor="middle" class="dg-text" font-size="14" font-weight="700">Memory</text>
+          <line x1="220" y1="60" x2="220" y2="85" class="dg-line" stroke-width="3"/>
+          <line x1="485" y1="60" x2="485" y2="85" class="dg-line" stroke-width="3"/>
+          <!-- Memory bus -->
+          <line x1="40" y1="88" x2="660" y2="88" stroke="var(--ku)" stroke-width="4"/>
+          <text x="675" y="84" class="dg-text" font-size="11" font-weight="700">Memory Bus</text>
+          <text x="675" y="98" class="dg-text" font-size="10" font-style="italic" fill="var(--text-faint)">(proprietary)</text>
+          <!-- vertical connector -->
+          <line x1="350" y1="88" x2="350" y2="245" class="dg-line" stroke-width="3"/>
+          <!-- General I/O bus -->
+          <line x1="40" y1="150" x2="660" y2="150" class="dg-line" stroke-width="3"/>
+          <text x="675" y="146" class="dg-text" font-size="11" font-weight="700">General I/O Bus</text>
+          <text x="675" y="160" class="dg-text" font-size="10" font-style="italic" fill="var(--text-faint)">(e.g., PCI)</text>
+          <rect x="440" y="160" width="100" height="36" rx="7" class="dg-box"/>
+          <text x="490" y="183" text-anchor="middle" class="dg-text" font-size="12">Graphics</text>
+          <line x1="490" y1="150" x2="490" y2="160" class="dg-line" stroke-width="2"/>
+          <!-- Peripheral I/O bus -->
+          <line x1="40" y1="245" x2="660" y2="245" class="dg-line" stroke-width="3"/>
+          <text x="675" y="241" class="dg-text" font-size="11" font-weight="700">Peripheral I/O Bus</text>
+          <text x="675" y="255" class="dg-text" font-size="10" font-style="italic" fill="var(--text-faint)">(SCSI, SATA, USB)</text>
+          <!-- disks -->
+          <g>
+            <ellipse cx="120" cy="290" rx="26" ry="9" class="dg-box"/><rect x="94" y="290" width="52" height="28" class="dg-box" stroke="none"/><ellipse cx="120" cy="318" rx="26" ry="9" class="dg-box"/>
+            <ellipse cx="240" cy="290" rx="26" ry="9" class="dg-box"/><rect x="214" y="290" width="52" height="28" class="dg-box" stroke="none"/><ellipse cx="240" cy="318" rx="26" ry="9" class="dg-box"/>
+            <ellipse cx="360" cy="290" rx="26" ry="9" class="dg-box"/><rect x="334" y="290" width="52" height="28" class="dg-box" stroke="none"/><ellipse cx="360" cy="318" rx="26" ry="9" class="dg-box"/>
+            <ellipse cx="480" cy="290" rx="26" ry="9" class="dg-box"/><rect x="454" y="290" width="52" height="28" class="dg-box" stroke="none"/><ellipse cx="480" cy="318" rx="26" ry="9" class="dg-box"/>
+          </g>
+          <line x1="120" y1="245" x2="120" y2="282" class="dg-line" stroke-width="2"/>
+          <line x1="240" y1="245" x2="240" y2="282" class="dg-line" stroke-width="2"/>
+          <line x1="360" y1="245" x2="360" y2="282" class="dg-line" stroke-width="2"/>
+          <line x1="480" y1="245" x2="480" y2="282" class="dg-line" stroke-width="2"/>
+        </svg>
+        <figcaption>그림 1. Prototypical System Architecture — CPU는 <b>memory bus</b>로 주메모리에 붙고, I/O 장치는 <b>general/peripheral I/O bus</b>로 연결된다.</figcaption>
+      </figure>
+
+      <div class="callout note"><span class="h">왜 계층 버스인가?</span> 빠른 버스(memory bus)는 짧고 비싸서 CPU·메모리만 붙인다. 그래픽처럼 비교적 빠른 장치는 General I/O Bus(PCI)에, 디스크·USB처럼 느린 장치는 Peripheral I/O Bus(SCSI·SATA·USB)에 둔다. <mark>성능과 비용의 절충</mark>이다.</div>
+
+      <h2>3. 전형적인 I/O 장치 <span class="en">A Canonical Device</span></h2>
+      <p>모든 I/O 장치는 두 부분으로 나눌 수 있다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Hardware Interface <small>하드웨어 인터페이스</small></div>
+          시스템 소프트웨어(OS)가 장치의 동작을 <strong>제어</strong>할 수 있게 해주는 부분. 외부에 노출되어 있고 표준화되어 있다.</div>
+        <div class="concept"><div class="t">Internals <small>내부 구조</small></div>
+          구현마다 다른 <strong>implementation specific</strong> 부분. 마이크로컨트롤러(CPU), 메모리(DRAM/SRAM), 기타 칩, 그리고 <span class="term">firmware</span>(장치 안에서 도는 소프트웨어)로 구성된다.</div>
+      </div>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 640 250" role="img" aria-label="I/O 장치의 인터페이스와 내부 구조">
+          <rect x="30" y="20" width="500" height="200" rx="10" fill="none" stroke="var(--border-strong)" stroke-width="2"/>
+          <!-- registers -->
+          <text x="95" y="62" text-anchor="middle" class="dg-text" font-size="13">Registers:</text>
+          <rect x="170" y="40" width="90" height="40" rx="6" class="dg-accent"/>
+          <text x="215" y="65" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Status</text>
+          <rect x="280" y="40" width="100" height="40" rx="6" class="dg-accent"/>
+          <text x="330" y="65" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Command</text>
+          <rect x="400" y="40" width="90" height="40" rx="6" class="dg-accent"/>
+          <text x="445" y="65" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Data</text>
+          <!-- divider -->
+          <line x1="30" y1="105" x2="530" y2="105" stroke="var(--text-faint)" stroke-width="1.5" stroke-dasharray="6 5"/>
+          <text x="585" y="62" class="dg-text" font-size="11" font-weight="700">Hardware</text>
+          <text x="585" y="76" class="dg-text" font-size="11" font-weight="700">interface</text>
+          <!-- internals -->
+          <text x="50" y="135" class="dg-text" font-size="12">Micro-controller (CPU)</text>
+          <text x="50" y="158" class="dg-text" font-size="12">Memory (DRAM or SRAM or both)</text>
+          <text x="50" y="181" class="dg-text" font-size="12">Other Hardware-specific Chips</text>
+          <rect x="390" y="130" width="100" height="60" rx="6" class="dg-box"/>
+          <text x="440" y="165" text-anchor="middle" class="dg-text" font-size="12">Firmware</text>
+          <text x="585" y="165" class="dg-text" font-size="11" font-weight="700">Internals</text>
+          <text x="280" y="240" text-anchor="middle" class="dg-text" font-size="13" font-weight="800">I/O Device</text>
+        </svg>
+        <figcaption>그림 2. 장치는 위쪽 <b>hardware interface</b>(레지스터)와 아래쪽 <b>internals</b>(컨트롤러·메모리·firmware)로 나뉜다.</figcaption>
+      </figure>
+
+      <h3>3.1 하드웨어 인터페이스 — 세 개의 레지스터 <span class="en">Three Registers</span></h3>
+      <p>OS는 장치의 <strong>세 가지 레지스터</strong>를 읽고 씀으로써 장치 동작을 <strong>제어</strong>한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>레지스터</th><th>역할</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Status</strong> register</td><td>상태 확인</td><td>장치의 현재 상태(예: BUSY/READY)를 본다. (See the current status of the device)</td></tr>
+            <tr><td><strong>Command</strong> register</td><td>명령 전달</td><td>장치에게 특정 작업을 수행하라고 지시한다. (Tell the device to perform a certain task)</td></tr>
+            <tr><td><strong>Data</strong> register</td><td>데이터 교환</td><td>장치로 데이터를 보내거나 장치에서 데이터를 받는다. (Pass data to / get data from the device)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout tip"><span class="h">핵심 한 줄</span> 위 <strong>세 레지스터를 읽고 씀(reading and writing)</strong>으로써 OS는 장치의 동작(device behavior)을 제어할 수 있다.</div>
+
+      <h3>3.2 표준 상호작용 프로토콜 <span class="en">Canonical Protocol</span></h3>
+      <p>OS가 장치에 데이터를 보내고 명령을 실행시키는 전형적인 코드는 다음과 같다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">while</span> (STATUS == BUSY)         <span class="cmt"># ① 장치가 바쁜 동안 기다린다 (polling)</span>
+<span class="ln">2</span>    ;                          <span class="cmt"># wait until device is not busy</span>
+<span class="ln">3</span>write data to DATA register    <span class="cmt"># ② 보낼 데이터를 Data 레지스터에 쓴다</span>
+<span class="ln">4</span>write command to COMMAND register  <span class="cmt"># ③ Command 레지스터에 명령을 쓴다</span>
+<span class="ln">5</span>    <span class="cmt"># (starts the device and executes the command) — 장치가 작업 시작</span>
+<span class="ln">6</span><span class="kw">while</span> (STATUS == BUSY)         <span class="cmt"># ④ 작업이 끝날 때까지 기다린다</span>
+<span class="ln">7</span>    ;                          <span class="cmt"># wait until device is done with your request</span></pre>
+      <div class="callout warn"><span class="h">함정</span> 1행·6행의 <code>while (STATUS == BUSY)</code> 처럼 상태 레지스터를 <strong>반복해서 읽으며 기다리는 것</strong>이 바로 <strong>polling</strong>이다. 단순하지만 CPU를 낭비한다 — 바로 다음 절의 주제다.</div>
+
+      <h2>4. I/O 상호작용 방식 <span class="en">Interaction Methods</span></h2>
+      <p>OS가 장치와 상호작용하는 방식은 세 축으로 정리할 수 있다. 시험에서 자주 묶여 나오므로 한 표로 외워 두자.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>축</th><th>선택지</th><th>핵심</th></tr></thead>
+          <tbody>
+            <tr><td>① Status check<br>(상태 확인)</td><td><strong>Polling</strong> ↔ <strong>Interrupts</strong></td><td>장치가 끝났는지 어떻게 알 것인가</td></tr>
+            <tr><td>② Data transfer<br>(데이터 전송)</td><td><strong>Programmed I/O (PIO)</strong> ↔ <strong>DMA</strong></td><td>데이터를 누가 옮길 것인가 (CPU vs 전용 하드웨어)</td></tr>
+            <tr><td>③ Control<br>(제어)</td><td><strong>Special instructions</strong> (x86의 <code>in</code>/<code>out</code>) ↔ <strong>memory-mapped I/O</strong> (<code>load</code>/<code>store</code>)</td><td>레지스터를 어떻게 건드릴 것인가</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>4.1 Polling — 반복해서 물어보기 <span class="en">Polling</span></h3>
+      <p>OS가 상태 레지스터를 <strong>반복(repeatedly) 읽으며</strong> 장치가 준비될 때까지 기다리는 방식이다.</p>
+      <ul>
+        <li><strong>장점:</strong> 단순하고 잘 동작한다 (simple and working).</li>
+        <li><strong>단점:</strong> 장치를 기다리는 동안 <strong>CPU 시간을 낭비</strong>한다 (wastes CPU time just waiting). → 그 시간에 다른 ready 프로세스로 전환하면 CPU를 더 잘 쓸 수 있다.</li>
+      </ul>
+      <p>아래 그림에서 task 1이 디스크 I/O를 기다리는 동안 CPU는 <code>P</code>(polling)로만 채워져 <mark>“waiting IO”</mark> 구간 내내 낭비된다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 720 200" role="img" aria-label="polling에 의한 CPU 활용 다이어그램">
+          <text x="40" y="95" class="dg-text" font-size="13" font-weight="700">CPU</text>
+          <text x="40" y="160" class="dg-text" font-size="13" font-weight="700">Disk</text>
+          <!-- CPU row -->
+          <g font-size="13" font-weight="700" text-anchor="middle">
+            <rect x="100" y="72" width="34" height="34" class="dg-box"/><text x="117" y="95" class="dg-text">1</text>
+            <rect x="134" y="72" width="34" height="34" class="dg-box"/><text x="151" y="95" class="dg-text">1</text>
+            <rect x="168" y="72" width="34" height="34" class="dg-box"/><text x="185" y="95" class="dg-text">1</text>
+            <rect x="202" y="72" width="34" height="34" class="dg-box"/><text x="219" y="95" class="dg-text">1</text>
+            <rect x="236" y="72" width="34" height="34" class="dg-box"/><text x="253" y="95" class="dg-text">1</text>
+            <rect x="270" y="72" width="34" height="34" fill="var(--note-bg)" stroke="var(--note)"/><text x="287" y="95" fill="var(--note)">P</text>
+            <rect x="304" y="72" width="34" height="34" fill="var(--note-bg)" stroke="var(--note)"/><text x="321" y="95" fill="var(--note)">P</text>
+            <rect x="338" y="72" width="34" height="34" fill="var(--note-bg)" stroke="var(--note)"/><text x="355" y="95" fill="var(--note)">P</text>
+            <rect x="372" y="72" width="34" height="34" fill="var(--note-bg)" stroke="var(--note)"/><text x="389" y="95" fill="var(--note)">P</text>
+            <rect x="406" y="72" width="34" height="34" fill="var(--note-bg)" stroke="var(--note)"/><text x="423" y="95" fill="var(--note)">P</text>
+            <rect x="440" y="72" width="34" height="34" class="dg-box"/><text x="457" y="95" class="dg-text">1</text>
+            <rect x="474" y="72" width="34" height="34" class="dg-box"/><text x="491" y="95" class="dg-text">1</text>
+            <rect x="508" y="72" width="34" height="34" class="dg-box"/><text x="525" y="95" class="dg-text">1</text>
+            <rect x="542" y="72" width="34" height="34" class="dg-box"/><text x="559" y="95" class="dg-text">1</text>
+            <rect x="576" y="72" width="34" height="34" class="dg-box"/><text x="593" y="95" class="dg-text">1</text>
+          </g>
+          <!-- waiting IO bracket -->
+          <line x1="270" y1="55" x2="440" y2="55" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <line x1="270" y1="55" x2="270" y2="72" stroke="var(--warn)" stroke-width="1.5"/>
+          <line x1="440" y1="55" x2="440" y2="72" stroke="var(--warn)" stroke-width="1.5"/>
+          <text x="355" y="48" text-anchor="middle" font-size="12" fill="var(--warn)" font-weight="700">"waiting IO"</text>
+          <!-- Disk row -->
+          <g font-size="13" font-weight="700" text-anchor="middle">
+            <rect x="270" y="138" width="34" height="34" class="dg-box"/><text x="287" y="161" class="dg-text">1</text>
+            <rect x="304" y="138" width="34" height="34" class="dg-box"/><text x="321" y="161" class="dg-text">1</text>
+            <rect x="338" y="138" width="34" height="34" class="dg-box"/><text x="355" y="161" class="dg-text">1</text>
+            <rect x="372" y="138" width="34" height="34" class="dg-box"/><text x="389" y="161" class="dg-text">1</text>
+            <rect x="406" y="138" width="34" height="34" class="dg-box"/><text x="423" y="161" class="dg-text">1</text>
+          </g>
+        </svg>
+        <figcaption>그림 3. Polling. task 1의 I/O 대기 구간에서 CPU가 <code>P</code>(polling)만 하며 <b>낭비</b>된다.</figcaption>
+      </figure>
+
+      <h3>4.2 Interrupts — 자고 있다가 깨우기 <span class="en">Interrupts</span></h3>
+      <p>I/O를 요청한 프로세스를 <strong>잠재우고(put to sleep)</strong> 다른 프로세스로 <strong>컨텍스트 스위치</strong>한다. 장치가 작업을 끝내면 <strong>인터럽트(interrupt)</strong>로 그 프로세스를 <strong>깨운다(wake)</strong>.</p>
+      <ul><li><strong>장점:</strong> 대기 시간 동안 CPU가 task 2를 돌리므로 <strong>CPU와 disk가 모두 제대로 활용</strong>된다 (the CPU and the disk are properly utilized).</li></ul>
+      <figure class="diagram">
+        <svg viewBox="0 0 720 200" role="img" aria-label="interrupt에 의한 CPU 활용 다이어그램">
+          <text x="40" y="95" class="dg-text" font-size="13" font-weight="700">CPU</text>
+          <text x="40" y="160" class="dg-text" font-size="13" font-weight="700">Disk</text>
+          <g font-size="13" font-weight="700" text-anchor="middle">
+            <rect x="100" y="72" width="34" height="34" class="dg-box"/><text x="117" y="95" class="dg-text">1</text>
+            <rect x="134" y="72" width="34" height="34" class="dg-box"/><text x="151" y="95" class="dg-text">1</text>
+            <rect x="168" y="72" width="34" height="34" class="dg-box"/><text x="185" y="95" class="dg-text">1</text>
+            <rect x="202" y="72" width="34" height="34" class="dg-box"/><text x="219" y="95" class="dg-text">1</text>
+            <rect x="236" y="72" width="34" height="34" class="dg-box"/><text x="253" y="95" class="dg-text">1</text>
+            <rect x="270" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="287" y="95" fill="#3a2a08">2</text>
+            <rect x="304" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="321" y="95" fill="#3a2a08">2</text>
+            <rect x="338" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="355" y="95" fill="#3a2a08">2</text>
+            <rect x="372" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="389" y="95" fill="#3a2a08">2</text>
+            <rect x="406" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="423" y="95" fill="#3a2a08">2</text>
+            <rect x="440" y="72" width="34" height="34" class="dg-box"/><text x="457" y="95" class="dg-text">1</text>
+            <rect x="474" y="72" width="34" height="34" class="dg-box"/><text x="491" y="95" class="dg-text">1</text>
+            <rect x="508" y="72" width="34" height="34" class="dg-box"/><text x="525" y="95" class="dg-text">1</text>
+            <rect x="542" y="72" width="34" height="34" class="dg-box"/><text x="559" y="95" class="dg-text">1</text>
+            <rect x="576" y="72" width="34" height="34" class="dg-box"/><text x="593" y="95" class="dg-text">1</text>
+          </g>
+          <g font-size="13" font-weight="700" text-anchor="middle">
+            <rect x="270" y="138" width="34" height="34" class="dg-box"/><text x="287" y="161" class="dg-text">1</text>
+            <rect x="304" y="138" width="34" height="34" class="dg-box"/><text x="321" y="161" class="dg-text">1</text>
+            <rect x="338" y="138" width="34" height="34" class="dg-box"/><text x="355" y="161" class="dg-text">1</text>
+            <rect x="372" y="138" width="34" height="34" class="dg-box"/><text x="389" y="161" class="dg-text">1</text>
+            <rect x="406" y="138" width="34" height="34" class="dg-box"/><text x="423" y="161" class="dg-text">1</text>
+          </g>
+        </svg>
+        <figcaption>그림 4. Interrupt. task 1의 I/O 대기 동안 CPU가 task 2(주황)를 실행 → CPU·disk가 동시에 일한다.</figcaption>
+      </figure>
+
+      <h3>4.3 Polling vs Interrupts — 항상 인터럽트가 좋은 건 아니다 <span class="en">Trade-off</span></h3>
+      <p>인터럽트가 “항상 최선의 해법(the best solution)”은 아니다. 장치가 <strong>아주 빠르면</strong> 인터럽트는 오히려 시스템을 <strong>느리게</strong> 만든다. 이유는 <strong>컨텍스트 스위치 비용이 비싸기</strong> 때문이다(다른 프로세스로 전환하는 오버헤드). 빠른 장치라면 인터럽트로 잠들었다 깨어나는 비용이 그냥 잠깐 polling 하는 것보다 크다.</p>
+      <div class="callout exam"><span class="h">시험 포인트</span> <strong>If a device is fast → polling is best. If it is slow → interrupt is better.</strong> 빠른 장치엔 polling, 느린 장치엔 interrupt. (실무에서는 둘을 섞은 <em>hybrid</em>도 쓴다.)</div>
+
+      <h3>4.4 Programmed I/O (PIO) — CPU가 직접 복사 <span class="en">PIO</span></h3>
+      <p><strong>CPU가 데이터 이동에 직접 관여(involved with the data movement)</strong>하는 방식이다. <strong>큰 데이터 덩어리(a large chunk of data)</strong>를 메모리에서 장치로 복사할 때, CPU가 그 복사 작업을 일일이 수행하느라 <strong>많은 시간을 낭비</strong>한다. 아래 그림의 <code>C</code>(copy data from memory) 구간에서 CPU가 “over-burdened”(과부하) 된다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 720 200" role="img" aria-label="Programmed I/O에 의한 CPU 활용 다이어그램">
+          <text x="40" y="95" class="dg-text" font-size="13" font-weight="700">CPU</text>
+          <text x="40" y="160" class="dg-text" font-size="13" font-weight="700">Disk</text>
+          <g font-size="13" font-weight="700" text-anchor="middle">
+            <rect x="100" y="72" width="34" height="34" class="dg-box"/><text x="117" y="95" class="dg-text">1</text>
+            <rect x="134" y="72" width="34" height="34" class="dg-box"/><text x="151" y="95" class="dg-text">1</text>
+            <rect x="168" y="72" width="34" height="34" class="dg-box"/><text x="185" y="95" class="dg-text">1</text>
+            <rect x="202" y="72" width="34" height="34" class="dg-box"/><text x="219" y="95" class="dg-text">1</text>
+            <rect x="236" y="72" width="34" height="34" fill="var(--bg-sunken)" stroke="var(--text-faint)"/><text x="253" y="95" class="dg-text">C</text>
+            <rect x="270" y="72" width="34" height="34" fill="var(--bg-sunken)" stroke="var(--text-faint)"/><text x="287" y="95" class="dg-text">C</text>
+            <rect x="304" y="72" width="34" height="34" fill="var(--bg-sunken)" stroke="var(--text-faint)"/><text x="321" y="95" class="dg-text">C</text>
+            <rect x="338" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="355" y="95" fill="#3a2a08">2</text>
+            <rect x="372" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="389" y="95" fill="#3a2a08">2</text>
+            <rect x="406" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="423" y="95" fill="#3a2a08">2</text>
+            <rect x="440" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="457" y="95" fill="#3a2a08">2</text>
+            <rect x="474" y="72" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="491" y="95" fill="#3a2a08">2</text>
+            <rect x="508" y="72" width="34" height="34" class="dg-box"/><text x="525" y="95" class="dg-text">1</text>
+            <rect x="542" y="72" width="34" height="34" class="dg-box"/><text x="559" y="95" class="dg-text">1</text>
+            <rect x="576" y="72" width="34" height="34" class="dg-box"/><text x="593" y="95" class="dg-text">1</text>
+          </g>
+          <line x1="236" y1="55" x2="372" y2="55" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <line x1="236" y1="55" x2="236" y2="72" stroke="var(--warn)" stroke-width="1.5"/>
+          <line x1="372" y1="55" x2="372" y2="72" stroke="var(--warn)" stroke-width="1.5"/>
+          <text x="304" y="48" text-anchor="middle" font-size="12" fill="var(--warn)" font-weight="700">"over-burdened"</text>
+          <g font-size="13" font-weight="700" text-anchor="middle">
+            <rect x="338" y="138" width="34" height="34" class="dg-box"/><text x="355" y="161" class="dg-text">1</text>
+            <rect x="372" y="138" width="34" height="34" class="dg-box"/><text x="389" y="161" class="dg-text">1</text>
+            <rect x="406" y="138" width="34" height="34" class="dg-box"/><text x="423" y="161" class="dg-text">1</text>
+            <rect x="440" y="138" width="34" height="34" class="dg-box"/><text x="457" y="161" class="dg-text">1</text>
+            <rect x="474" y="138" width="34" height="34" class="dg-box"/><text x="491" y="161" class="dg-text">1</text>
+          </g>
+        </svg>
+        <figcaption>그림 5. Programmed I/O. CPU가 직접 데이터를 복사(<code>C</code>)하느라 그동안 다른 일을 못 한다 → over-burdened.</figcaption>
+      </figure>
+
+      <h3>4.5 DMA (Direct Memory Access) — 복사를 떠넘기기 <span class="en">DMA</span></h3>
+      <p><span class="term">DMA</span>는 전용 하드웨어(DMA 엔진)가 <strong>메모리 안의 데이터를 직접 복사</strong>한다. 쓰기(write)의 경우 “<strong>데이터가 메모리 어디에 있고, 얼마나 복사하며, 어느 장치로 보낼지</strong>(where the data lives in memory, how much data to copy, and which device to send it to)”를 알려주면, DMA가 알아서 복사한다. <strong>데이터 전송과 disk I/O가 끝나면 DMA가 인터럽트를 올린다(raises an interrupt).</strong></p>
+      <p>핵심은 복사(<code>C</code>) 작업이 CPU 행이 아니라 <strong>별도의 DMA 행</strong>으로 옮겨졌다는 것이다. 덕분에 CPU는 그 시간에 task 2를 더 오래 실행할 수 있다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 720 250" role="img" aria-label="DMA에 의한 CPU 활용 다이어그램">
+          <text x="36" y="80" class="dg-text" font-size="13" font-weight="700">CPU</text>
+          <text x="36" y="140" class="dg-text" font-size="13" font-weight="700" fill="var(--ku)">DMA</text>
+          <text x="36" y="200" class="dg-text" font-size="13" font-weight="700">Disk</text>
+          <g font-size="13" font-weight="700" text-anchor="middle">
+            <rect x="100" y="58" width="34" height="34" class="dg-box"/><text x="117" y="81" class="dg-text">1</text>
+            <rect x="134" y="58" width="34" height="34" class="dg-box"/><text x="151" y="81" class="dg-text">1</text>
+            <rect x="168" y="58" width="34" height="34" class="dg-box"/><text x="185" y="81" class="dg-text">1</text>
+            <rect x="202" y="58" width="34" height="34" class="dg-box"/><text x="219" y="81" class="dg-text">1</text>
+            <rect x="236" y="58" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="253" y="81" fill="#3a2a08">2</text>
+            <rect x="270" y="58" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="287" y="81" fill="#3a2a08">2</text>
+            <rect x="304" y="58" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="321" y="81" fill="#3a2a08">2</text>
+            <rect x="338" y="58" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="355" y="81" fill="#3a2a08">2</text>
+            <rect x="372" y="58" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="389" y="81" fill="#3a2a08">2</text>
+            <rect x="406" y="58" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="423" y="81" fill="#3a2a08">2</text>
+            <rect x="440" y="58" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="457" y="81" fill="#3a2a08">2</text>
+            <rect x="474" y="58" width="34" height="34" fill="#f6c177" stroke="var(--warn)"/><text x="491" y="81" fill="#3a2a08">2</text>
+            <rect x="508" y="58" width="34" height="34" class="dg-box"/><text x="525" y="81" class="dg-text">1</text>
+            <rect x="542" y="58" width="34" height="34" class="dg-box"/><text x="559" y="81" class="dg-text">1</text>
+            <rect x="576" y="58" width="34" height="34" class="dg-box"/><text x="593" y="81" class="dg-text">1</text>
+          </g>
+          <g font-size="13" font-weight="700" text-anchor="middle">
+            <rect x="236" y="118" width="34" height="34" fill="var(--bg-sunken)" stroke="var(--text-faint)"/><text x="253" y="141" class="dg-text">C</text>
+            <rect x="270" y="118" width="34" height="34" fill="var(--bg-sunken)" stroke="var(--text-faint)"/><text x="287" y="141" class="dg-text">C</text>
+            <rect x="304" y="118" width="34" height="34" fill="var(--bg-sunken)" stroke="var(--text-faint)"/><text x="321" y="141" class="dg-text">C</text>
+          </g>
+          <g font-size="13" font-weight="700" text-anchor="middle">
+            <rect x="338" y="178" width="34" height="34" class="dg-box"/><text x="355" y="201" class="dg-text">1</text>
+            <rect x="372" y="178" width="34" height="34" class="dg-box"/><text x="389" y="201" class="dg-text">1</text>
+            <rect x="406" y="178" width="34" height="34" class="dg-box"/><text x="423" y="201" class="dg-text">1</text>
+            <rect x="440" y="178" width="34" height="34" class="dg-box"/><text x="457" y="201" class="dg-text">1</text>
+            <rect x="474" y="178" width="34" height="34" class="dg-box"/><text x="491" y="201" class="dg-text">1</text>
+          </g>
+        </svg>
+        <figcaption>그림 6. DMA. 복사(<code>C</code>)가 DMA 행으로 분리되어, CPU는 그동안 task 2를 더 길게 실행한다.</figcaption>
+      </figure>
+
+      <h3>4.6 인터랙티브: PIO vs DMA CPU 점유 비교 <span class="en">Interactive</span></h3>
+      <p>같은 “4틱 task1 + 3틱 데이터복사 + 5틱 task2 + 3틱 task1 마무리” 작업을 PIO와 DMA로 각각 실행하면 CPU 활용이 어떻게 달라지는지 직접 실행해 보자. <strong>copy 구간(C)에서 CPU가 일을 하느냐(PIO) / 노느냐 못하느냐 vs 다른 일을 하느냐(DMA)</strong>가 핵심이다.</p>
+
+      <div class="sim" id="dma-sim">
+        <div class="sim-title">PIO vs DMA — CPU Utilization Simulator</div>
+        <div class="sim-sub">한 칸 = 1 tick. <b>PIO</b>: 복사를 CPU가 직접(C) → 그동안 다른 작업 정지. <b>DMA</b>: 복사를 DMA가 대신(C) → CPU는 그 tick에 task 2 수행. 마지막에 “CPU가 유용한 일을 한 tick 수” = <b>CPU 효율</b>로 비교한다.</div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="btn" id="dma-mode-pio">PIO 모드</button>
+          <button class="btn ghost" id="dma-mode-dma">DMA 모드</button>
+        </div>
+
+        <div style="overflow-x:auto">
+          <div id="dma-grid" style="display:inline-block;min-width:100%"></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="v" id="dma-tick">0</div><div class="l">현재 tick</div></div>
+          <div class="stat"><div class="v" id="dma-useful" style="color:var(--tip)">0</div><div class="l">CPU 유용 작업 tick</div></div>
+          <div class="stat"><div class="v" id="dma-waste" style="color:var(--warn)">0</div><div class="l">CPU 복사/낭비 tick</div></div>
+          <div class="stat"><div class="v" id="dma-eff">0%</div><div class="l">CPU 효율</div></div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="dma-step">▶ 다음 tick</button>
+          <button class="btn ghost" id="dma-auto">⏩ 자동 실행</button>
+          <button class="btn ghost" id="dma-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="dma-log">모드를 고르고 “다음 tick”을 눌러 시작하세요. (현재 모드: PIO)</div>
+      </div>
+      <div class="callout tip"><span class="h">결과 해석</span> 동일 작업에서 <strong>PIO는 복사(C) tick 동안 CPU가 “유용한 일”을 못 한다</strong>(효율↓). <strong>DMA는 같은 tick에 CPU가 task 2를 돌리므로 유용 작업 tick이 늘어난다</strong>(효율↑). DMA가 “복사를 떠넘겨” CPU를 해방시킨다는 점이 핵심이다.</div>
+
+      <h3>4.7 Device Interaction — 제어(Control) 방식 <span class="en">Device Interaction</span></h3>
+      <p>OS는 장치 레지스터를 어떻게 건드릴까? 두 가지 해법이 있다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">I/O instructions <small>특수 명령어</small></div>
+          OS가 특정 장치 레지스터로 데이터를 보내는 <strong>전용 명령어</strong>. 예: x86의 <code>in</code>·<code>out</code> 명령.</div>
+        <div class="concept"><div class="t">Memory-mapped I/O <small>메모리 매핑 I/O</small></div>
+          장치 레지스터를 <strong>마치 메모리 주소인 것처럼</strong> 노출. OS는 일반 <code>load</code>(읽기)·<code>store</code>(쓰기)를 주메모리 대신 장치에 발행한다.</div>
+      </div>
+
+      <h2>5. 디바이스 중립 OS와 파일 시스템 추상화 <span class="en">Abstraction</span></h2>
+      <p>SCSI 디스크, IDE 디스크, USB 등 <strong>제각각 다른 인터페이스</strong> 위에서 동작하는 OS를 어떻게 만들까? 답은 <strong>추상화(Abstraction)</strong>다 — 장치 상호작용의 구체적 세부사항(any specifics of device interaction)을 <strong>캡슐화</strong>한다.</p>
+
+      <h3>5.1 파일 시스템 스택 <span class="en">The File System Stack</span></h3>
+      <p>파일 시스템은 자기가 어떤 <strong>디스크 종류를 쓰는지 전혀 신경 쓰지 않는다</strong>(completely oblivious to the specifics of which disk class it is using). 그냥 <strong>generic block layer</strong>에 block read/write 요청만 던진다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 280" role="img" aria-label="파일 시스템 스택 계층 구조">
+          <!-- Application (user) -->
+          <rect x="40" y="20" width="430" height="42" rx="5" fill="var(--bg-sunken)" stroke="var(--border-strong)"/>
+          <text x="120" y="46" class="dg-text" font-size="14" font-weight="700">Application</text>
+          <text x="560" y="46" class="dg-text" font-size="12" fill="var(--text-faint)">user</text>
+          <!-- POSIX label -->
+          <rect x="270" y="48" width="290" height="28" rx="5" class="dg-box"/>
+          <text x="415" y="67" text-anchor="middle" class="dg-text" font-size="11">POSIX API [open, read, write, close]</text>
+          <!-- divider -->
+          <line x1="40" y1="82" x2="600" y2="82" stroke="var(--text-faint)" stroke-width="1.2" stroke-dasharray="6 5"/>
+          <text x="560" y="98" class="dg-text" font-size="12" fill="var(--text-faint)">kernel</text>
+          <!-- File System -->
+          <rect x="40" y="92" width="430" height="42" rx="5" fill="var(--ku)" opacity="0.85"/>
+          <text x="120" y="118" fill="#fff" font-size="14" font-weight="700">File System</text>
+          <rect x="270" y="120" width="290" height="28" rx="5" class="dg-box"/>
+          <text x="415" y="139" text-anchor="middle" class="dg-text" font-size="11">Generic Block Interface [block read/write]</text>
+          <!-- Generic Block Layer -->
+          <rect x="40" y="150" width="430" height="42" rx="5" fill="var(--bg-sunken)" stroke="var(--border-strong)"/>
+          <text x="120" y="176" class="dg-text" font-size="14" font-weight="700">Generic Block Layer</text>
+          <rect x="270" y="178" width="290" height="28" rx="5" class="dg-box"/>
+          <text x="415" y="197" text-anchor="middle" class="dg-text" font-size="11">Specific Block Interface [protocol read/write]</text>
+          <!-- Device Driver -->
+          <rect x="40" y="208" width="430" height="42" rx="5" fill="var(--ku)" opacity="0.85"/>
+          <text x="120" y="234" fill="#fff" font-size="14" font-weight="700">Device Driver [SCSI, ATA, etc]</text>
+          <text x="320" y="272" text-anchor="middle" class="dg-text" font-size="13" font-weight="800">The File System Stack</text>
+        </svg>
+        <figcaption>그림 7. 파일 시스템 스택. 위에서부터 Application → File System → Generic Block Layer → Device Driver. 각 경계에 표준 인터페이스가 있다.</figcaption>
+      </figure>
+
+      <h3>5.2 디바이스 드라이버 <span class="en">Device Drivers</span></h3>
+      <p><strong>Device driver</strong>는 각 I/O 장치를 제어하는 <strong>장치 전용 코드</strong>(device-specific code)다. 장치 기능을 노출하기 위해 <strong>표준 인터페이스를 정의</strong>해야 한다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>항목</th><th>내용</th></tr></thead>
+          <tbody>
+            <tr><td>구현(Implementation)</td><td>① 커널에 <strong>정적 링크</strong>(statically linked) ② 부팅 시 <strong>선택적 로드</strong>(selectively loaded at boot) ③ 실행 중 <strong>동적 로드</strong>(dynamically loaded) — 특히 hot-pluggable 장치에 유용</td></tr>
+            <tr><td>도전 과제(Challenge)</td><td>장치가 <strong>너무 많고(many, many devices)</strong>, 장치마다 <strong>고유의 프로토콜(its own protocol)</strong>을 가진다는 다양성(variety)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>5.3 추상화의 문제점 <span class="en">Problem of Abstraction</span></h3>
+      <ul>
+        <li>특별한 기능(special capabilities)을 가진 장치라도, 그 기능들은 generic interface layer에서 <strong>사용되지 못하고 버려진다(will go unused)</strong>. 공통 인터페이스가 “최소 공통분모”만 노출하기 때문이다.</li>
+        <li><strong>OS 코드의 70% 이상(Over 70%)이 디바이스 드라이버</strong>에 있다. 시스템에 어떤 장치든 꽂힐 수 있으므로 드라이버가 다 필요하다.</li>
+        <li>그래서 드라이버는 <strong>커널 충돌(kernel crashes)의 주범</strong>이며 <strong>더 많은 버그(more bugs)</strong>를 만든다.</li>
+      </ul>
+      <div class="callout note"><span class="h">정리</span> 추상화는 “디바이스 중립 OS”를 가능하게 하지만 ① 특수 기능 손실 ② 막대한 드라이버 코드와 버그라는 비용을 동반한다. 이것이 추상화의 양날이다.</div>
+
+      <h2>6. 예시 ① — 하드 디스크 드라이브 <span class="en">Hard Disk Drives (HDDs)</span></h2>
+      <p>HDD는 수십 년간 <strong>영속적 데이터 저장의 주된 형태(the main form of persistent data storage)</strong>였다. 드라이브는 수많은 <strong>섹터(sector)</strong>로 구성된다.</p>
+      <ul>
+        <li>각 섹터의 크기는 <strong>512 bytes</strong> 또는 <strong>4096 bytes</strong>.</li>
+        <li><strong>주소 공간(Address Space):</strong> n개 섹터를 가진 디스크는 <strong>섹터의 배열</strong>로 볼 수 있다 → 주소는 <code>0</code>부터 <code>n-1</code>까지.</li>
+      </ul>
+
+      <h3>6.1 HDD 아키텍처 <span class="en">HDD Architecture</span></h3>
+      <p>HDD는 <strong>전기기계적(Electromechanical)</strong> 장치다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">① Mechanical <small>기계 부품</small></div>회전하는 디스크(<strong>rotating disks / platter</strong>)와 <strong>arm assembly</strong>(디스크 암). platter 위의 동심원 트랙(track)을 read-write head가 읽고 쓴다.</div>
+        <div class="concept"><div class="t">② Electronics <small>전자 부품</small></div><strong>disk controller</strong>, <strong>buffer</strong>(캐시), <strong>host interface</strong>(SATA 등).</div>
+      </div>
+      <p>구조 용어: <strong>platter</strong>(원판), <strong>spindle</strong>(회전축), <strong>track t</strong>(동심원 트랙), <strong>sector s</strong>(트랙을 쪼갠 조각), <strong>cylinder c</strong>(여러 platter에서 같은 반지름 트랙들의 묶음), <strong>read-write head</strong>(읽기/쓰기 헤드), <strong>arm</strong>(헤드를 옮기는 팔).</p>
+
+      <h3>6.2 디스크 동작 3단계 <span class="en">Seek · Rotation · Transfer</span></h3>
+      <p>예를 들어 sector 11을 읽으려면, 헤드가 그 트랙으로 이동(seek)하고, 11번 섹터가 헤드 아래로 돌아올 때까지 기다린(rotation) 뒤, 데이터를 읽는다(transfer).</p>
+      <figure class="diagram">
+        <svg id="anim14d1" viewBox="0 0 420 280" role="img" aria-label="seek, rotation, transfer를 보여주는 디스크 트랙">
+          <circle id="anim14d1_trkOut" cx="200" cy="140" r="115" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <circle cx="200" cy="140" r="82" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <circle cx="200" cy="140" r="50" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <circle cx="200" cy="140" r="6" fill="var(--text-soft)"/>
+          <text x="200" y="118" text-anchor="middle" class="dg-text" font-size="11" font-style="italic">spindle</text>
+          <!-- target sector highlight -->
+          <path id="anim14d1_sec" d="M 200 25 A 115 115 0 0 1 280 58 L 257 78 A 82 82 0 0 0 200 58 Z" fill="var(--ku)" opacity="0.25"/>
+          <text id="anim14d1_secT" x="238" y="55" class="dg-text" font-size="12" font-weight="700" fill="var(--ku)">11</text>
+          <!-- arm / head -->
+          <line id="anim14d1_arm" x1="60" y1="245" x2="150" y2="170" stroke="var(--text-soft)" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="58" cy="247" r="12" class="dg-box"/>
+          <text id="anim14d1_armT" x="105" y="225" class="dg-text" font-size="11" font-weight="700" transform="rotate(-38 105 225)">arm</text>
+          <circle id="anim14d1_head" cx="152" cy="168" r="9" fill="var(--ku)"/>
+          <text id="anim14d1_headT" x="172" y="165" class="dg-text" font-size="11" font-weight="700">head</text>
+          <!-- seek arrow -->
+          <path id="anim14d1_seek" d="M 150 170 Q 200 110 246 64" fill="none" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+          <text id="anim14d1_seekT" x="120" y="120" class="dg-text" font-size="11" font-weight="700" fill="var(--warn)" transform="rotate(-42 120 120)">seek</text>
+          <!-- rotation arrow -->
+          <path id="anim14d1_rot" d="M 305 95 A 120 120 0 0 0 250 45" fill="none" stroke="var(--note)" stroke-width="1.5" marker-end="url(#ar3)"/>
+          <text id="anim14d1_rotT" x="300" y="75" class="dg-text" font-size="10" font-style="italic" fill="var(--note)">rotation</text>
+          <defs>
+            <marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--warn)"/></marker>
+            <marker id="ar3" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--note)"/></marker>
+          </defs>
+        </svg>
+        <figcaption>그림 8. sector 11 읽기. (1) <b>seek</b>: 헤드를 올바른 트랙으로 이동 → (2) <b>rotation</b>: 원하는 섹터가 헤드 밑으로 돌아오길 대기 → (3) <b>transfer</b>: 데이터 read/write.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim14d1P">▶ 동작 보기</button><button class="btn ghost" id="anim14d1R">↺</button></div>
+      <div class="dg-cap" id="anim14d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim14d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim14d1_arm","anim14d1_armT","anim14d1_head","anim14d1_headT"], cap:"1) 시작: 읽기/쓰기 헤드(read-write head)가 현재 트랙 위에 있다. 목표는 sector 11 읽기."},
+          {ids:["anim14d1_arm","anim14d1_head","anim14d1_seek","anim14d1_seekT","anim14d1_trkOut"], cap:"2) Seek: 디스크 암(arm)이 헤드를 sector 11이 있는 바깥 트랙(track)으로 이동시킨다 — 가장 비싼 동작."},
+          {ids:["anim14d1_rot","anim14d1_rotT","anim14d1_sec","anim14d1_secT"], cap:"3) Rotation: 플래터(platter)가 회전하여 sector 11이 헤드 밑으로 돌아올 때까지 대기 — RPM에 좌우(평균 = 반 바퀴)."},
+          {ids:["anim14d1_head","anim14d1_sec","anim14d1_secT"], cap:"4) Transfer: 헤드 아래 도착한 sector 11의 데이터를 read/write 한다. T_I/O = seek + rotation + transfer."}
+        ];
+        var cap=document.getElementById("anim14d1C"), play=document.getElementById("anim14d1P"), rst=document.getElementById("anim14d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+      <ul>
+        <li><strong>Seek:</strong> 디스크 암을 올바른 트랙(cylinder)으로 이동. <strong>가장 비싼(most costly) 디스크 동작</strong> 중 하나.</li>
+        <li><strong>Rotation:</strong> 원하는 섹터가 헤드 아래로 회전해 올 때까지의 대기. <strong>RPM(rotations per minute)</strong>에 의존 — 일반 5400/7200 RPM, 서버용 10K/15K RPM.</li>
+        <li><strong>Transfer:</strong> 표면에서 디스크 컨트롤러로 데이터를 옮기고 호스트로 보내는 시간.</li>
+      </ul>
+
+      <h3>6.3 성능 공식 <span class="en">Performance Factors</span></h3>
+      <div class="card">
+        <p style="margin:4px 0"><strong>I/O 시간:</strong> &nbsp; T<sub>I/O</sub> = T<sub>seek</sub> + T<sub>rotation</sub> + T<sub>transfer</sub></p>
+        <p style="margin:4px 0"><strong>I/O 처리율(rate):</strong> &nbsp; R<sub>I/O</sub> = Size<sub>Transfer</sub> / T<sub>I/O</sub></p>
+      </div>
+
+      <h3>6.4 워크드 예제 — HDD I/O 시간과 처리율 <span class="en">Worked Example</span></h3>
+      <div class="callout note"><span class="h">문제</span> 평균 seek time = 7 ms, 회전 속도 = 7200 RPM, 전송 속도 = 100 MB/s 인 디스크에서 <strong>4 KB</strong> 블록 하나를 읽는 데 걸리는 평균 T<sub>I/O</sub>와 처리율 R<sub>I/O</sub>를 구하라.</div>
+      <p><strong>① T<sub>seek</sub> = 7 ms</strong> (주어짐, 평균값)</p>
+      <p><strong>② T<sub>rotation</sub> (평균 = 반 바퀴):</strong></p>
+      <ul>
+        <li>7200 RPM → 1분(60초)에 7200바퀴 → 1바퀴 = 60 / 7200 s = 0.00833 s = <strong>8.33 ms</strong></li>
+        <li>평균 회전 대기는 <strong>반 바퀴</strong> → 8.33 ms ÷ 2 ≈ <strong>4.17 ms</strong></li>
+      </ul>
+      <p><strong>③ T<sub>transfer</sub> (4 KB를 100 MB/s로):</strong></p>
+      <ul>
+        <li>4 KB = 4 / (1000) MB ≈ 0.004 MB (편의상 1 MB = 1000 KB로 근사)</li>
+        <li>0.004 MB ÷ 100 MB/s = 0.00004 s = <strong>0.04 ms</strong> (거의 무시할 수준)</li>
+      </ul>
+      <p><strong>④ 합산:</strong> &nbsp; T<sub>I/O</sub> = 7 + 4.17 + 0.04 ≈ <mark>11.21 ms</mark></p>
+      <p><strong>⑤ 처리율:</strong> &nbsp; R<sub>I/O</sub> = 4 KB / 11.21 ms ≈ 0.357 KB/ms ≈ <mark>약 0.35 MB/s</mark></p>
+      <div class="callout exam"><span class="h">시험 포인트</span> 작은 랜덤 I/O에서는 <strong>seek + rotation이 시간을 지배</strong>하고 transfer는 거의 무시된다. 그래서 <strong>실효 처리율(0.35 MB/s)이 장치의 순수 전송 속도(100 MB/s)보다 수백 배 낮다</strong>. 이것이 HDD가 <strong>랜덤 접근에 약한</strong> 근본 이유다. (평균 회전 대기 = 반 바퀴 = (60/RPM)/2 공식을 꼭 외울 것.)</div>
+
+      <h2>7. 디스크 스케줄링 <span class="en">Disk Scheduling</span></h2>
+      <p><strong>Disk Scheduler</strong>는 <strong>다음에 어떤 I/O 요청을 처리할지(which I/O request to schedule next)</strong>를 결정한다. 각 요청의 seek·rotation 지연을 추정해 어느 요청이 얼마나 걸릴지 알 수 있으므로, 큐에 쌓인 요청을 <strong>재정렬(re-ordering the I/O requests in the I/O queue)</strong>해 전체 이동 거리를 줄인다.</p>
+      <p>아래 네 알고리즘은 모두 동일한 예제로 비교한다: &nbsp;<code>queue = 98, 183, 37, 122, 14, 124, 65, 67</code>, &nbsp;<strong>head starts at 53</strong>.</p>
+
+      <div class="tabs">
+        <div class="tab-btns">
+          <button class="tab-btn active">FCFS</button>
+          <button class="tab-btn">SSTF</button>
+          <button class="tab-btn">SCAN</button>
+          <button class="tab-btn">C-SCAN</button>
+        </div>
+        <div class="tab-panel active">
+          <h4>FCFS (First Come First Serve)</h4>
+          <p>큐에 <strong>도착한 순서 그대로</strong> 처리한다.</p>
+          <ul>
+            <li>부하가 낮을 때(load is low) 합리적이다.</li>
+            <li>도착 순서가 디스크의 <strong>무작위 위치(random spots)</strong>로 향하면 <strong>매우 긴 seek(very long seeks)</strong>이 발생한다.</li>
+            <li>경로: 53 → 98 → 183 → 37 → 122 → 14 → 124 → 65 → 67 (헤드가 위아래로 크게 튄다)</li>
+          </ul>
+        </div>
+        <div class="tab-panel">
+          <h4>SSTF (Shortest Seek Time First)</h4>
+          <p>현재 헤드 위치에서 <strong>seek time이 가장 짧은 요청</strong>을 먼저 고른다.</p>
+          <ul>
+            <li>SSTF는 <strong>SJF 스케줄링의 한 형태</strong>다.</li>
+            <li>암 이동(seek time)을 <strong>최소화</strong>한다.</li>
+            <li><strong>기아(starvation)</strong>가 생길 수 있다 — 멀리 있는 요청은 계속 밀린다.</li>
+            <li><strong>중간 섹터를 불공평하게 편애</strong>한다(unfairly favors middle sectors).</li>
+            <li>경로: 53 → 65 → 67 → 37 → 14 → 98 → 122 → 124 → 183 (가까운 것부터)</li>
+          </ul>
+        </div>
+        <div class="tab-panel">
+          <h4>SCAN</h4>
+          <p>한쪽 방향으로 끝까지 처리한 뒤 방향을 <strong>역전(one direction until done, then reverse)</strong>한다.</p>
+          <ul>
+            <li>대기 시간을 <strong>비균일하게(non-uniformly)</strong> 만든다.</li>
+            <li><strong>중간 섹터를 편애</strong>한다(favors middle sectors).</li>
+            <li><strong>F-SCAN (advanced):</strong> 한 번 sweep 하는 동안 큐를 <strong>동결(freezes the queue)</strong>한다. 덕분에 헤드에서 멀리 떨어진 요청의 <strong>기아를 완전히 방지(completely avoids starvation)</strong>한다.</li>
+          </ul>
+        </div>
+        <div class="tab-panel">
+          <h4>C-SCAN (Circular SCAN)</h4>
+          <ul>
+            <li>SCAN과 비슷하지만 <strong>한 방향으로만</strong> 진행한다(typewriter처럼 끝에 닿으면 처음으로 점프).</li>
+            <li>덕분에 대기 시간이 <strong>균일(uniform wait times)</strong>해진다.</li>
+            <li>SCAN과 C-SCAN은 함께 <strong>“엘리베이터(elevator)” 알고리즘</strong>이라 불린다.</li>
+            <li>둘 다 <strong>회전(rotation)을 고려하지 않는다</strong> — 오직 seek 거리만 본다.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> ① <strong>SSTF = SJF의 디스크판 + 기아 위험 + 중간 편애</strong>. ② <strong>SCAN/C-SCAN = elevator</strong>, C-SCAN은 대기시간 균일, F-SCAN은 큐 동결로 기아 방지. ③ <strong>SCAN/C-SCAN은 rotation을 고려하지 않는다</strong>는 점이 함정 문제로 자주 나온다.</div>
+
+      <h2>8. 예시 ② — 솔리드 스테이트 드라이브 <span class="en">Solid State Drives (SSDs)</span></h2>
+      <p><span class="term">SSD</span>는 HDD와 본질적으로 다르다.</p>
+      <ul>
+        <li>HDD 같은 <strong>기계적/움직이는 부품이 없다(no mechanical/moving parts)</strong>.</li>
+        <li>메모리처럼 <strong>트랜지스터로 만들어진다(built out of transistors)</strong>.</li>
+        <li><strong>“flash memory”</strong> 기반 — <strong>전기적으로 쓰고 지울 수 있는 비휘발성(non-volatile) 메모리</strong>다.</li>
+      </ul>
+      <p>구성 부품(예: Samsung 850 Evo): <strong>NAND Flash</strong>(데이터 저장), <strong>DRAM</strong>(캐시/매핑 테이블), <strong>SSD Controller</strong>(FTL 실행).</p>
+
+      <h3>8.1 Flash Memory Cell — 부동 게이트 <span class="en">Floating Gate</span></h3>
+      <p>flash 셀은 <strong>부동 게이트(floating gate)를 가진 트랜지스터</strong>다.</p>
+      <ul>
+        <li>floating gate는 산화막(oxide layer)으로 <strong>사방이 절연</strong>되어 있다.</li>
+        <li>floating gate에 갇힌 전자(trapped electrons)는 <strong>수년간 유지</strong>될 수 있다 → 그래서 비휘발성이다.</li>
+        <li>용어: Control gate / Floating gate / Thin tunneling oxide / n+ source / n+ drain / p-substrate. <em>programming</em>(쓰기, 전자 주입)과 <em>erasure</em>(지우기, 전자 제거)가 이 게이트를 통해 일어난다.</li>
+      </ul>
+
+      <h3>8.2 NAND Flash 논리 구조 <span class="en">Logical View of NAND Flash</span></h3>
+      <p>flash memory는 <strong>셀(cell)</strong>로 이루어진다.</p>
+      <div class="grid cols-3">
+        <div class="concept"><div class="t">Cell</div>가장 작은 단위(1비트 이상 저장).</div>
+        <div class="concept"><div class="t">Page</div>여러 cell이 모여 <strong>page</strong>를 이룬다. <strong>읽기·쓰기의 단위</strong>.</div>
+        <div class="concept"><div class="t">Block</div>여러 page가 모여 <strong>block</strong>을 이룬다. <strong>지우기(erase)의 단위</strong>.</div>
+      </div>
+      <p>block/page 크기는 기술에 따라 다르며 <strong>점점 커지는 추세(it's getting larger)</strong>다. 각 page는 실제 데이터를 담는 <strong>Data area</strong>와 메타데이터·ECC용 <strong>Spare area</strong>로 나뉜다.</p>
+      <div class="callout note"><span class="h">단위 정리 (중요)</span> <strong>Read = page 단위</strong>, <strong>Write(program) = page 단위</strong>, <strong>Erase = block 단위</strong>. 이 “단위 불일치”가 바로 다음 절 FTL이 필요한 이유다.</div>
+
+      <h3>8.3 Flash 동작 특성 <span class="en">Flash Characteristics</span></h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>연산</th><th>방향</th><th>단위</th><th>특징</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Read</strong></td><td>—</td><td>page</td><td>page 단위로 읽는다.</td></tr>
+            <tr><td><strong>Write</strong> (program)</td><td>1 → 0</td><td>page (NAND)</td><td><strong>한 번 쓰면 덮어쓸 수 없다(Once written, cannot be overwritten).</strong></td></tr>
+            <tr><td><strong>Erase</strong></td><td>0 → 1</td><td>block</td><td>쓰려면 <strong>먼저 지워야 한다(Should be erased to write)</strong>. <strong>최대 erase 횟수에 제한(limited by maximum erase count)</strong>이 있다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>예: <code>1111111111</code>(erase된 상태) → <strong>Write</strong>로 일부 비트를 0으로 (<code>1101001011</code>) → 다시 1로 만들려면 <strong>Erase</strong>로 전체를 <code>1111111111</code>로 되돌려야 한다. 즉 <strong>write는 1→0만, erase는 0→1만</strong> 가능하다.</p>
+      <div class="callout warn"><span class="h">erase-before-write</span> flash는 같은 위치를 바로 덮어쓸 수 없다. 새 값을 쓰려면 그 page가 속한 <strong>block 전체를 지워야</strong> 한다. 게다가 erase 횟수가 유한해서 같은 block만 계속 쓰면 빨리 닳는다 → <strong>wear leveling</strong>이 필요하다.</p></div>
+
+      <h3>8.4 Flash Translation Layer (FTL) <span class="en">FTL</span></h3>
+      <p>파일 시스템은 디스크처럼 <strong>Read Sectors / Write Sectors</strong>를 기대하는데, flash는 <strong>Read / Write / Erase</strong>라는 다른 인터페이스를 가진다 → <mark>Mismatch!</mark></p>
+      <p><span class="term">FTL</span>(Flash Translation Layer)은 flash memory가 <strong>전통적인 블록 장치(예: 디스크)를 완전히 흉내 내도록(fully emulate)</strong> 만드는 <strong>소프트웨어 계층</strong>이다. 파일 시스템의 sector read/write 요청을 받아, 내부적으로 flash의 read/program/erase로 변환한다(논리 주소 → 물리 page 매핑, wear leveling, garbage collection 등 수행).</p>
+      <figure class="diagram">
+        <svg id="anim14d2" viewBox="0 0 560 240" role="img" aria-label="FTL이 mismatch를 해결하는 구조">
+          <!-- left: mismatch -->
+          <rect id="anim14d2_lfs" x="20" y="20" width="180" height="34" rx="5" fill="var(--ku)" opacity="0.85"/>
+          <text id="anim14d2_lfsT" x="110" y="43" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">File System</text>
+          <text id="anim14d2_lsec" x="62" y="78" text-anchor="middle" class="dg-text" font-size="10">Read/Write Sectors</text>
+          <text x="155" y="78" text-anchor="middle" class="dg-text" font-size="10">↕</text>
+          <text id="anim14d2_lmis" x="110" y="105" text-anchor="middle" font-size="13" font-weight="800" fill="var(--warn)">Mismatch!</text>
+          <text id="anim14d2_lrwe" x="62" y="130" text-anchor="middle" class="dg-text" font-size="10">Read / Write / Erase</text>
+          <rect id="anim14d2_ldd" x="20" y="138" width="180" height="34" rx="5" fill="var(--note)" opacity="0.8"/>
+          <text id="anim14d2_lddT" x="110" y="161" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Device Driver</text>
+          <rect id="anim14d2_lfl" x="20" y="176" width="180" height="40" rx="5" class="dg-box"/>
+          <text id="anim14d2_lflT" x="110" y="201" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Flash Memory</text>
+          <!-- arrow -->
+          <path d="M 215 120 L 255 120" stroke="var(--ku)" stroke-width="3" marker-end="url(#ar4)"/>
+          <!-- right: with FTL -->
+          <rect id="anim14d2_rfs" x="290" y="20" width="180" height="34" rx="5" fill="var(--ku)" opacity="0.85"/>
+          <text id="anim14d2_rfsT" x="380" y="43" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">File System</text>
+          <text id="anim14d2_rsec" x="332" y="74" text-anchor="middle" class="dg-text" font-size="10">Read/Write Sectors</text>
+          <rect id="anim14d2_rftl" x="290" y="84" width="180" height="30" rx="5" fill="#f6c177" stroke="var(--warn)"/>
+          <text id="anim14d2_rftlT" x="380" y="104" text-anchor="middle" fill="#3a2a08" font-size="12" font-weight="800">FTL</text>
+          <text id="anim14d2_rplus" x="380" y="130" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">+</text>
+          <rect id="anim14d2_rdd" x="290" y="138" width="180" height="34" rx="5" fill="var(--note)" opacity="0.8"/>
+          <text id="anim14d2_rddT" x="380" y="161" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Device Driver</text>
+          <rect id="anim14d2_rfl" x="290" y="176" width="180" height="40" rx="5" class="dg-box"/>
+          <text id="anim14d2_rflT" x="380" y="201" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Flash Memory</text>
+          <defs><marker id="ar4" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--ku)"/></marker></defs>
+        </svg>
+        <figcaption>그림 9. FTL. 파일 시스템의 sector read/write와 flash의 read/write/erase 사이의 mismatch를, FTL이 끼어들어 해결한다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim14d2P">▶ 동작 보기</button><button class="btn ghost" id="anim14d2R">↺</button></div>
+      <div class="dg-cap" id="anim14d2C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim14d2"); if(!svg) return;
+        var steps=[
+          {ids:["anim14d2_lfs","anim14d2_lfsT","anim14d2_lsec"], cap:"1) 파일 시스템은 디스크처럼 Read/Write Sectors 인터페이스로 요청을 보낸다."},
+          {ids:["anim14d2_lrwe","anim14d2_ldd","anim14d2_lddT","anim14d2_lfl","anim14d2_lflT","anim14d2_lmis"], cap:"2) 하지만 flash는 Read / Write / Erase 인터페이스를 가진다 → 인터페이스 불일치(Mismatch!)."},
+          {ids:["anim14d2_rfs","anim14d2_rfsT","anim14d2_rsec","anim14d2_rftl","anim14d2_rftlT","anim14d2_rplus"], cap:"3) 해결: 파일 시스템과 드라이버 사이에 FTL 계층을 끼워 넣는다(sector 요청을 그대로 받음)."},
+          {ids:["anim14d2_rftl","anim14d2_rftlT","anim14d2_rdd","anim14d2_rddT"], cap:"4) FTL이 sector read/write를 flash의 read/program/erase로 변환한다(논리→물리 매핑, wear leveling 등)."},
+          {ids:["anim14d2_rdd","anim14d2_rfl","anim14d2_rflT"], cap:"5) 변환된 연산이 디바이스 드라이버를 거쳐 Flash Memory에 도달 → flash가 디스크를 완전히 흉내 낸다(emulate)."}
+        ];
+        var cap=document.getElementById("anim14d2C"), play=document.getElementById("anim14d2P"), rst=document.getElementById("anim14d2R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>8.5 HDD vs SSD 비교 <span class="en">HDDs vs. SSDs</span></h3>
+      <p>슬라이드의 실측 비교표(Samsung 850 Evo SSD vs Seagate SpinPoint M9T HDD, 둘 다 2TB · SATA-3 6.0 Gbps).</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Feature</th><th>SSD (Samsung 850 Evo, MZ-75E2T0B)</th><th>HDD (Seagate M9T, ST2000LM003)</th></tr></thead>
+          <tbody>
+            <tr><td>Capacity</td><td>2TB (128Gb 32-Layer 3D V-NAND TLC × 16 die/ch × 8 ch)</td><td>2TB (3 Discs, 6 Heads, 5400 RPM)</td></tr>
+            <tr><td>Form factor</td><td>2.5", 66 g</td><td>2.5", 130 g</td></tr>
+            <tr><td>DRAM</td><td>2 GB</td><td>32 MB</td></tr>
+            <tr><td>Host interface</td><td>SATA-3 (6.0 Gbps)</td><td>SATA-3 (6.0 Gbps)</td></tr>
+            <tr><td>Power (Active/Idle/Sleep)</td><td>3.7, 4.7 W / 0.5 W / 0.05 W</td><td>2.3 W / 0.7 W / 0.18 W</td></tr>
+            <tr><td>Seq. read</td><td class="mono">544 MB/s</td><td class="mono">124 MB/s</td></tr>
+            <tr><td>Seq. write</td><td class="mono">520 MB/s</td><td class="mono">124 MB/s</td></tr>
+            <tr><td>Random read</td><td class="mono">97,687 IOPS</td><td class="mono">56 IOPS</td></tr>
+            <tr><td>Random write</td><td class="mono">89,049 IOPS</td><td class="mono">98 IOPS</td></tr>
+            <tr><td>기타</td><td>Random read/write 11,335 / 38,433 IOPS (QD1)</td><td>Power-on to ready 3.5 s · Avg seek 12/14 ms · Avg latency 5.6 ms</td></tr>
+            <tr><td>Price</td><td>772,100원 (386원/GB)</td><td>177,740원 (81원/GB)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> ① <strong>랜덤 I/O 격차가 압도적</strong>: SSD random read ≈ 97,687 IOPS vs HDD ≈ 56 IOPS (천 배 이상!). SSD엔 seek/rotation이 없기 때문. ② <strong>순차(sequential) 격차는 비교적 작다</strong>(544 vs 124 MB/s). ③ 대신 HDD가 <strong>GB당 가격이 훨씬 싸다</strong>(81원 vs 386원/GB). 용량/비용은 HDD, 성능(특히 랜덤)은 SSD.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>주제</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>장치 구조</td><td>Hardware interface(외부, 표준) + Internals(컨트롤러·메모리·firmware).</td></tr>
+            <tr><td>세 레지스터</td><td><strong>Status</strong>(상태)·<strong>Command</strong>(명령)·<strong>Data</strong>(데이터)로 OS가 장치를 제어.</td></tr>
+            <tr><td>상태 확인</td><td><strong>Polling</strong>(단순·CPU 낭비, 빠른 장치) ↔ <strong>Interrupt</strong>(sleep/wake, 느린 장치). 컨텍스트 스위치 비용 주의.</td></tr>
+            <tr><td>데이터 전송</td><td><strong>PIO</strong>(CPU가 복사, over-burdened) ↔ <strong>DMA</strong>(전용 HW가 복사 후 인터럽트).</td></tr>
+            <tr><td>제어</td><td>I/O 명령어(<code>in</code>/<code>out</code>) ↔ memory-mapped I/O(<code>load</code>/<code>store</code>).</td></tr>
+            <tr><td>추상화</td><td>File System Stack + Device Driver. OS 코드 70%↑가 드라이버 → 크래시 주범.</td></tr>
+            <tr><td>HDD</td><td>T<sub>I/O</sub> = seek + rotation + transfer. 평균 회전 = 반 바퀴. 랜덤에 약함.</td></tr>
+            <tr><td>디스크 스케줄링</td><td>FCFS / SSTF(SJF·기아) / SCAN·C-SCAN(elevator, rotation 무시) / F-SCAN(큐 동결).</td></tr>
+            <tr><td>SSD</td><td>flash(floating gate) · read/write=page, erase=block · erase-before-write · FTL이 디스크를 emulate.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>I/O 장치의 하드웨어 인터페이스를 구성하는 세 가지 레지스터가 아닌 것은?</div>
+        <button class="opt">Status register</button>
+        <button class="opt">Command register</button>
+        <button class="opt">Data register</button>
+        <button class="opt" data-correct="1">Firmware register</button>
+        <div class="explain"><span class="h">해설</span> 하드웨어 인터페이스는 <strong>Status·Command·Data</strong> 세 레지스터다. Firmware는 인터페이스가 아니라 장치 <em>내부(internals)</em>에서 도는 소프트웨어다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>장치가 매우 빠르게 동작할 때 일반적으로 더 나은 상태 확인 방식과 그 이유로 옳은 것은?</div>
+        <button class="opt" data-correct="1">Polling — 컨텍스트 스위치 비용이 비싸기 때문</button>
+        <button class="opt">Interrupt — CPU를 항상 깨워두기 때문</button>
+        <button class="opt">DMA — 데이터를 대신 옮기기 때문</button>
+        <button class="opt">Memory-mapped I/O — 주소가 메모리이기 때문</button>
+        <div class="explain"><span class="h">해설</span> “If a device is fast → polling is best.” 빠른 장치는 잠깐만 기다리면 끝나므로, 인터럽트로 sleep/wake 하며 비싼 <strong>컨텍스트 스위치</strong>를 치르는 것이 오히려 손해다. 느린 장치엔 interrupt가 유리.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>PIO와 비교했을 때 DMA의 핵심 이점은?</div>
+        <button class="opt">디스크 회전 속도를 높인다</button>
+        <button class="opt" data-correct="1">데이터 복사를 전용 하드웨어가 맡아 CPU가 그 시간에 다른 일을 할 수 있다</button>
+        <button class="opt">인터럽트를 완전히 없앤다</button>
+        <button class="opt">seek time을 0으로 만든다</button>
+        <div class="explain"><span class="h">해설</span> PIO는 CPU가 직접 큰 데이터를 복사하느라 over-burdened 된다. DMA는 복사를 DMA 엔진에 떠넘기고 완료 시 인터럽트를 올리므로, CPU가 복사 시간 동안 다른 프로세스를 실행할 수 있다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>평균 seek 6 ms, 7200 RPM 디스크에서 랜덤 한 블록 접근 시 평균 회전 지연(rotation delay)은 약 얼마인가?</div>
+        <button class="opt">8.33 ms</button>
+        <button class="opt" data-correct="1">4.17 ms</button>
+        <button class="opt">2.08 ms</button>
+        <button class="opt">6 ms</button>
+        <div class="explain"><span class="h">해설</span> 1바퀴 = 60/7200 s = 8.33 ms. 평균 회전 대기는 <strong>반 바퀴</strong> = 8.33/2 ≈ <strong>4.17 ms</strong>. (seek 6 ms는 회전 지연 계산과 무관한 함정 정보다.)</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>NAND flash에서 연산 단위로 옳게 짝지은 것은?</div>
+        <button class="opt">Read=block, Write=block, Erase=page</button>
+        <button class="opt" data-correct="1">Read=page, Write(program)=page, Erase=block</button>
+        <button class="opt">Read=cell, Write=cell, Erase=cell</button>
+        <button class="opt">Read=block, Write=page, Erase=page</button>
+        <div class="explain"><span class="h">해설</span> flash는 <strong>read·write(program)는 page 단위, erase는 block 단위</strong>다. 또한 write는 1→0, erase는 0→1만 가능하며 “erase 후에야 다시 쓸 수 있다”. 이 단위 불일치 때문에 FTL이 필요하다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">6</span>SSTF 디스크 스케줄링에 대한 설명으로 틀린 것은?</div>
+        <button class="opt">SJF 스케줄링의 한 형태다</button>
+        <button class="opt">암 이동(seek time)을 최소화한다</button>
+        <button class="opt">기아(starvation)가 발생할 수 있다</button>
+        <button class="opt" data-correct="1">모든 요청의 대기 시간을 균일하게 보장한다</button>
+        <div class="explain"><span class="h">해설</span> SSTF는 가까운 요청을 우선하므로 멀리 있는 요청이 계속 밀려 <strong>기아</strong>가 생기고 중간 섹터를 편애한다. 대기 시간을 균일하게 만드는 것은 SSTF가 아니라 <strong>C-SCAN</strong>이다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: “DMA가 어떻게 PIO의 CPU 낭비 문제를 해결하는지”를 그림 5·6의 타임라인을 근거로 4문장 이내로 설명해 보세요.</summary>
+        <div class="ans">PIO에서는 CPU가 메모리→장치로 큰 데이터를 직접 복사(C)하므로, 그 tick 동안 CPU는 다른 작업을 전혀 못 하고 over-burdened 된다. DMA는 “데이터 위치·크기·대상 장치”를 알려주면 전용 DMA 엔진이 복사를 대신 수행한다. 그래서 복사(C) 구간이 CPU 행이 아닌 별도의 DMA 행으로 옮겨지고, CPU는 그동안 task 2 같은 다른 프로세스를 실행할 수 있다. 전송과 disk I/O가 끝나면 DMA가 인터럽트를 올려 완료를 알린다.</div>
+      </details>
+
+      <details class="reveal">
+        <summary>서술형 연습: 추상화(파일 시스템 추상화)의 이점과 두 가지 비용을 설명해 보세요.</summary>
+        <div class="ans">이점: 파일 시스템이 디스크 종류(SCSI/IDE/USB 등)에 무관하게 generic block layer에 block read/write만 던지면 되므로 디바이스 중립적 OS를 만들 수 있다. 비용 ①: 특정 장치의 특수 기능이 공통 인터페이스에서 노출되지 못해 사용되지 못한다(go unused). 비용 ②: 장치마다 드라이버가 필요해 OS 코드의 70% 이상이 드라이버에 몰리고, 이들이 커널 크래시와 버그의 주범이 된다.</div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>The hardware interface of an I/O device consists of three registers: status, command, and data.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> OS는 <strong>Status·Command·Data</strong> 세 레지스터를 읽고 씀으로써 장치 동작을 제어한다. firmware는 인터페이스가 아니라 장치 내부(internals)에 속한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>Using interrupts is always faster than polling, regardless of how fast the device is.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 장치가 <strong>빠르면 polling이 낫다</strong>. 인터럽트는 sleep/wake에 따른 <strong>컨텍스트 스위치 비용</strong>이 비싸서, 빠른 장치에서는 오히려 시스템을 느리게 만든다. (fast → polling, slow → interrupt.)</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>With DMA, the CPU itself copies the data between memory and the device.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 데이터를 직접 복사하는 것은 <strong>PIO</strong>다(이때 CPU가 over-burdened). <strong>DMA</strong>는 전용 DMA 엔진이 메모리 안의 데이터를 복사하고 끝나면 인터럽트를 올리므로, CPU는 그 시간에 다른 일을 한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>For a hard disk, the average rotational delay is equal to the time for one full rotation.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 평균 회전 지연은 <strong>반 바퀴(half a rotation)</strong> = (60/RPM)/2 이다. 예: 7200 RPM이면 1바퀴 8.33 ms, 평균은 약 4.17 ms.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>In NAND flash, reads and writes (programs) operate on pages, but erases operate on entire blocks.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> <strong>Read·Write(program)=page 단위, Erase=block 단위</strong>다. 이 단위 불일치(+ erase-before-write) 때문에 FTL이 필요하다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>An I/O device is split into a standardized <span class="blank" data-a="hardware interface"></span> and implementation-specific <span class="blank" data-a="internals"></span>.</li>
+          <li>Repeatedly reading the status register until the device is ready is called <span class="blank" data-a="polling"></span>.</li>
+          <li>The mechanism that lets dedicated hardware copy data in memory and then raise an interrupt when done is <span class="blank" data-a="DMA"></span>.</li>
+          <li>Two ways to talk to device registers are explicit I/O instructions and <span class="blank" data-a="memory-mapped I/O"></span>.</li>
+          <li>The three components of hard-disk I/O time are seek, <span class="blank" data-a="rotation"></span>, and <span class="blank" data-a="transfer"></span>.</li>
+          <li>The disk-scheduling algorithm that picks the request with the shortest seek time is <span class="blank" data-a="SSTF"></span>, and the software layer that makes flash emulate a block device is the <span class="blank" data-a="FTL"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Compare polling and interrupts for checking device status, and explain when each is preferable.</summary>
+        <div class="ans"><strong>모범답안.</strong> Polling은 OS가 상태 레지스터(status register)를 반복해서 읽으며 장치가 준비될 때까지 기다리는 방식으로, 단순하지만 그 시간 동안 CPU를 낭비한다. Interrupt는 I/O를 요청한 프로세스를 잠재우고(put to sleep) 다른 프로세스로 컨텍스트 스위치한 뒤, 장치가 끝나면 인터럽트로 깨워(wake) CPU와 disk를 동시에 활용한다. 다만 인터럽트는 컨텍스트 스위치 비용이 비싸므로, <strong>장치가 빠르면 polling, 느리면 interrupt</strong>가 유리하다(실무에서는 hybrid도 사용).
+          <div class="pts"><b>채점 포인트:</b> ① polling 정의와 단점(CPU 낭비) ② interrupt 정의(sleep→wake, 컨텍스트 스위치) ③ 선택 기준(fast→polling, slow→interrupt) + 컨텍스트 스위치 비용</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. A disk has an average seek time of 7 ms, spins at 7200 RPM, and transfers at 100 MB/s. Estimate the average I/O time to read a 4 KB block.</summary>
+        <div class="ans"><strong>모범답안.</strong> T<sub>seek</sub> = 7 ms(주어진 평균값). 회전: 7200 RPM이면 1바퀴 = 60/7200 s ≈ 8.33 ms이고 평균은 반 바퀴 ≈ <strong>4.17 ms</strong>. 전송: 4 KB ÷ 100 MB/s ≈ 0.04 ms(거의 무시). 따라서 T<sub>I/O</sub> = T<sub>seek</sub> + T<sub>rotation</sub> + T<sub>transfer</sub> ≈ 7 + 4.17 + 0.04 ≈ <strong>11.21 ms</strong>. 작은 랜덤 I/O에서는 seek과 rotation이 시간을 지배하고 transfer는 거의 무시되므로, 실효 처리율이 장치의 순수 전송 속도보다 훨씬 낮아진다.
+          <div class="pts"><b>채점 포인트:</b> ① 공식 T<sub>I/O</sub>=seek+rotation+transfer ② 평균 회전=반 바퀴=(60/RPM)/2≈4.17 ms ③ transfer≈0.04 ms로 무시 가능 ④ 합 ≈ 11.21 ms · seek+rotation 지배</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Why is a Flash Translation Layer (FTL) needed in an SSD? Explain the interface mismatch it resolves.</summary>
+        <div class="ans"><strong>모범답안.</strong> 파일 시스템은 디스크처럼 <strong>Read/Write Sectors</strong> 인터페이스를 기대하지만, flash는 <strong>Read / Write(program) / Erase</strong>라는 다른 인터페이스를 가진다(read·write는 page, erase는 block 단위이며 같은 위치를 바로 덮어쓸 수 없는 erase-before-write 제약). 이 mismatch 때문에 <strong>FTL</strong>이라는 소프트웨어 계층이 끼어들어, sector read/write 요청을 내부적으로 flash의 read/program/erase로 변환하고 논리 주소→물리 page 매핑, wear leveling, garbage collection을 수행하여 flash가 전통적 블록 장치를 완전히 흉내 내도록(fully emulate) 만든다.
+          <div class="pts"><b>채점 포인트:</b> ① 파일시스템은 sector R/W 기대 vs flash는 R/W/Erase ② 단위 불일치(page R/W, block erase)와 erase-before-write ③ FTL이 sector 요청을 flash 연산으로 변환 ④ 블록 장치 emulate(매핑/wear leveling 등)</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: PIO vs DMA CPU utilization simulator ---- */
+(function () {
+  var grid = document.getElementById("dma-grid");
+  if (!grid) return;
+
+  // Job model (8 ticks of "work" + a 3-tick data copy in the middle).
+  // task1 runs 4 ticks, then a data copy of 3 ticks is needed, then task2 runs 5 ticks,
+  // then task1 finishes 3 ticks. Disk does 5 ticks of I/O after the copy.
+  // We build two timelines (PIO / DMA), each as rows of {label} per tick.
+  // CPU "useful" = running task1 or task2. CPU "waste" = doing copy (C) in PIO, or idle.
+  var TICKS = 15;
+
+  // PIO timeline: CPU = [1,1,1,1, C,C,C, 2,2,2,2,2, 1,1,1]  -> copy is done BY cpu
+  // DMA timeline: CPU = [1,1,1,1, 2,2,2,2,2,2,2,2, 1,1,1]   -> copy offloaded; cpu runs task2
+  //               DMA = [_,_,_,_, C,C,C, _, ...]
+  var pio = {
+    cpu:  ["1","1","1","1","C","C","C","2","2","2","2","2","1","1","1"],
+    dma:  ["","","","","","","","","","","","","","",""],
+    disk: ["","","","","","","","1","1","1","1","1","","",""]
+  };
+  var dma = {
+    cpu:  ["1","1","1","1","2","2","2","2","2","2","2","2","1","1","1"],
+    dma:  ["","","","","C","C","C","","","","","","","",""],
+    disk: ["","","","","","","","1","1","1","1","1","","",""]
+  };
+
+  var mode = "pio";          // "pio" | "dma"
+  var t = 0;                 // current tick (0..TICKS)
+  var timer = null;
+
+  function tl() { return mode === "pio" ? pio : dma; }
+
+  function cellStyle(kind, on) {
+    var base = "width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;" +
+               "border:1px solid var(--border);border-radius:6px;margin:2px;font-family:var(--mono);" +
+               "font-size:12px;font-weight:700;flex:none;";
+    if (!on) return base + "background:var(--bg-sunken);color:var(--text-faint);opacity:.35;";
+    if (kind === "1") return base + "background:var(--bg-elev);color:var(--text);border-color:var(--border-strong);";
+    if (kind === "2") return base + "background:#f6c177;color:#3a2a08;border-color:var(--warn);";
+    if (kind === "C") return base + "background:var(--bg-sunken);color:var(--ku);border-color:var(--ku);";
+    return base + "background:var(--bg-sunken);color:var(--text-faint);opacity:.4;";
+  }
+
+  function rowHtml(label, arr, accent) {
+    var html = "<div style='display:flex;align-items:center;margin:3px 0'>";
+    html += "<div style='width:54px;font-size:12px;font-weight:700;color:" + (accent || "var(--text)") + "'>" + label + "</div>";
+    html += "<div style='display:flex'>";
+    for (var k = 0; k < TICKS; k++) {
+      var v = arr[k] || "";
+      var on = (k < t) && v !== "";
+      var txt = v === "" ? "·" : v;
+      html += "<div style='" + cellStyle(v, on) + "'>" + (on ? txt : "·") + "</div>";
+    }
+    html += "</div></div>";
+    return html;
+  }
+
+  function render() {
+    var d = tl();
+    var html = "";
+    html += rowHtml("CPU", d.cpu);
+    html += rowHtml("DMA", d.dma, "var(--ku)");
+    html += rowHtml("Disk", d.disk);
+    grid.innerHTML = html;
+    // stats
+    var useful = 0, waste = 0;
+    for (var k = 0; k < t; k++) {
+      var c = d.cpu[k];
+      if (c === "1" || c === "2") useful++;
+      else if (c === "C" || c === "") waste++; // PIO copy counts as CPU not doing useful work
+    }
+    document.getElementById("dma-tick").textContent = t;
+    document.getElementById("dma-useful").textContent = useful;
+    document.getElementById("dma-waste").textContent = waste;
+    document.getElementById("dma-eff").textContent = (t ? Math.round(useful / t * 100) : 0) + "%";
+  }
+
+  function logLine(msg) {
+    var log = document.getElementById("dma-log");
+    log.textContent += "\n" + msg;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function step() {
+    if (t >= TICKS) {
+      logLine("— 완료 (모드: " + mode.toUpperCase() + "). CPU 유용 작업 = "
+        + document.getElementById("dma-useful").textContent + " / " + TICKS + " tick.");
+      stopAuto();
+      return;
+    }
+    var d = tl();
+    var c = d.cpu[t];
+    var note;
+    if (c === "1") note = "tick " + t + ": CPU = task1 실행 (유용)";
+    else if (c === "2") note = "tick " + t + ": CPU = task2 실행 (유용)" + (mode === "dma" && d.dma[t] === "C" ? " · DMA가 복사(C) 동시 수행" : "");
+    else if (c === "C") note = "tick " + t + ": CPU = 데이터 복사(C) — 다른 일 못 함 (낭비)";
+    else note = "tick " + t + ": CPU idle";
+    t++;
+    render();
+    logLine(note);
+  }
+
+  function reset() {
+    stopAuto();
+    t = 0;
+    render();
+    document.getElementById("dma-log").textContent = "모드를 고르고 “다음 tick”을 눌러 시작하세요. (현재 모드: " + mode.toUpperCase() + ")";
+  }
+
+  function stopAuto() {
+    if (timer) { clearInterval(timer); timer = null; document.getElementById("dma-auto").textContent = "⏩ 자동 실행"; }
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById("dma-mode-pio").className = (m === "pio") ? "btn" : "btn ghost";
+    document.getElementById("dma-mode-dma").className = (m === "dma") ? "btn" : "btn ghost";
+    reset();
+  }
+
+  document.getElementById("dma-mode-pio").onclick = function () { setMode("pio"); };
+  document.getElementById("dma-mode-dma").onclick = function () { setMode("dma"); };
+  document.getElementById("dma-step").onclick = step;
+  document.getElementById("dma-reset").onclick = reset;
+  document.getElementById("dma-auto").onclick = function () {
+    if (timer) { stopAuto(); return; }
+    if (t >= TICKS) reset();
+    this.textContent = "⏸ 정지";
+    timer = setInterval(function () { if (t >= TICKS) stopAuto(); else step(); }, 600);
+  };
+
+  setMode("pio");
+})();
+</script>
+</body>
+</html>

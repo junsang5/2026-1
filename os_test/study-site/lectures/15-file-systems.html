@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15. Files & Directories | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="15-file-systems">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 15</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../15_File Systems.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 15 · Persistence</div>
+        <h1>Files &amp; Directories</h1>
+        <div class="ko">파일과 디렉터리 — 영속 저장소를 추상화하는 두 기둥</div>
+        <div class="meta">
+          <span class="chip">File · inode</span>
+          <span class="chip">Directory tree</span>
+          <span class="chip">Hard / Symbolic link</span>
+          <span class="chip">Mounting</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        <span class="term">파일 시스템(file system)</span>은 저장 장치(HDD/SSD)를 <strong>파일(file)</strong>과 <strong>디렉터리(directory)</strong>라는 두 추상화로 보여 주는 OS 서브시스템이다.
+        모든 파일은 내부 ID인 <span class="term">inode 번호</span>를 가지며, 디렉터리는 <strong>&lt;이름, inode 번호&gt;</strong>를 매핑한다.
+        파일을 열면 경로명 변환(pathname translation)으로 inode를 찾고, 쓰기는 <strong>페이지 캐시(page cache)</strong>에 버퍼링됐다가 <code>fsync()</code>로 디스크에 내려간다.
+        같은 inode에 이름을 더 붙이는 것이 <strong>하드 링크(hard link)</strong>, 경로명을 담은 별도 파일이 <strong>심볼릭 링크(symbolic link)</strong>다.
+      </div>
+
+      <ul class="objectives">
+        <li>파일 시스템이 제공하는 추상화와 계층 구조(file system layers)를 설명할 수 있다.</li>
+        <li>file / inode 번호 / directory / 데이터 블록(block)의 관계를 그림으로 그릴 수 있다.</li>
+        <li><code>open("/a/b/c")</code>의 경로명 변환 과정을 단계별로 추적할 수 있다.</li>
+        <li>하드 링크와 심볼릭 링크의 차이, reference count의 동작을 정확히 비교할 수 있다.</li>
+        <li>페이지 캐시·<code>fsync()</code>·파일 시스템 마운트(mounting)의 역할을 설명할 수 있다.</li>
+      </ul>
+
+      <h2>1. 영속 저장소와 파일 시스템 <span class="en">Persistent Storage &amp; File System</span></h2>
+      <p>지금까지(가상화 파트)는 CPU와 메모리처럼 <strong>휘발성(volatile)</strong> 자원을 다뤘다. 이제 <strong>영속성(persistence)</strong> 파트로 넘어온다.
+         <span class="term">영속 저장소(persistent storage)</span>는 <mark>전원이 꺼져도(power loss) 데이터가 그대로 남는</mark> 저장 장치다 — <span class="term">HDD</span>(Hard Disk Drive), <span class="term">SSD</span>(Solid-State Drive).</p>
+      <p>이런 저장소를 다루기 위해 OS는 저장소 가상화(virtualization of storage)의 두 가지 핵심 추상화를 제공한다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">File <small>파일</small></div>영속 저장소에 기록된 <strong>이름 붙은 관련 정보의 모음</strong>(a named collection of related information). 바이트들의 시퀀스.</div>
+        <div class="concept"><div class="t">Directory <small>디렉터리</small></div>파일을 <strong>구조적으로 조직</strong>하는 방법. 이름 → inode 번호를 매핑하는 특수 파일.</div>
+      </div>
+
+      <h3>1.1 파일 시스템이란 <span class="en">What a File System Does</span></h3>
+      <p><span class="term">파일 시스템(file system)</span>은 파일들을 관리하는 OS 서브시스템이다. 역할은 세 가지다.</p>
+      <ul>
+        <li>파일을 통해 보조 저장소(secondary storage)의 <strong>일관된 논리적 뷰(uniform logical view)</strong>를 제공한다.</li>
+        <li>데이터가 저장소에 <strong>어떻게·어디에 저장되는지</strong>를 관리하는 추상화를 제공한다.</li>
+        <li>데이터를 쉽게 저장·탐색할 수 있게 하여 <strong>효율적이고 편리한 접근</strong>을 제공한다.</li>
+      </ul>
+      <p class="muted">즉 사용자에게는 “Files” ↔ 파일 시스템 ↔ “Storage devices(HDD, SSD)”의 중개자처럼 보인다.</p>
+
+      <h3>1.2 파일 시스템 계층 <span class="en">File System Layers</span></h3>
+      <p>응용 프로그램의 호출이 실제 디스크에 닿기까지 여러 계층을 거친다. 위에서 아래로:</p>
+      <figure class="diagram">
+        <svg id="anim15d1" viewBox="0 0 560 360" role="img" aria-label="파일 시스템 계층 구조">
+          <!-- user-level -->
+          <rect id="anim15d1_user" x="120" y="14" width="320" height="34" rx="6" class="dg-box"/>
+          <text id="anim15d1_userT" x="280" y="36" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">User-level software</text>
+          <rect id="anim15d1_lib" x="120" y="50" width="320" height="30" rx="6" class="dg-box"/>
+          <text id="anim15d1_libT" x="280" y="70" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">Library</text>
+          <!-- arrows down -->
+          <line id="anim15d1_a1" x1="180" y1="80" x2="180" y2="104" class="dg-line" stroke-width="2" marker-end="url(#a15)"/>
+          <line id="anim15d1_a2" x1="380" y1="80" x2="380" y2="104" class="dg-line" stroke-width="2" marker-end="url(#a15)"/>
+          <!-- POSIX API -->
+          <rect id="anim15d1_posix" x="120" y="106" width="320" height="28" rx="5" fill="var(--ku)"/>
+          <text id="anim15d1_posixT" x="280" y="124" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">POSIX API (open, read, write, …)</text>
+          <!-- File system -->
+          <rect id="anim15d1_fs" x="120" y="138" width="320" height="34" rx="5" class="dg-accent" opacity="0.32"/>
+          <text id="anim15d1_fsT" x="280" y="160" text-anchor="middle" class="dg-text" font-size="13" font-weight="800">File System (Ext4, …)</text>
+          <!-- generic block interface -->
+          <rect id="anim15d1_gbi" x="120" y="176" width="320" height="26" rx="5" fill="var(--ku)"/>
+          <text id="anim15d1_gbiT" x="280" y="193" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">Generic Block Interface (blk read, blk write)</text>
+          <rect id="anim15d1_gbl" x="120" y="206" width="320" height="30" rx="5" class="dg-box"/>
+          <text id="anim15d1_gblT" x="280" y="226" text-anchor="middle" class="dg-text" font-size="12.5" font-weight="700">Generic Block Layer</text>
+          <!-- specific block interface -->
+          <rect id="anim15d1_sbi" x="120" y="240" width="320" height="26" rx="5" fill="var(--ku)"/>
+          <text id="anim15d1_sbiT" x="280" y="257" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">Specific Block Interface (protocol-specific)</text>
+          <rect id="anim15d1_drv" x="120" y="270" width="320" height="30" rx="5" class="dg-box"/>
+          <text id="anim15d1_drvT" x="280" y="290" text-anchor="middle" class="dg-text" font-size="12.5" font-weight="700">Device Driver (SCSI, SATA)</text>
+          <rect id="anim15d1_irq" x="120" y="304" width="320" height="30" rx="5" class="dg-box"/>
+          <text id="anim15d1_irqT" x="280" y="324" text-anchor="middle" class="dg-text" font-size="12.5" font-weight="700">Disk interrupt handler</text>
+          <defs><marker id="a15" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 1. 파일 시스템 계층. 응용 → 라이브러리 → POSIX API → 파일 시스템 → 블록 계층 → 디바이스 드라이버 → 인터럽트 핸들러 → 디스크.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim15d1P">▶ 동작 보기</button><button class="btn ghost" id="anim15d1R">↺</button></div>
+      <div class="dg-cap" id="anim15d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim15d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim15d1_user","anim15d1_userT","anim15d1_lib","anim15d1_libT","anim15d1_a1","anim15d1_a2"], cap:"1) 응용(user-level software)이 라이브러리(library)를 통해 파일 연산을 요청한다 — 호출이 위에서 아래로 내려가기 시작한다."},
+          {ids:["anim15d1_posix","anim15d1_posixT"], cap:"2) 요청이 POSIX API(open, read, write …) 경계를 넘어 커널로 진입한다 — 시스템 콜 인터페이스."},
+          {ids:["anim15d1_fs","anim15d1_fsT"], cap:"3) 파일 시스템(Ext4 등)이 이름·offset을 받아 어떤 블록(block)을 읽고 쓸지 결정한다 — 매핑의 핵심 계층."},
+          {ids:["anim15d1_gbi","anim15d1_gbiT","anim15d1_gbl","anim15d1_gblT"], cap:"4) 일반 블록 인터페이스(generic block interface)로 blk read/write 요청이 일반 블록 계층(generic block layer)에 전달된다 — 장치 독립적 계층."},
+          {ids:["anim15d1_sbi","anim15d1_sbiT","anim15d1_drv","anim15d1_drvT"], cap:"5) 프로토콜별 블록 인터페이스(specific block interface)를 거쳐 디바이스 드라이버(SCSI/SATA)가 실제 장치 명령을 발행한다."},
+          {ids:["anim15d1_irq","anim15d1_irqT"], cap:"6) 디스크가 작업을 끝내면 디스크 인터럽트 핸들러(disk interrupt handler)가 완료를 처리하고 결과가 위 계층으로 되돌아간다."}
+        ];
+        var cap=document.getElementById("anim15d1C"), play=document.getElementById("anim15d1P"), rst=document.getElementById("anim15d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h2>2. 저장소의 논리적 뷰 <span class="en">Storage: A Logical View</span></h2>
+      <p>파일 시스템은 저장 장치를 <span class="term">블록 인터페이스(block interface)</span> 추상화로 본다.</p>
+      <ul>
+        <li><strong>블록(block)</strong>은 파일 시스템이 저장소의 데이터를 관리하는 <strong>논리 단위</strong>다.</li>
+        <li>블록 크기는 보통 <strong>4KB</strong>(구성에 따라 다름).</li>
+        <li>한 블록은 여러 개의 <span class="term">섹터(sector)</span>로 이루어진다 — 섹터는 저장 장치의 <strong>기본 하드웨어 단위</strong>다.</li>
+      </ul>
+      <figure class="diagram">
+        <svg viewBox="0 0 640 120" role="img" aria-label="블록 주소로 분할된 저장 장치">
+          <rect x="20" y="30" width="60" height="44" rx="4" fill="var(--warn)" opacity="0.45" stroke="var(--border-strong)"/>
+          <text x="50" y="57" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">4KB</text>
+          <rect x="80" y="30" width="60" height="44" rx="4" fill="var(--warn)" opacity="0.45" stroke="var(--border-strong)"/>
+          <text x="110" y="57" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">4KB</text>
+          <rect x="140" y="30" width="420" height="44" rx="4" fill="var(--warn)" opacity="0.18" stroke="var(--border-strong)"/>
+          <text x="350" y="57" text-anchor="middle" class="dg-text" font-size="13">……</text>
+          <rect x="560" y="30" width="60" height="44" rx="4" fill="var(--warn)" opacity="0.45" stroke="var(--border-strong)"/>
+          <text x="590" y="57" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">4KB</text>
+          <text x="50" y="92" text-anchor="middle" class="dg-text" font-size="12">0</text>
+          <text x="110" y="92" text-anchor="middle" class="dg-text" font-size="12">1</text>
+          <text x="350" y="92" text-anchor="middle" class="dg-text" font-size="11">……</text>
+          <text x="590" y="92" text-anchor="middle" class="dg-text" font-size="12">N-1</text>
+          <text x="50" y="112" text-anchor="middle" class="dg-text" font-size="11" fill="var(--text-faint)">Block address</text>
+        </svg>
+        <figcaption>그림 2. 저장 장치는 0 … N-1번 블록(각 4KB)으로 주소가 매겨진다.</figcaption>
+      </figure>
+      <h3>2.1 블록 연산 <span class="en">Operations</span></h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>연산</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">identify()</td><td>장치 전체에 존재하는 블록의 개수 <strong>N</strong>을 반환한다.</td></tr>
+            <tr><td class="mono">read(start block address, # of blocks)</td><td>시작 블록 주소부터 지정한 개수만큼 블록을 읽는다.</td></tr>
+            <tr><td class="mono">write(start block address, # of blocks)</td><td>시작 블록 주소부터 지정한 개수만큼 블록을 쓴다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>3. 파일과 inode 번호 <span class="en">File &amp; Inode Number</span></h2>
+      <p><strong>파일(file)</strong>은 영속 저장소에 기록된 “이름 붙은 관련 정보의 모음”이다. 핵심은 모든 파일이 <span class="term">inode 번호</span>를 가진다는 점이다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">inode number <small>low-level name</small></div>파일의 <strong>내부 파일 ID</strong>(internal file ID, low-level name). 사용자는 이 번호를 직접 의식하지 않는다.</div>
+        <div class="concept"><div class="t">유일성 <small>uniqueness</small></div>inode 번호는 <strong>한 파일 시스템(file system) 안에서만 유일</strong>하다. 서로 다른 파일 시스템 간에는 겹칠 수 있다.</div>
+      </div>
+      <div class="callout note"><span class="h">왜 중요한가</span> “inode 번호는 한 파일 시스템 안에서만 유일하다”는 사실은 뒤에서 <strong>하드 링크가 다른 파티션·디렉터리로는 안 되는</strong> 이유를 설명할 때 그대로 쓰인다. 미리 기억해 두자.</div>
+
+      <h3>3.1 디렉터리 = 이름→inode 매핑 <span class="en">Directory</span></h3>
+      <p><span class="term">디렉터리(directory)</span>는 파일을 구조적으로 조직하는 특수 파일이다. 본질은 <strong>사용자가 읽을 수 있는 파일 이름을 그 inode 번호로 매핑</strong>하는 것이다. 즉 <code>&lt;file name, inode number&gt;</code> 쌍들의 목록이다.</p>
+      <ul>
+        <li>각 디렉터리 항목(entry)은 <strong>파일</strong> 또는 <strong>다른 디렉터리</strong>를 가리킨다 → 계층적 디렉터리 트리(hierarchical directory tree).</li>
+        <li>예: 디렉터리에 항목 <code>("src", "17")</code>가 있으면, low-level name이 “17”인 파일의 사용자 이름이 “src”라는 뜻.</li>
+      </ul>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Inode number</th><th>File name</th></tr></thead>
+          <tbody>
+            <tr><td class="mono c">26</td><td class="mono">.</td></tr>
+            <tr><td class="mono c">6</td><td class="mono">..</td></tr>
+            <tr><td class="mono c">64</td><td class="mono">grants</td></tr>
+            <tr><td class="mono c">92</td><td class="mono">books</td></tr>
+            <tr><td class="mono c">60</td><td class="mono">mbox</td></tr>
+            <tr><td class="mono c">81</td><td class="mono">linux</td></tr>
+            <tr><td class="mono c">17</td><td class="mono">src</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">디렉터리 자기 자신을 가리키는 <code>.</code>(inode 26)과 부모 디렉터리를 가리키는 <code>..</code>(inode 6)도 항목으로 들어 있다.</p>
+
+      <h3>3.2 디렉터리 트리 <span class="en">Directory Tree</span></h3>
+      <p>모든 경로는 <span class="term">루트 디렉터리(root directory)</span> <code>/</code>에서 시작한다. 아래 예시 트리를 보자.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 460 280" role="img" aria-label="예시 디렉터리 트리">
+          <!-- nodes -->
+          <circle cx="220" cy="34" r="18" class="dg-box"/><text x="220" y="39" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">/</text>
+          <text x="262" y="38" class="dg-text" font-size="11" fill="var(--text-faint)">root directory</text>
+          <circle cx="120" cy="110" r="18" class="dg-box"/><text x="120" y="115" text-anchor="middle" class="dg-text" font-size="11">foo</text>
+          <circle cx="320" cy="110" r="18" class="dg-box"/><text x="320" y="115" text-anchor="middle" class="dg-text" font-size="11">bar</text>
+          <circle cx="120" cy="188" r="18" class="dg-box"/><text x="120" y="192" text-anchor="middle" class="dg-text" font-size="9">bar.txt</text>
+          <circle cx="270" cy="188" r="18" class="dg-box"/><text x="270" y="192" text-anchor="middle" class="dg-text" font-size="11">bar</text>
+          <circle cx="370" cy="188" r="18" class="dg-box"/><text x="370" y="192" text-anchor="middle" class="dg-text" font-size="11">foo</text>
+          <circle cx="370" cy="252" r="18" class="dg-box"/><text x="370" y="256" text-anchor="middle" class="dg-text" font-size="9">bar.txt</text>
+          <!-- edges -->
+          <line x1="205" y1="46" x2="133" y2="98" class="dg-line"/>
+          <line x1="235" y1="46" x2="307" y2="98" class="dg-line"/>
+          <line x1="120" y1="128" x2="120" y2="170" class="dg-line"/>
+          <line x1="308" y1="124" x2="281" y2="172" class="dg-line"/>
+          <line x1="332" y1="124" x2="360" y2="172" class="dg-line"/>
+          <line x1="370" y1="206" x2="370" y2="234" class="dg-line"/>
+        </svg>
+        <figcaption>그림 3. 예시 디렉터리 트리.</figcaption>
+      </figure>
+      <div class="two-col">
+        <div class="card">
+          <h4>유효한 파일 (절대 경로명)</h4>
+          <ul>
+            <li><code>/foo/bar.txt</code></li>
+            <li><code>/bar/foo/bar.txt</code></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>유효한 디렉터리</h4>
+          <ul>
+            <li><code>/</code></li>
+            <li><code>/foo</code> · <code>/bar</code></li>
+            <li><code>/bar/bar</code> · <code>/bar/foo/</code> <span class="pill">sub-directories</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>4. 파일 시스템의 본질: 매핑 문제 <span class="en">File System Basics</span></h2>
+      <p>모든 파일은 세 가지를 가진다.</p>
+      <div class="grid cols-3">
+        <div class="concept"><div class="t">File contents <small>data</small></div>바이트의 시퀀스. 파일 시스템은 <strong>그 내용이 무엇인지 신경 쓰지 않는다</strong>.</div>
+        <div class="concept"><div class="t">File attributes <small>metadata / inode</small></div>크기(size), 소유자(owner), 접근 제어 목록(ACL), 타임스탬프, 그리고 <strong>블록 위치(block locations)</strong> 등.</div>
+        <div class="concept"><div class="t">File name <small>이름</small></div>루트부터의 전체 경로명이 파일을 지정. 예: <code>open("/etc/passwd", O_RDONLY);</code></div>
+      </div>
+
+      <h3>4.1 이름 → 데이터까지의 변환 체인 <span class="en">name → inode → data</span></h3>
+      <p>파일 이름에서 실제 데이터에 도달하는 과정은 한 줄로 요약된다.</p>
+      <figure class="diagram">
+        <svg id="anim15d2" viewBox="0 0 300 320" role="img" aria-label="파일 이름에서 데이터까지의 변환 체인">
+          <rect id="anim15d2_name" x="60" y="14" width="180" height="44" rx="8" class="dg-accent" opacity="0.32"/>
+          <text id="anim15d2_nameT" x="150" y="41" text-anchor="middle" class="dg-text" font-size="14" font-weight="800">File name</text>
+          <line id="anim15d2_l1" x1="150" y1="58" x2="150" y2="96" class="dg-line" stroke-width="2" marker-end="url(#a15b)"/>
+          <text id="anim15d2_dirT" x="200" y="82" class="dg-text" font-size="12" font-style="italic" fill="var(--ku)" font-weight="700">directory</text>
+          <rect id="anim15d2_ino" x="60" y="98" width="180" height="44" rx="8" class="dg-box"/>
+          <text id="anim15d2_inoT" x="150" y="125" text-anchor="middle" class="dg-text" font-size="14" font-weight="700">Inode number</text>
+          <line id="anim15d2_l2" x1="150" y1="142" x2="150" y2="180" class="dg-line" stroke-width="2" marker-end="url(#a15b)"/>
+          <rect id="anim15d2_meta" x="60" y="182" width="180" height="50" rx="8" class="dg-box"/>
+          <text id="anim15d2_metaT" x="150" y="204" text-anchor="middle" class="dg-text" font-size="13" font-weight="700">File metadata</text>
+          <text id="anim15d2_metaT2" x="150" y="221" text-anchor="middle" class="dg-text" font-size="12">(Inode)</text>
+          <line id="anim15d2_l3" x1="150" y1="232" x2="150" y2="268" class="dg-line" stroke-width="2" marker-end="url(#a15b)"/>
+          <rect id="anim15d2_data" x="60" y="270" width="180" height="44" rx="8" class="dg-box"/>
+          <text id="anim15d2_dataT" x="150" y="297" text-anchor="middle" class="dg-text" font-size="14" font-weight="700">File data</text>
+          <defs><marker id="a15b" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 4. File name <em>(디렉터리가 매핑)</em> → Inode number → Inode(메타데이터) → File data.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim15d2P">▶ 동작 보기</button><button class="btn ghost" id="anim15d2R">↺</button></div>
+      <div class="dg-cap" id="anim15d2C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim15d2"); if(!svg) return;
+        var steps=[
+          {ids:["anim15d2_name","anim15d2_nameT"], cap:"1) 사용자가 읽을 수 있는 파일 이름(file name)에서 출발한다 — 예: open(\"/etc/passwd\")."},
+          {ids:["anim15d2_l1","anim15d2_dirT","anim15d2_ino","anim15d2_inoT"], cap:"2) 디렉터리(directory)가 <이름, inode 번호> 매핑을 조회해 그 이름의 inode 번호(low-level name)를 얻는다."},
+          {ids:["anim15d2_l2","anim15d2_meta","anim15d2_metaT","anim15d2_metaT2"], cap:"3) inode 번호로 해당 inode(메타데이터)를 찾는다 — 크기·권한·타임스탬프와 데이터 블록 위치가 여기에 있다."},
+          {ids:["anim15d2_l3","anim15d2_data","anim15d2_dataT"], cap:"4) inode가 가리키는 블록 위치를 따라가 실제 파일 데이터(file data)에 도달한다 — name→inode→metadata→data 변환 완료."}
+        ];
+        var cap=document.getElementById("anim15d2C"), play=document.getElementById("anim15d2P"), rst=document.getElementById("anim15d2R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+      <p>슬라이드 11의 그림처럼, 디스크 위의 블록들에는 <code>"a.out"</code>의 meta1과 데이터 블록들(1,2,3,4), <code>"dog.jpg"</code>의 meta2와 데이터 블록들(1,2,3), 그리고 이들을 묶는 <strong>디렉터리(directory)</strong> 블록이 흩어져 있다. 결국 파일 시스템은 다음과 같은 <strong>매핑 문제(mapping problem)</strong>를 푸는 것이다.</p>
+      <div class="takeaway">
+        <span class="ico">🎯</span>
+        <div><strong>핵심:</strong> <code>&lt;filename, data, metadata&gt;</code> <strong>⇒</strong> <code>&lt;a set of blocks&gt;</code>. 파일 시스템은 “이름·데이터·메타데이터”를 “디스크 블록의 집합”으로 옮기는 매핑 엔진이다.</div>
+      </div>
+
+      <h3>4.2 목표와 설계 이슈 <span class="en">Goals &amp; Design Issues</span></h3>
+      <div class="two-col">
+        <div class="card">
+          <h4>Goals (목표)</h4>
+          <ul>
+            <li>성능(Performance)</li>
+            <li>신뢰성(Reliability)</li>
+            <li>확장성(Scalability)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>Design issues (설계 이슈)</h4>
+          <ul>
+            <li>메타데이터에 <strong>어떤 정보</strong>를 둘까?</li>
+            <li>파일 이름에서 메타데이터를 어떻게 찾을까? (Pathname → metadata)</li>
+            <li>데이터 블록을 어떻게 찾을까? (Metadata → data blocks)</li>
+            <li>메타데이터·데이터 블록을 어떻게 관리할까? (할당·회수·자유 공간 관리)</li>
+            <li>크래시(crash) 후 파일 시스템을 어떻게 복구할까?</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>5. 파일 속성 (POSIX inode) <span class="en">File Attributes</span></h2>
+      <p>POSIX의 <span class="term">inode</span>는 파일 한 개의 메타데이터를 담는 구조다. 다음 정보를 가진다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>속성</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td>File type</td><td>regular, directory, char/block dev, fifo, symbolic link 등 파일 종류</td></tr>
+            <tr><td>Device ID</td><td>이 파일을 담고 있는 장치 ID</td></tr>
+            <tr><td>Inode number</td><td>inode 번호 (low-level name)</td></tr>
+            <tr><td>Access permission</td><td>owner(u) · group(g) · others(o) 각각에 대한 <code>rwx</code> 권한</td></tr>
+            <tr><td>Number of hard links</td><td><strong>하드 링크 개수</strong> = reference count (뒤에서 핵심)</td></tr>
+            <tr><td>UID / GID</td><td>소유자의 사용자 ID와 그룹 ID</td></tr>
+            <tr><td>File size</td><td>바이트 단위 파일 크기</td></tr>
+            <tr><td>Blocks</td><td>할당된 블록의 <strong>개수와 위치</strong></td></tr>
+            <tr><td>Timestamps</td><td>마지막 접근 <code>atime</code> · 마지막 수정 <code>mtime</code> · 마지막 상태 변경 <code>ctime</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> inode <strong>안에 파일 이름은 없다</strong>. 이름은 <em>디렉터리 항목</em>에 들어 있다. 그래서 한 inode가 여러 이름(하드 링크)을 가질 수 있고, inode는 “이름이 몇 개 붙어 있나”를 <strong>Number of hard links(reference count)</strong>로 센다.</div>
+
+      <h2>6. 파일 연산 <span class="en">File Operations</span></h2>
+      <p>POSIX가 제공하는 주요 파일 시스템 시스템 콜이다. 함수 이름과 역할을 함께 익히자.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>시스템 콜</th><th>역할</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">int open(char *pathname, int flags, mode_t mode)</td><td>파일을 열고 파일 디스크립터(fd) 반환</td></tr>
+            <tr><td class="mono">int creat(char *pathname, mode_t mode)</td><td>파일 생성</td></tr>
+            <tr><td class="mono">ssize_t read(int fd, void *buf, size_t count)</td><td>fd에서 count 바이트 읽기</td></tr>
+            <tr><td class="mono">ssize_t write(int fd, void *buf, size_t count)</td><td>fd로 count 바이트 쓰기</td></tr>
+            <tr><td class="mono">off_t lseek(int fd, off_t offset, int whence)</td><td>파일 오프셋(읽기/쓰기 위치) 이동</td></tr>
+            <tr><td class="mono">int close(int fd)</td><td>파일 닫기</td></tr>
+            <tr><td class="mono">int fsync(int fd)</td><td>수정된 데이터를 디스크로 강제 flush</td></tr>
+            <tr><td class="mono">int rename(char *oldpath, char *newpath)</td><td>파일 이름 변경</td></tr>
+            <tr><td class="mono">int unlink(char *pathname)</td><td>이름(디렉터리 항목) 제거 → reference count 감소</td></tr>
+            <tr><td class="mono">int stat(char *path, struct stat *buf)</td><td>파일의 메타데이터(inode 정보) 조회</td></tr>
+            <tr><td class="mono">int link(char *oldpath, char *newpath)</td><td>하드 링크 생성</td></tr>
+            <tr><td class="mono">int symlink(char *oldpath, char *newpath)</td><td>심볼릭 링크 생성</td></tr>
+            <tr><td class="mono">int mount(char *source, char *target, char *fstype, unsigned long mountflags, void *data)</td><td>파일 시스템 마운트</td></tr>
+            <tr><td class="mono">int umount(char *target)</td><td>파일 시스템 언마운트</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>7. 경로명 변환 <span class="en">Pathname Translation</span></h2>
+      <p><code>open("/a/b/c", …)</code>를 호출하면 파일 시스템은 경로를 <strong>왼쪽부터 한 컴포넌트씩</strong> 따라 내려가며 inode를 찾는다.</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt"># open("/a/b/c", ...) 의 단계별 변환</span>
+<span class="ln">2</span><span class="fn">Open</span> directory "/"        <span class="cmt"># 루트는 항상 위치를 안다 (well known)</span>
+<span class="ln">3</span><span class="fn">Search</span> entry for "a"      <span class="cmt"># "/" 안에서 a 찾기 → a의 위치(inode) 획득</span>
+<span class="ln">4</span><span class="fn">Open</span> "a", <span class="fn">Search</span> for "b"  <span class="cmt"># a 디렉터리 안에서 b 찾기 → b의 위치 획득</span>
+<span class="ln">5</span><span class="fn">Open</span> "b", <span class="fn">Search</span> for "c"  <span class="cmt"># b 디렉터리 안에서 c 찾기 → c의 위치 획득</span>
+<span class="ln">6</span><span class="fn">Open</span> file "c"             <span class="cmt"># 최종 파일 c 열기</span>
+<span class="ln">7</span><span class="cmt"># Permissions are checked at EACH step (각 단계마다 권한 검사!)</span></pre>
+      <div class="callout note"><span class="h">성능 최적화: prefix 캐싱</span> 파일 시스템은 디렉터리 경로를 따라 내려가는 데 <strong>많은 시간을 쓴다</strong>(a lot of time walking down directory paths). 그래서 OS는 <strong>접두사(prefix) 조회 결과를 캐시</strong>한다. 예: <code>"/a/"</code>, <code>"/a/b/"</code>, <code>"/a/b/c"</code> 가 메모리에 캐시될 수 있다. (11강 TLB처럼 “비싼 변환을 캐시한다”는 같은 아이디어다.)</div>
+
+      <h2>8. 캐시 플러싱 <span class="en">Cache Flushing</span></h2>
+      <p>파일 시스템은 쓰기(write)를 곧장 디스크에 보내지 않고, <span class="term">페이지 캐시(page cache)</span>라는 메모리 버퍼에 모아 둔다.</p>
+      <ul>
+        <li><strong>쓰기 버퍼링(write buffering)</strong>은 성능을 향상시킨다 (여러 쓰기를 모아서 한 번에, 또는 곧 덮어쓸 데이터는 디스크에 안 써도 됨).</li>
+        <li>리눅스에서 데이터는 메모리에 <strong>최대 30초까지(up to 30 seconds)</strong> 머물 수 있다.</li>
+        <li><code>fsync(fd)</code>는 그 파일의 <strong>모든 수정된 데이터를 디스크 장치로 강제 전송(flush)</strong>한다.</li>
+        <li>그 파일과 연관된 <strong>메타데이터(metadata)</strong> 정보도 함께 flush한다.</li>
+      </ul>
+      <pre class="code"><span class="ln">1</span>int fd = <span class="fn">open</span>(<span class="str">"foo"</span>, O_CREAT | O_WRONLY | O_TRUNC);
+<span class="ln">2</span>int rc = <span class="fn">write</span>(fd, buffer, size);   <span class="cmt"># 아직 page cache에만 있음</span>
+<span class="ln">3</span>rc = <span class="fn">fsync</span>(fd);                    <span class="cmt"># 디스크로 강제 flush → 영속성 보장</span>
+<span class="ln">4</span><span class="fn">close</span>(fd);</pre>
+      <div class="callout warn"><span class="h">함정</span> <code>write()</code>가 성공해도 데이터가 <strong>아직 디스크에 없을 수 있다</strong>(page cache에만 존재). 전원이 나가면 최대 30초어치를 잃을 수 있다. <strong>영속성이 꼭 필요하면 <code>fsync()</code></strong>를 호출해야 한다.</div>
+
+      <h2>9. 하드 링크 <span class="en">Hard Links</span></h2>
+      <p><span class="term">하드 링크(hard link)</span>는 <strong>이미 존재하는 파일에 새 이름을 붙이는</strong> 것이다. <code>link(char *oldpath, char *newpath)</code> 시스템 콜, 명령줄로는 <code>ln</code>을 쓴다.</p>
+      <pre class="code"><span class="ln">1</span>prompt&gt; echo hello &gt; file
+<span class="ln">2</span>prompt&gt; cat file
+<span class="ln">3</span>hello
+<span class="ln">4</span>prompt&gt; ln file file2     <span class="cmt"># 하드 링크 생성: file2를 file에 link</span>
+<span class="ln">5</span>prompt&gt; cat file2
+<span class="ln">6</span>hello</pre>
+
+      <h3>9.1 link()는 어떻게 동작하나 <span class="en">How link works</span></h3>
+      <ul>
+        <li>디렉터리에 <strong>새 이름(name)을 만든다</strong>.</li>
+        <li>그 이름을 원본 파일과 <strong>동일한 inode 번호</strong>에 연결한다(refer it to the same inode number).</li>
+        <li>파일은 <strong>어떤 식으로도 복사되지 않는다</strong>(not copied in any way).</li>
+        <li>결과적으로 <code>file</code>과 <code>file2</code> 두 사람이 읽을 수 있는 이름이 <strong>같은 파일</strong>을 가리킨다.</li>
+      </ul>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">Inode number</th><th>File name</th><th></th></tr></thead>
+          <tbody>
+            <tr><td class="mono c">11</td><td class="mono">.</td><td></td></tr>
+            <tr><td class="mono c">4</td><td class="mono">..</td><td></td></tr>
+            <tr><td class="mono c" style="color:var(--ku);font-weight:800">82</td><td class="mono">file</td><td></td></tr>
+            <tr><td class="mono c" style="color:var(--ku);font-weight:800">82</td><td class="mono">file2</td><td class="muted">← hard link (같은 inode 82!)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>실제로 <code>ls -i</code>로 inode 번호를 확인하면 둘이 완전히 같다.</p>
+      <pre class="code"><span class="ln">1</span>prompt&gt; ls -i file file2
+<span class="ln">2</span><span class="num">67158084</span> file    <span class="cmt">/* inode value is 67158084 */</span>
+<span class="ln">3</span><span class="num">67158084</span> file2   <span class="cmt">/* inode value is 67158084 */</span></pre>
+      <p><code>file</code>과 <code>file2</code> 사이에는 <strong>차이가 없다(no difference)</strong>. 둘 다 동일한 메타데이터(inode)로의 링크일 뿐이다.</p>
+
+      <h3>9.2 unlink()와 reference count <span class="en">Reference Count</span></h3>
+      <p>파일을 “지운다”는 것은 사실 <code>unlink()</code>를 부르는 것이다(명령줄 <code>rm</code>). 하드 링크가 여러 개면 하나를 지워도 파일은 살아 있다.</p>
+      <pre class="code"><span class="ln">1</span>prompt&gt; rm file
+<span class="ln">2</span>removed 'file'
+<span class="ln">3</span>prompt&gt; cat file2     <span class="cmt"># 여전히 접근 가능!</span>
+<span class="ln">4</span>hello</pre>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Reference count <small>= number of hard links</small></div>이 inode에 <strong>몇 개의 이름이 링크돼 있는지</strong>를 센다. inode 안에 저장된다(File Attributes의 “Number of hard links”).</div>
+        <div class="concept"><div class="t">진짜 삭제되는 시점 <small>count == 0</small></div><code>unlink()</code>마다 count가 <strong>1 감소</strong>. <strong>0이 되면</strong> 파일 시스템이 inode와 관련 데이터 블록을 해제 → 비로소 진짜 “삭제(delete)”.</div>
+      </div>
+
+      <h3>9.3 인터랙티브: 하드 링크 &amp; reference count 데모 <span class="en">Interactive</span></h3>
+      <p>아래에서 <code>link()</code>로 새 이름을 만들고 <code>unlink()</code>로 지워 보자. 디렉터리 항목들이 <strong>모두 같은 inode</strong>를 가리키고, reference count가 어떻게 변하며, <strong>0이 될 때 비로소 데이터 블록이 해제</strong>되는지 직접 확인할 수 있다.</p>
+      <div class="sim" id="ln-sim">
+        <div class="sim-title">Hard Link / Reference Count Simulator</div>
+        <div class="sim-sub"><code>link()</code>로 디렉터리에 새 이름을 추가, <code>unlink()</code>로 제거. ref count가 <b>0</b>이 되면 inode + 데이터 블록이 해제된다.</div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-bottom:10px">
+          <div style="flex:1;min-width:220px">
+            <div style="font-size:12px;font-weight:700;color:var(--text-faint);margin-bottom:6px">디렉터리 항목 &lt;name, inode&gt;</div>
+            <div id="ln-dir" style="display:flex;flex-direction:column;gap:5px"></div>
+          </div>
+          <div style="flex:1;min-width:220px">
+            <div style="font-size:12px;font-weight:700;color:var(--text-faint);margin-bottom:6px">Inode 82 (metadata)</div>
+            <div id="ln-inode" style="border:2px solid var(--ku);border-radius:10px;padding:12px 14px;background:var(--bg-sunken);font-family:var(--mono);font-size:12.5px">
+              <div>type: <b>regular</b></div>
+              <div>ref count: <b id="ln-rc" style="color:var(--ku)">1</b></div>
+              <div id="ln-blocks" style="margin-top:8px">data blocks: <span id="ln-bstate" style="color:var(--tip);font-weight:700">allocated</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="ln-add">＋ link() 새 이름</button>
+          <button class="btn ghost" id="ln-del">－ unlink() 이름 제거</button>
+          <button class="btn ghost" id="ln-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="ln-log"></div>
+      </div>
+      <div class="callout tip"><span class="h">결과 정리</span> 하드 링크는 “파일을 복사”하는 게 아니라 “같은 inode에 이름을 하나 더 거는” 것이다. 그래서 어느 이름으로 접근하든 동일한 데이터다. ref count가 0이 되어야만 진짜 삭제된다.</div>
+
+      <h2>10. 심볼릭 링크 (소프트 링크) <span class="en">Symbolic Links</span></h2>
+      <p><span class="term">심볼릭 링크(symbolic link)</span>, 일명 소프트 링크(soft link)는 하드 링크보다 <strong>더 유용(useful)</strong>하다. 하드 링크의 두 가지 제약을 극복하기 때문이다.</p>
+      <div class="callout warn"><span class="h">하드 링크의 한계</span>
+        ① 하드 링크는 <strong>디렉터리에는 만들 수 없다</strong>.
+        ② 하드 링크는 <strong>다른 디스크 파티션(file system)의 파일에는 만들 수 없다</strong> — inode 번호가 <em>한 파일 시스템 안에서만 유일</em>하기 때문(across file systems가 아님).</div>
+      <p>심볼릭 링크는 <code>ln -s</code>로 만들고, 내부적으로 <code>symlink()</code>가 호출된다.</p>
+      <pre class="code"><span class="ln">1</span>prompt&gt; echo hello &gt; file
+<span class="ln">2</span>prompt&gt; ln -s file file2   <span class="cmt">/* option -s : create a symbolic link */</span>
+<span class="ln">3</span>prompt&gt; cat file2
+<span class="ln">4</span>hello</pre>
+
+      <h3>10.1 심볼릭 링크는 “제3의 파일 타입” <span class="en">A Third Type</span></h3>
+      <p>심볼릭 링크는 파일 시스템이 아는 <strong>제3의 파일 타입(a third type)</strong>이다(regular, directory에 이어). <code>stat</code>으로 보면 타입 자체가 다르다.</p>
+      <pre class="code"><span class="ln">1</span>prompt&gt; ln -s file file2
+<span class="ln">2</span>prompt&gt; stat file
+<span class="ln">3</span>... regular file ...
+<span class="ln">4</span>prompt&gt; stat file2
+<span class="ln">5</span>... symbolic link ...   <span class="cmt">// 실제로 다른 타입의 파일 그 자체</span></pre>
+      <p>심볼릭 링크 파일은 <strong>가리키는 대상의 경로명(pathname)을 데이터로 담고 있다</strong>. 그래서 크기가 경로 길이에 따라 달라진다.</p>
+      <pre class="code"><span class="ln">1</span>prompt&gt; ls -al
+<span class="ln">2</span>drwxr-x---  2 remzi remzi   29 May 3 19:10 ./
+<span class="ln">3</span>drwxr-x--- 27 remzi remzi 4096 May 3 15:14 ../          <span class="cmt">// directory</span>
+<span class="ln">4</span>-rw-r-----  1 remzi remzi    6 May 3 19:10 file         <span class="cmt">// regular file</span>
+<span class="ln">5</span>lrwxrwxrwx  1 remzi remzi    <span class="num">4</span> May 3 19:10 file2 -&gt; file  <span class="cmt">// symbolic link, 크기 4 = "file"</span></pre>
+      <p>대상 경로가 길어지면 링크 파일도 커진다. <code>alongerfilename</code>(15자)을 가리키는 <code>file3</code>의 크기는 <strong>15 바이트</strong>다.</p>
+      <pre class="code"><span class="ln">1</span>prompt&gt; echo hello &gt; alongerfilename
+<span class="ln">2</span>prompt&gt; ln -s alongerfilename file3
+<span class="ln">3</span>prompt&gt; ls -al alongerfilename file3
+<span class="ln">4</span>-rw-r----- 1 remzi remzi  6 May 3 19:17 alongerfilename
+<span class="ln">5</span>lrwxrwxrwx 1 remzi remzi <span class="num">15</span> May 3 19:17 file3 -&gt; alongerfilename</pre>
+
+      <h3>10.2 Dangling reference (깨진 링크) <span class="en">Dangling Reference</span></h3>
+      <p>심볼릭 링크는 “이름(경로)”만 들고 있으므로, <strong>원본 파일을 지우면 가리킬 대상이 사라진다</strong>(points to nothing). 이것을 <span class="term">dangling reference</span>(매달린 참조)라 한다.</p>
+      <pre class="code"><span class="ln">1</span>prompt&gt; echo hello &gt; file
+<span class="ln">2</span>prompt&gt; ln -s file file2
+<span class="ln">3</span>prompt&gt; cat file2
+<span class="ln">4</span>hello
+<span class="ln">5</span>prompt&gt; rm file          <span class="cmt">// remove the original file</span>
+<span class="ln">6</span>prompt&gt; cat file2
+<span class="ln">7</span>cat: file2: No such file or directory   <span class="cmt"># 깨진 링크!</span></pre>
+      <div class="callout exam"><span class="h">시험 포인트: 하드 vs 심볼릭</span>
+        하드 링크는 <strong>inode를 직접 공유</strong>하므로 원본을 지워도(ref count&gt;0이면) 데이터가 살아 있다.
+        반면 심볼릭 링크는 <strong>경로명만 저장</strong>하므로 원본을 지우면 <strong>dangling reference</strong>가 된다.
+        그리고 하드 링크는 디렉터리·파티션 경계를 못 넘지만, 심볼릭 링크는 <strong>둘 다 가능</strong>하다.</div>
+
+      <h3>10.3 두 링크의 구조 비교 <span class="en">Soft vs Hard</span></h3>
+      <figure class="diagram">
+        <svg viewBox="0 0 560 230" role="img" aria-label="소프트 링크와 하드 링크의 구조 비교">
+          <!-- soft link panel -->
+          <rect x="10" y="10" width="260" height="120" rx="12" fill="none" stroke="var(--border-strong)" stroke-dasharray="5 4"/>
+          <text x="140" y="0" text-anchor="middle" class="dg-text" font-size="11" font-weight="700" fill="var(--ku)"></text>
+          <rect x="40" y="40" width="80" height="50" rx="6" class="dg-box"/>
+          <text x="80" y="62" text-anchor="middle" class="dg-text" font-size="11">Original</text>
+          <text x="80" y="77" text-anchor="middle" class="dg-text" font-size="11">File</text>
+          <rect x="170" y="40" width="80" height="50" rx="6" class="dg-accent" opacity="0.3"/>
+          <text x="210" y="62" text-anchor="middle" class="dg-text" font-size="11">Soft</text>
+          <text x="210" y="77" text-anchor="middle" class="dg-text" font-size="11">Link</text>
+          <line x1="170" y1="65" x2="124" y2="65" class="dg-line" stroke-width="2" marker-end="url(#a15c)"/>
+          <line x1="80" y1="90" x2="80" y2="118" class="dg-line" stroke-width="2" marker-end="url(#a15c)"/>
+          <rect x="40" y="118" width="200" height="4" rx="2" fill="var(--note)" opacity="0.5"/>
+          <text x="140" y="142" text-anchor="middle" class="dg-text" font-size="10" fill="var(--text-faint)">data on disk</text>
+          <!-- hard link panel -->
+          <rect x="290" y="10" width="260" height="120" rx="12" fill="none" stroke="var(--border-strong)" stroke-dasharray="5 4"/>
+          <rect x="320" y="40" width="80" height="50" rx="6" class="dg-box"/>
+          <text x="360" y="62" text-anchor="middle" class="dg-text" font-size="11">Original</text>
+          <text x="360" y="77" text-anchor="middle" class="dg-text" font-size="11">File</text>
+          <rect x="450" y="40" width="80" height="50" rx="6" class="dg-box"/>
+          <text x="490" y="62" text-anchor="middle" class="dg-text" font-size="11">Hard</text>
+          <text x="490" y="77" text-anchor="middle" class="dg-text" font-size="11">Link</text>
+          <line x1="360" y1="90" x2="420" y2="118" class="dg-line" stroke-width="2" marker-end="url(#a15c)"/>
+          <line x1="490" y1="90" x2="430" y2="118" class="dg-line" stroke-width="2" marker-end="url(#a15c)"/>
+          <rect x="320" y="118" width="210" height="4" rx="2" fill="var(--note)" opacity="0.5"/>
+          <text x="420" y="142" text-anchor="middle" class="dg-text" font-size="10" fill="var(--text-faint)">data on disk</text>
+          <text x="140" y="170" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Soft Link → 원본 "이름"을 가리킴</text>
+          <text x="420" y="170" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">Hard Link → 데이터를 직접 가리킴</text>
+          <defs><marker id="a15c" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 5. 소프트 링크는 원본 파일(이름)을 거쳐 데이터에 닿고, 하드 링크는 데이터(inode)를 직접 공유한다.</figcaption>
+      </figure>
+
+      <h2>11. 파일 시스템 마운트 <span class="en">File System Mounting</span></h2>
+      <p>파일 시스템은 <strong>마운트(mount)되어야</strong> 시스템의 프로세스들이 사용할 수 있다.</p>
+      <div class="two-col">
+        <div class="card">
+          <h4>Windows</h4>
+          <p>드라이브 문자(drive letters)에 마운트. 예: <code>C:\</code>, <code>D:\</code>, …</p>
+        </div>
+        <div class="card">
+          <h4>Unix</h4>
+          <p>기존의 <strong>빈 디렉터리(mount point)</strong>에 마운트. 서로 다른 파일 시스템들을 <strong>같은 트리</strong>에 붙여 하나의 큰 단일 디렉터리 트리를 만든다.</p>
+        </div>
+      </div>
+      <p>슬라이드 25 그림처럼 <code>/users/sue</code>, <code>/users/jane/prog</code>, <code>/users/jane/doc</code> 등 서로 다른 파일 시스템(삼각형들)이 <code>/</code> 아래 하나의 트리로 합쳐진다.</p>
+
+      <h3>11.1 mount() 동작 <span class="en">How mount works</span></h3>
+      <ul>
+        <li>기존 디렉터리를 <strong>타겟 마운트 포인트(target mount point)</strong>로 삼는다.</li>
+        <li>그 지점에 새 파일 시스템을 <strong>디렉터리 트리에 붙여 넣는다(paste)</strong>.</li>
+      </ul>
+      <pre class="code"><span class="ln">1</span>prompt&gt; mount -t ext3 /dev/sda1 /home/users
+<span class="ln">2</span>prompt&gt; ls /home/users
+<span class="ln">3</span>a b</pre>
+      <ul>
+        <li>장치 파티션 <code>/dev/sda1</code>에 저장된 <strong>마운트되지 않은 ext3 파일 시스템</strong>이 있다.</li>
+        <li>마운트 후, 경로명 <code>/home/users/</code>는 이제 <strong>새로 마운트된 디렉터리의 루트</strong>를 가리킨다.</li>
+      </ul>
+      <div class="callout note"><span class="h">정리</span> 마운트는 “여러 개의 독립된 파일 시스템을 하나의 통합 네임스페이스로 묶는” 작업이다. 사용자에게는 전부 같은 디렉터리 트리처럼 보인다.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>File system</td><td>저장 장치를 file·directory로 추상화하는 OS 서브시스템. 매핑 문제: &lt;name,data,meta&gt; ⇒ &lt;blocks&gt;.</td></tr>
+            <tr><td>Block</td><td>FS의 논리 단위(보통 4KB), 여러 섹터로 구성. identify/read/write 연산.</td></tr>
+            <tr><td>inode 번호</td><td>파일의 low-level name. 한 <strong>파일 시스템 안에서만</strong> 유일.</td></tr>
+            <tr><td>Directory</td><td>&lt;name, inode number&gt; 매핑. 항목은 파일 또는 하위 디렉터리.</td></tr>
+            <tr><td>변환 체인</td><td>name →(directory)→ inode number → inode(metadata) → data.</td></tr>
+            <tr><td>Pathname translation</td><td>루트부터 한 컴포넌트씩 walk, 단계마다 권한 검사. OS는 prefix 캐싱.</td></tr>
+            <tr><td>Cache flushing</td><td>write는 page cache에 버퍼링(리눅스 최대 30초). <code>fsync()</code>로 데이터+메타데이터 flush.</td></tr>
+            <tr><td>Hard link</td><td>같은 inode에 이름 추가(복사 X). ref count==0일 때 진짜 삭제. 디렉터리·파티션 불가.</td></tr>
+            <tr><td>Symbolic link</td><td>경로명을 담은 제3의 파일 타입. 디렉터리·파티션 가능. 원본 삭제 시 dangling reference.</td></tr>
+            <tr><td>Mounting</td><td>FS를 디렉터리 트리에 붙여 단일 네임스페이스 구성(Unix: 빈 디렉터리, Windows: 드라이브 문자).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>디렉터리(directory)가 본질적으로 저장하는 매핑은 무엇인가?</div>
+        <button class="opt">파일 이름 → 데이터 블록 주소</button>
+        <button class="opt" data-correct="1">파일 이름 → inode 번호 (&lt;file name, inode number&gt;)</button>
+        <button class="opt">inode 번호 → 디스크 섹터</button>
+        <button class="opt">경로명 → 권한 비트</button>
+        <div class="explain"><span class="h">해설</span> 디렉터리는 사용자가 읽을 수 있는 이름을 그 파일의 low-level name인 inode 번호로 매핑하는 특수 파일이다. 데이터 블록 위치는 inode가 가지고 있다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>한 파일에 하드 링크가 3개 걸려 있다(ref count = 3). <code>unlink()</code>를 2번 호출하면 어떻게 되는가?</div>
+        <button class="opt">즉시 데이터 블록이 해제된다</button>
+        <button class="opt" data-correct="1">ref count가 1로 줄고, 파일은 여전히 마지막 이름으로 접근 가능하다</button>
+        <button class="opt">남은 이름들도 모두 깨진 링크가 된다</button>
+        <button class="opt">inode 번호가 바뀐다</button>
+        <div class="explain"><span class="h">해설</span> <code>unlink()</code>는 ref count를 1씩 감소시킬 뿐이다. 3→2→1이 되어 아직 0이 아니므로 inode·데이터는 해제되지 않고, 남은 이름으로 접근할 수 있다. count==0이 되어야 진짜 삭제된다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>심볼릭 링크가 하드 링크보다 “더 유용한” 이유로 옳은 것은?</div>
+        <button class="opt">데이터를 복사해 두므로 원본이 사라져도 안전하다</button>
+        <button class="opt">inode를 직접 공유하므로 더 빠르다</button>
+        <button class="opt" data-correct="1">디렉터리에도, 다른 파일 시스템(파티션)의 파일에도 링크할 수 있다</button>
+        <button class="opt">reference count를 자동으로 0으로 만든다</button>
+        <div class="explain"><span class="h">해설</span> 하드 링크는 inode 번호가 한 파일 시스템 안에서만 유일하기 때문에 다른 파티션이나 디렉터리에는 만들 수 없다. 심볼릭 링크는 경로명을 데이터로 담는 별도 파일 타입이라 이 제약이 없다. 대신 원본이 사라지면 dangling reference가 된다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span><code>write()</code>가 성공적으로 반환됐다. 그런데 전원이 곧 꺼지면 데이터를 잃을 수 있는 이유는?</div>
+        <button class="opt">write는 항상 실패하기 때문</button>
+        <button class="opt" data-correct="1">데이터가 아직 page cache(메모리)에만 있고 디스크에 안 내려갔을 수 있어서 (리눅스 최대 30초)</button>
+        <button class="opt">inode 번호가 휘발성이라서</button>
+        <button class="opt">디렉터리 캐시가 권한을 막아서</button>
+        <div class="explain"><span class="h">해설</span> 파일 시스템은 쓰기를 page cache에 버퍼링한다(리눅스 최대 30초). 영속성을 보장하려면 <code>fsync(fd)</code>를 호출해 데이터와 메타데이터를 디스크로 flush해야 한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span><code>open("/a/b/c", …)</code>의 경로명 변환에서 권한(permission) 검사는 언제 일어나는가?</div>
+        <button class="opt">마지막 파일 c를 열 때 한 번만</button>
+        <button class="opt">루트 / 를 열 때 한 번만</button>
+        <button class="opt" data-correct="1">각 컴포넌트(/, a, b, c)를 따라 내려가는 매 단계마다</button>
+        <button class="opt">권한은 검사하지 않는다</button>
+        <div class="explain"><span class="h">해설</span> 경로명 변환은 루트부터 한 컴포넌트씩 walk하며, “Permissions are checked at each step” — 각 단계마다 접근 권한을 확인한다. OS는 비싼 walk를 줄이려 prefix 조회를 캐시한다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: 하드 링크와 심볼릭 링크의 차이를, ① 무엇을 저장하는지 ② 원본 삭제 시 동작 ③ 파티션/디렉터리 제약 측면에서 각각 설명하시오.</summary>
+        <div class="ans">
+          <p><strong>① 저장 내용:</strong> 하드 링크는 디렉터리에 새 이름을 추가하고 그 이름을 원본과 <em>동일한 inode 번호</em>에 연결한다(데이터·inode를 직접 공유, 복사 아님). 심볼릭 링크는 그 자체가 별도 타입의 파일이며, 데이터로 <em>대상의 경로명(pathname)</em>을 저장한다(경로가 길수록 링크 파일이 커진다).</p>
+          <p><strong>② 원본 삭제:</strong> 하드 링크에서는 <code>unlink()</code>가 reference count를 1 감소시킬 뿐이라, 다른 이름이 남아 있으면(count&gt;0) 데이터는 그대로 살아 있다. 심볼릭 링크는 원본 파일이 사라지면 가리킬 대상이 없어져 <em>dangling reference</em>(깨진 링크)가 된다.</p>
+          <p><strong>③ 제약:</strong> 하드 링크는 디렉터리에 만들 수 없고, inode 번호가 한 파일 시스템 안에서만 유일하므로 다른 파티션(file system)에도 만들 수 없다. 심볼릭 링크는 경로명만 담으므로 디렉터리·다른 파티션 모두 링크할 수 있다.</p>
+        </div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>An inode number (the low-level name of a file) is guaranteed to be unique across all file systems on the machine.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> inode 번호는 <strong>한 파일 시스템(file system) 안에서만</strong> 유일하다. 서로 다른 파일 시스템 간에는 겹칠 수 있다 — 바로 이 때문에 하드 링크가 파티션 경계를 못 넘는다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>A directory is essentially a special file that maps human-readable file names to inode numbers.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> 디렉터리는 <code>&lt;file name, inode number&gt;</code> 쌍들을 담는 특수 파일이다. 실제 데이터 블록의 위치는 디렉터리가 아니라 inode가 가지고 있다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>After <code>write()</code> returns successfully, the data is guaranteed to be on the persistent disk device immediately.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> 쓰기는 <strong>page cache</strong>에 버퍼링될 뿐이며 리눅스에서 최대 30초까지 메모리에 머물 수 있다. 디스크 영속성을 보장하려면 <code>fsync()</code>를 호출해야 한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>Creating a hard link with <code>link()</code> makes a full copy of the original file's data.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> 하드 링크는 데이터를 <strong>전혀 복사하지 않는다</strong>(not copied in any way). 디렉터리에 새 이름을 만들어 <strong>동일한 inode 번호</strong>에 연결할 뿐이다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>If the target of a symbolic link is deleted, the symbolic link becomes a dangling reference.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True/False.</strong> 심볼릭 링크는 대상의 <strong>경로명(pathname)만</strong> 저장하므로, 원본을 지우면 가리킬 대상이 사라져 <strong>dangling reference</strong>(깨진 링크)가 된다. 반면 하드 링크는 inode를 공유하므로 ref count&gt;0이면 데이터가 살아 있다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>The internal, low-level name of a file used by the file system is its <span class="blank" data-a="inode number"></span>.</li>
+          <li>A <span class="blank" data-a="block"></span> is the logical unit a file system uses to manage data, typically <span class="blank" data-a="4KB"></span> in size, and it is composed of one or more hardware <span class="blank" data-a="sectors"></span>.</li>
+          <li>During pathname translation, access permissions are checked at <span class="blank" data-a="each step"></span> while walking down the directory path.</li>
+          <li>The <code>fsync()</code> system call forces a file's modified data and its <span class="blank" data-a="metadata"></span> to be flushed to the disk.</li>
+          <li>The inode field that counts how many names point to the file is the <span class="blank" data-a="reference count"></span>; the file is truly deleted only when it reaches <span class="blank" data-a="0"></span>.</li>
+          <li>Attaching a file system onto an existing directory (the mount point) in the tree is called <span class="blank" data-a="mounting"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Trace the steps the file system performs to resolve <code>open("/a/b/c")</code>, and explain why the OS caches path prefixes.</summary>
+        <div class="ans"><strong>모범답안.</strong> 경로명 변환(pathname translation)은 루트부터 한 컴포넌트씩 내려간다. ① 위치를 늘 아는 루트 디렉터리 <code>/</code>를 연다. ② <code>/</code> 안에서 <code>"a"</code>를 찾아 a의 inode를 얻는다. ③ a를 열고 그 안에서 <code>"b"</code>를 찾는다. ④ b를 열고 그 안에서 <code>"c"</code>를 찾는다. ⑤ 최종 파일 <code>c</code>를 연다. 이때 <strong>각 단계마다 권한(permission)을 검사</strong>한다. 디렉터리 경로를 walk하는 데 시간이 많이 들기 때문에, OS는 <code>"/a/"</code>, <code>"/a/b/"</code> 같은 <strong>접두사(prefix) 조회 결과를 캐시</strong>해 반복 변환 비용을 줄인다(11강 TLB와 같은 "비싼 변환을 캐시" 아이디어).
+          <div class="pts"><b>채점 포인트:</b> ① 루트부터 컴포넌트 단위 walk(name→inode 반복) ② 각 단계마다 권한 검사 ③ prefix 캐싱과 그 이유(walk 비용 절감)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Compare hard links and symbolic links in terms of (a) what they store, (b) behavior when the original is removed, and (c) restrictions on directories and partitions.</summary>
+        <div class="ans"><strong>모범답안.</strong> <strong>(a) 저장 내용:</strong> 하드 링크는 디렉터리에 새 이름을 추가해 원본과 <em>동일한 inode 번호</em>에 연결한다(데이터·inode 직접 공유, 복사 아님). 심볼릭 링크는 별도 타입의 파일이며 데이터로 <em>대상의 경로명(pathname)</em>을 담는다(경로가 길수록 링크 파일이 커진다). <strong>(b) 원본 삭제 시:</strong> 하드 링크는 <code>unlink()</code>가 reference count를 1 줄일 뿐이라 다른 이름이 남아 있으면(count&gt;0) 데이터가 살아 있다. 심볼릭 링크는 원본이 사라지면 <em>dangling reference</em>가 된다. <strong>(c) 제약:</strong> 하드 링크는 디렉터리에 못 만들고, inode 번호가 한 파일 시스템 안에서만 유일하므로 다른 파티션(file system)에도 못 만든다. 심볼릭 링크는 경로명만 담으므로 디렉터리·다른 파티션 모두 가능하다.
+          <div class="pts"><b>채점 포인트:</b> ① 저장 내용 차이(동일 inode 공유 vs 경로명 저장) ② 원본 삭제 동작(ref count 감소·생존 vs dangling reference) ③ 제약(하드 링크는 디렉터리·파티션 불가, 심볼릭은 둘 다 가능)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. What problem does a file system fundamentally solve (the "mapping problem"), and what three things does every file have?</summary>
+        <div class="ans"><strong>모범답안.</strong> 파일 시스템은 <code>&lt;filename, data, metadata&gt;</code>를 <code>&lt;a set of blocks&gt;</code>(디스크 블록의 집합)으로 옮기는 <strong>매핑 문제(mapping problem)</strong>를 푸는 매핑 엔진이다. 모든 파일은 세 가지를 가진다. ① <strong>File contents(데이터)</strong> — 바이트의 시퀀스로, 파일 시스템은 그 내용이 무엇인지 신경 쓰지 않는다. ② <strong>File attributes(메타데이터, inode)</strong> — 크기, 소유자, 권한(ACL), 타임스탬프, 그리고 데이터 <strong>블록의 위치</strong> 등. ③ <strong>File name(이름)</strong> — 루트부터의 경로명으로 파일을 지정한다. 이름→inode→메타데이터→데이터의 변환 체인을 통해 실제 데이터에 도달한다.
+          <div class="pts"><b>채점 포인트:</b> ① 매핑 문제 정의(&lt;name,data,meta&gt; ⇒ &lt;blocks&gt;) ② 세 요소(contents/attributes(inode)/name) ③ name→inode→metadata→data 변환 체인 언급</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: Hard link / reference count simulator ---- */
+(function () {
+  var dirEl = document.getElementById("ln-dir");
+  if (!dirEl) return;
+  var rcEl = document.getElementById("ln-rc");
+  var bstate = document.getElementById("ln-bstate");
+  var inodeBox = document.getElementById("ln-inode");
+  var log = document.getElementById("ln-log");
+  var addBtn = document.getElementById("ln-add");
+  var delBtn = document.getElementById("ln-del");
+  var resetBtn = document.getElementById("ln-reset");
+
+  var INODE = 82;
+  var nameSeq = 0;            // 다음 새 이름의 번호
+  var names = [];             // inode 82를 가리키는 디렉터리 항목들
+  var freed = false;          // inode/데이터 블록이 해제됐는지
+
+  function nextName() {
+    nameSeq++;
+    return nameSeq === 1 ? "file" : "file" + nameSeq;
+  }
+
+  function render() {
+    dirEl.innerHTML = "";
+    // 항상 . 과 .. 를 보여 준다 (다른 inode)
+    var fixed = [["11", "."], ["4", ".."]];
+    fixed.forEach(function (e) {
+      dirEl.appendChild(row(e[0], e[1], false));
+    });
+    names.forEach(function (nm) {
+      dirEl.appendChild(row(String(INODE), nm, true));
+    });
+    if (names.length === 0 && !freed) {
+      // count 0 직전 상태는 발생하지 않게 처리하지만 안전망
+    }
+    rcEl.textContent = freed ? "0" : String(names.length);
+    if (freed) {
+      bstate.textContent = "FREED (해제됨)";
+      bstate.style.color = "var(--warn)";
+      inodeBox.style.borderColor = "var(--warn)";
+      inodeBox.style.opacity = "0.55";
+    } else {
+      bstate.textContent = "allocated";
+      bstate.style.color = "var(--tip)";
+      inodeBox.style.borderColor = "var(--ku)";
+      inodeBox.style.opacity = "1";
+    }
+    delBtn.disabled = freed;
+    addBtn.disabled = freed;
+  }
+
+  function row(ino, nm, isLink) {
+    var d = document.createElement("div");
+    d.style.cssText = "display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12.5px;padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:" + (isLink ? "var(--ku-soft)" : "var(--bg-sunken)");
+    var inoColor = isLink ? "color:var(--ku);font-weight:800" : "color:var(--text-faint)";
+    d.innerHTML = "<span style='width:34px;text-align:right;" + inoColor + "'>" + ino + "</span>" +
+                  "<span style='color:var(--text-faint)'>→</span>" +
+                  "<span style='font-weight:600'>" + nm + "</span>" +
+                  (isLink ? "<span style='margin-left:auto;font-size:10px;color:var(--ku)'>hard link</span>" : "");
+    return d;
+  }
+
+  function add() {
+    if (freed) return;
+    var nm = nextName();
+    names.push(nm);
+    log.textContent += "\nlink() → 디렉터리에 <" + INODE + ", " + nm + "> 추가. ref count = " + names.length + (names.length === 1 ? "  (파일 생성)" : "");
+    render();
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function del() {
+    if (freed || names.length === 0) return;
+    var nm = names.pop();
+    if (names.length === 0) {
+      freed = true;
+      log.textContent += "\nunlink('" + nm + "') → ref count = 0  ❌ inode " + INODE + " + 데이터 블록 해제 → 진짜 삭제!";
+    } else {
+      log.textContent += "\nunlink('" + nm + "') → ref count = " + names.length + "  (다른 이름으로 여전히 접근 가능)";
+    }
+    render();
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function reset() {
+    nameSeq = 0; names = []; freed = false;
+    log.textContent = "초기 상태: echo hello > file 로 파일이 만들어진 직후 (ref count = 1)";
+    nameSeq = 1; names = ["file"]; // 시작 시 file 하나 존재
+    render();
+    log.textContent += "\n현재 디렉터리: <82, file>  ·  ref count = 1";
+  }
+
+  addBtn.onclick = add;
+  delBtn.onclick = del;
+  resetBtn.onclick = reset;
+  reset();
+})();
+</script>
+</body>
+</html>

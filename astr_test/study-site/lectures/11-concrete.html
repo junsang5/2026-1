@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11. 콘크리트: 물성·타설·양생 | 건축시공학</title>
+<link rel="stylesheet" href="../assets/style.css?v=1">
+<script>(function(){try{var t=localStorage.getItem("arch-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="11-concrete">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">BC</span><span>건축시공학 <small>· Lec 11</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../10-11_철근콘크리트라멘조.pdf" target="_blank" title="원본 슬라이드 PDF (10·11강 합본)">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 11 · 철근콘크리트 구조</div>
+        <h1>콘크리트: 물성 · 타설 · 양생</h1>
+        <div class="ko">반죽질기부터 내구성까지 — 굳지 않은 콘크리트와 굳은 콘크리트</div>
+        <div class="meta">
+          <span class="chip">레미콘 · 호칭강도 · 슬럼프</span>
+          <span class="chip">워커빌리티</span>
+          <span class="chip">재료분리 · 블리딩 · 레이턴스</span>
+          <span class="chip">측압 · 이어치기 · 동바리</span>
+          <span class="chip">노출콘크리트</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        콘크리트 = 시멘트 + 물 + 모래 + 자갈. 굳지 않은 상태에선 <span class="term">워커빌리티</span>(작업성)가, 굳은 뒤엔 <strong>강도·내구성</strong>이 핵심이다.
+        반죽이 묽으면 작업은 쉽지만 <span class="term">재료분리</span>·<span class="term">블리딩</span>이 생긴다. 타설은 <strong>측압</strong>과 넘침 때문에
+        <span class="term">이어치기</span>(층별)로 하고, <span class="term">동바리</span>로 받쳐 <span class="term">양생</span>한다. 호칭강도는 <strong>28일 압축강도</strong>(1MPa=10kgf/cm²).
+      </div>
+
+      <ul class="objectives">
+        <li>시멘트·모르타르·콘크리트의 차이와 콘크리트의 구성을 설명할 수 있다.</li>
+        <li>호칭강도(28일 압축강도)와 단위(MPa↔kgf/cm²)를 환산할 수 있다.</li>
+        <li><strong>워커빌리티·슬럼프·굵은골재 최대치수</strong>의 관계와 기준을 안다.</li>
+        <li><strong>재료분리·블리딩·레이턴스·소성수축균열</strong>을 구분하고 대책을 말할 수 있다.</li>
+        <li>내구성 저하 요인(중성화·동결융해·화학작용)과 측압·이어치기·양생기간을 안다.</li>
+      </ul>
+
+      <h2>1. 콘크리트의 구성 <span class="en">What Is Concrete</span></h2>
+      <figure class="diagram">
+        <svg viewBox="0 0 700 120" role="img" aria-label="시멘트풀 → 모르타르 → 콘크리트">
+          <rect x="20" y="40" width="150" height="50" rx="8" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <text x="95" y="62" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">시멘트풀</text>
+          <text x="95" y="80" text-anchor="middle" class="dg-text" font-size="10">시멘트 + 물</text>
+          <text x="185" y="70" class="dg-text" font-size="18">+모래→</text>
+          <rect x="250" y="40" width="150" height="50" rx="8" fill="var(--ku-soft)" stroke="var(--border-strong)"/>
+          <text x="325" y="62" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">모르타르</text>
+          <text x="325" y="80" text-anchor="middle" class="dg-text" font-size="10">+ 잔골재(모래)</text>
+          <text x="415" y="70" class="dg-text" font-size="18">+자갈→</text>
+          <rect x="480" y="35" width="190" height="60" rx="8" fill="var(--ku)" opacity="0.18" stroke="var(--ku)"/>
+          <text x="575" y="60" text-anchor="middle" class="dg-text" font-size="13" font-weight="800">콘크리트</text>
+          <text x="575" y="80" text-anchor="middle" class="dg-text" font-size="10">+ 굵은골재(자갈)</text>
+        </svg>
+        <figcaption>그림 1. 결합재(시멘트풀)가 골재(모래·자갈)를 감싼 구조가 콘크리트. <span class="term">레미콘</span>(ready-mix)으로 공급해 펌프카로 타설한다.</figcaption>
+      </figure>
+
+      <h2>2. 호칭강도 <span class="en">Nominal Strength</span></h2>
+      <p><span class="term">호칭강도</span>는 <strong>타설 후 28일 양생했을 때의 압축강도</strong>다. 단위 환산이 시험에 자주 나온다:
+         <code>1MPa = 10kgf/cm²</code>. 즉 <strong>24MPa</strong>는 1cm²당 <strong>240kg</strong>을 견딘다는 뜻이다(구조용 25MPa 이상 많이 사용).</p>
+      <div class="callout exam"><span class="h">시험 포인트</span> “40MPa는 1cm²당 몇 kg?” → 400kg. 철근의 인장강도(약 4000kg/cm²)는 콘크리트 압축강도(약 240kg/cm²)의 <strong>10배 이상</strong> — 그래서 인장은 철근이 맡는다(9강 RC 역학과 연결).</div>
+
+      <h2>3. 굳지 않은 콘크리트 <span class="en">Fresh Concrete</span></h2>
+      <p>좋은 콘크리트는 <strong>균일하고 밀실</strong>해야 한다. 운반·타설·다지기·마감의 작업성을 <span class="term">워커빌리티</span>라 하고,
+         이는 <strong>굵은골재 최대치수와 슬럼프</strong>로 설정한다. 관련 용어: 반죽질기(consistency)·펌퍼빌리티·성형성·마감성.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">슬럼프 <small>slump</small></div>슬럼프콘으로 측정한 반죽질기. 원추형 콘크리트가 주저앉은 정도. <strong>단위수량↑ → 슬럼프↑</strong> 이지만 재료분리 위험·워커빌리티 저하.</div>
+        <div class="concept"><div class="t">슬럼프플로 <small>slump flow</small></div>고유동 콘크리트가 <strong>옆으로 퍼진 직경</strong>. 고층에 펌프카로 압송하려면 반죽이 묽어야 해 이 값으로 평가.</div>
+      </div>
+
+      <div class="sim" id="ag-sim">
+        <div class="sim-title">굵은골재 최대치수 계산기 (Max Aggregate Size)</div>
+        <div class="sim-sub">세 조건의 <b>최소값</b> 이내로 한다: ① 거푸집 양 측면 최소거리의 1/5 ② 슬래브 두께의 1/3 ③ 철근 순간격의 3/4.</div>
+        <div class="controls">
+          <label class="range-row">거푸집 폭(mm):&nbsp;<input type="number" id="ag-form" value="300" min="50" max="2000" step="10" style="width:80px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)"></label>
+          <label class="range-row">슬래브 두께(mm):&nbsp;<input type="number" id="ag-slab" value="150" min="50" max="600" step="10" style="width:80px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)"></label>
+          <label class="range-row">철근 순간격(mm):&nbsp;<input type="number" id="ag-bar" value="40" min="20" max="300" step="5" style="width:80px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)"></label>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="ag-f">60</div><div class="l">거푸집 1/5</div></div>
+          <div class="stat"><div class="v" id="ag-s">50</div><div class="l">슬래브 1/3</div></div>
+          <div class="stat"><div class="v" id="ag-b">30</div><div class="l">철근 3/4</div></div>
+          <div class="stat"><div class="v" id="ag-max" style="color:var(--ku)">30</div><div class="l">최대치수(최소값)</div></div>
+        </div>
+        <div class="log" id="ag-log">세 값 중 가장 작은 값이 굵은골재 최대치수의 상한입니다.</div>
+      </div>
+      <div class="callout note"><span class="h">왜 최소값?</span> 골재가 너무 크면 철근 사이·좁은 거푸집을 통과하지 못해 <strong>곰보·재료분리</strong>가 생긴다. 세 제약 중 가장 빡빡한 것(최소값)을 넘으면 안 된다. 다만 골재가 클수록 단위수량이 줄어 품질관리에는 유리.</div>
+
+      <h2>4. 성형성이 나쁠 때의 문제 <span class="en">Segregation, Bleeding, Laitance</span></h2>
+      <figure class="diagram">
+        <svg viewBox="0 0 700 150" role="img" aria-label="재료분리, 블리딩, 레이턴스">
+          <rect x="40" y="30" width="160" height="100" fill="var(--bg-sunken)" stroke="var(--border-strong)"/>
+          <text x="120" y="22" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">재료분리</text>
+          <circle cx="80" cy="110" r="9" fill="var(--ku)" opacity="0.5"/><circle cx="120" cy="118" r="11" fill="var(--ku)" opacity="0.5"/><circle cx="160" cy="112" r="8" fill="var(--ku)" opacity="0.5"/>
+          <text x="120" y="60" text-anchor="middle" class="dg-text" font-size="9">물·시멘트 위, 골재 아래로 분리</text>
+
+          <rect x="270" y="30" width="160" height="100" fill="var(--bg-sunken)" stroke="var(--border-strong)"/>
+          <text x="350" y="22" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">블리딩</text>
+          <rect x="270" y="30" width="160" height="16" fill="var(--note)" opacity="0.3"/>
+          <line x1="350" y1="120" x2="350" y2="50" stroke="var(--note)" stroke-width="1.5" marker-end="url(#up)"/>
+          <text x="350" y="100" text-anchor="middle" class="dg-text" font-size="9">물이 떠오름→침하균열</text>
+
+          <rect x="500" y="30" width="160" height="100" fill="var(--bg-sunken)" stroke="var(--border-strong)"/>
+          <text x="580" y="22" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">레이턴스</text>
+          <rect x="500" y="30" width="160" height="8" fill="var(--warn)" opacity="0.6"/>
+          <text x="580" y="70" text-anchor="middle" class="dg-text" font-size="9">표면 얇은 미세물질층</text>
+          <text x="580" y="86" text-anchor="middle" class="dg-text" font-size="9" fill="var(--warn)">→이어치기 전 제거</text>
+          <defs><marker id="up" markerWidth="8" markerHeight="8" refX="4" refY="2" orient="auto"><path d="M0,6 L4,0 L8,6 Z" fill="var(--note)"/></marker></defs>
+        </svg>
+        <figcaption>그림 2. 묽은 콘크리트의 부작용 3종. 블리딩수가 너무 빨리 마르면 표면에 <strong>소성수축균열</strong>도 생긴다(→습윤양생).</figcaption>
+      </figure>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>현상</th><th>무엇</th><th>문제 / 대책</th></tr></thead>
+          <tbody>
+            <tr><td><strong>재료분리</strong></td><td>균질성을 잃고 시멘트·물·골재로 분리</td><td>강도·수밀성↓, 압송관 막힘, 곰보 / 단위수량↓·적당한 골재</td></tr>
+            <tr><td><strong>블리딩</strong></td><td>무거운 재료 침하 → 물이 떠오름</td><td>침하균열 / 단위수량↓</td></tr>
+            <tr><td><strong>레이턴스</strong></td><td>표면에 뜬 미세물질의 얇은 층</td><td>강도·접착력↓ / 이어치기 전 <strong>제거</strong></td></tr>
+            <tr><td><strong>소성수축균열</strong></td><td>건조속도 &gt; 블리딩수 상승속도</td><td>표면 균열 / <strong>습윤양생</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>5. 굳은 콘크리트의 성질 <span class="en">Hardened Concrete</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">압축강도 · 중량</div>28일 압축강도 25MPa 이상 多. 중량 약 2,300kg/m³(철근콘크리트는 약 <strong>2,400kg/m³</strong>).</div>
+        <div class="concept"><div class="t">체적변화(건조수축)</div>분말도 높은 시멘트·흡수 많은 골재·고온저습·작은 단면일수록 <strong>건조수축↑</strong>.</div>
+        <div class="concept"><div class="t">크리프 <small>creep</small></div>지속하중에서 시간이 지나며 변형이 서서히 증가.</div>
+        <div class="concept"><div class="t">내화성 · 수밀성</div>불에 강하나 지나친 고온에선 강도 저하. 수밀성이 낮을수록(흡수·투수) 내구성↓.</div>
+      </div>
+      <div class="callout warn"><span class="h">내구성 저하 4요인</span> ① <strong>중성화</strong>(CO₂로 철근 부식) ② <strong>동결융해</strong>(수분 동결→팽창 균열, 공기연행제로 저항) ③ <strong>화학작용</strong>(해수 황산염·산 침식) ④ <strong>전식</strong>(전류로 철근 산화). 대책: 물-결합재비↓·굵은골재 최대치수↓·다짐 충분·혼화재료.</div>
+
+      <h2>6. 타설과 측압 <span class="en">Placing &amp; Lateral Pressure</span></h2>
+      <p>콘크리트는 <strong>층별로 이어치기</strong> 한다(지하기초 → 지하외벽·1층 슬래브 → 1층 외벽·2층 슬래브 → …). 한 번에 높이 타설하지 않는 이유:</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">측압 <small>lateral pressure</small></div>액체상태 콘크리트는 거푸집 측면을 민다. <strong>높이가 높을수록 하단에 과도한 측압</strong>, 유동화 콘크리트일수록 더 큼.</div>
+        <div class="concept"><div class="t">넘침·하중·품질</div>슬래브에서 넘칠 위험, 타설량↑ 시 균열·수축 위험. <strong>층별 시공으로 하중 분산·품질점검·대처</strong>가 쉬워진다.</div>
+      </div>
+
+      <h2>7. 동바리와 공기 <span class="en">Shoring &amp; Schedule</span></h2>
+      <p><span class="term">동바리</span>는 거푸집과 슬래브를 받치는 가설 지지대다. 시스템동바리(수직재·수평재·대각재·상/하부 잭·멍에) 또는 파이프서포트 + 장선(각파이프) + 멍에(목재) 구성을 쓴다.</p>
+      <div class="callout note"><span class="h">왜 양생 후에도 지지대를 유지하나</span> 콘크리트가 설계강도에 도달하기 전엔 자중·작업하중을 못 버틴다. <strong>보 하단 동바리는 14~21일</strong> 유지. 층당 작업일수 <strong>약 20일</strong>, 전체 <strong>약 4주 + α</strong>(날씨 변수).</div>
+
+      <h2>8. 노출콘크리트 <span class="en">Exposed Concrete</span></h2>
+      <p>마감 없이 콘크리트면을 그대로 보여주는 <span class="term">노출콘크리트</span>는 거푸집의 <strong>긴결재 간격·합판 크기가 곧 디자인</strong>이다.
+         진동기로 충분히 다져 곰보를 막고, 이어치는 부분에 <span class="term">수축줄눈</span>(control joint)을, 높은 벽엔 균열유도줄눈을 둔다(송판널 노출 등 문양도 가능).</p>
+
+      <h2>9. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
+      <div class="callout">
+        <ul>
+          <li>호칭강도는 타설 후 <span class="blank" data-a="28일"></span> 양생 시 압축강도이며, 24MPa는 1cm²당 <span class="blank" data-a="240kg"></span>을 견딘다.</li>
+          <li>굵은골재 최대치수는 거푸집 1/5, 슬래브 1/3, 철근 순간격 3/4 중 <span class="blank" data-a="최소값"></span> 이내로 한다.</li>
+          <li>물이 떠오르는 현상은 <span class="blank" data-a="블리딩"></span>, 표면 미세물질 층은 <span class="blank" data-a="레이턴스"></span> 다.</li>
+          <li>CO₂로 콘크리트가 알칼리성을 잃어 철근이 녹스는 현상을 <span class="blank" data-a="중성화"></span> 라 한다.</li>
+          <li>타설 높이가 높을수록 거푸집 하단에 작용하는 <span class="blank" data-a="측압"></span> 이 커진다.</li>
+        </ul>
+      </div>
+
+      <h2>10. 확인 퀴즈 <span class="en">Quiz</span></h2>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>단위수량을 늘렸을 때 일반적으로 나타나는 현상이 아닌 것은?</div>
+        <button class="opt">슬럼프가 커진다</button>
+        <button class="opt">재료분리 위험이 커진다</button>
+        <button class="opt">워커빌리티(작업성)가 나빠질 수 있다</button>
+        <button class="opt" data-correct="1">압축강도가 높아진다</button>
+        <div class="explain"><span class="h">해설</span> 물이 많아지면 슬럼프는 오르지만 <strong>강도·내구성은 떨어진다</strong>(물-결합재비↑). 재료분리·블리딩도 늘어 워커빌리티가 나빠질 수 있다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>이어치기 전에 반드시 제거해야 하는 표면의 얇은 미세물질 층은?</div>
+        <button class="opt">블리딩</button>
+        <button class="opt" data-correct="1">레이턴스</button>
+        <button class="opt">재료분리</button>
+        <button class="opt">크리프</button>
+        <div class="explain"><span class="h">해설</span> 레이턴스는 블리딩수에 떠오른 미세물질이 굳은 얇은 층으로, 접착력을 떨어뜨려 이어치기 전 제거한다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>거푸집 폭 250mm, 슬래브 두께 120mm, 철근 순간격 40mm일 때 굵은골재 최대치수 상한은?</div>
+        <button class="opt">50mm (거푸집 1/5)</button>
+        <button class="opt">40mm (슬래브 1/3)</button>
+        <button class="opt" data-correct="1">30mm (철근 순간격 3/4)</button>
+        <button class="opt">120mm</button>
+        <div class="explain"><span class="h">해설</span> ① 250/5=50 ② 120/3=40 ③ 40×3/4=30. 셋 중 <strong>최소값 30mm</strong>가 상한이다.</div>
+      </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>콘크리트를 한 번에 높이 타설하지 않고 층별로 이어치는 주된 이유로 옳지 않은 것은?</div>
+        <button class="opt">하단부 측압을 줄이기 위해</button>
+        <button class="opt">슬래브에서 넘치는 것을 막기 위해</button>
+        <button class="opt">하중 분산·품질점검을 위해</button>
+        <button class="opt" data-correct="1">압축강도를 높이기 위해</button>
+        <div class="explain"><span class="h">해설</span> 이어치기는 측압·넘침·하중·품질 관리를 위한 것이지 강도를 직접 높이는 방법이 아니다.</div>
+      </div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>구성</td><td>시멘트풀→모르타르(+모래)→콘크리트(+자갈)</td></tr>
+            <tr><td>호칭강도</td><td>28일 압축강도. 1MPa=10kgf/cm² (24MPa=240kg/cm²)</td></tr>
+            <tr><td>워커빌리티</td><td>굵은골재 최대치수 + 슬럼프로 설정</td></tr>
+            <tr><td>굵은골재 최대치수</td><td>거푸집 1/5·슬래브 1/3·철근 3/4 중 최소값</td></tr>
+            <tr><td>성형 결함</td><td>재료분리·블리딩·레이턴스·소성수축균열</td></tr>
+            <tr><td>내구성</td><td>중성화·동결융해·화학작용·전식. 물-결합재비↓</td></tr>
+            <tr><td>타설</td><td>층별 이어치기(측압·넘침·품질)</td></tr>
+            <tr><td>양생/공기</td><td>보 하단 동바리 14~21일, 층당 ~20일, 전체 ~4주</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: 블리딩과 레이턴스, 소성수축균열이 어떻게 연결되는지 설명하라.</summary>
+        <div class="ans">타설 후 무거운 재료가 가라앉으며 <strong>블리딩</strong>(물이 표면으로 상승)이 일어난다. 이 물에 녹아 떠오른 미세물질이 표면에 얇은 층(<strong>레이턴스</strong>)을 만들어 이어치기 접착을 방해하므로 제거해야 한다. 한편 외기가 고온건조해 <strong>표면 건조속도가 블리딩수 상승속도보다 빠르면</strong>, 표면이 먼저 말라 수축하며 <strong>소성수축균열</strong>이 생긴다 → 습윤양생으로 표면 건조를 늦춘다.
+          <div class="pts"><b>채점 포인트:</b> ① 블리딩 정의 ② 레이턴스=블리딩수 미세물질층·제거 ③ 소성수축균열=건조속도&gt;블리딩 ④ 습윤양생 대책</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=1"></script>
+<script>
+/* ---- 굵은골재 최대치수 계산기 ---- */
+(function(){
+  var f=document.getElementById("ag-form"), s=document.getElementById("ag-slab"), b=document.getElementById("ag-bar");
+  if(!f) return;
+  var ef=document.getElementById("ag-f"), es=document.getElementById("ag-s"), eb=document.getElementById("ag-b"),
+      em=document.getElementById("ag-max"), log=document.getElementById("ag-log");
+  function upd(){
+    var vf=(+f.value)/5, vs=(+s.value)/3, vb=(+b.value)*3/4;
+    ef.textContent=vf.toFixed(1); es.textContent=vs.toFixed(1); eb.textContent=vb.toFixed(1);
+    var m=Math.min(vf,vs,vb);
+    em.textContent=m.toFixed(1);
+    var who=(m===vf)?"거푸집 1/5":(m===vs)?"슬래브 1/3":"철근 순간격 3/4";
+    log.textContent="① "+vf.toFixed(1)+" ② "+vs.toFixed(1)+" ③ "+vb.toFixed(1)+" → 최소값 "+m.toFixed(1)+"mm ("+who+"이 지배).";
+  }
+  [f,s,b].forEach(function(x){x.addEventListener("input",upd);}); upd();
+})();
+</script>
+</body>
+</html>

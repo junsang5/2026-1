@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18. Locks | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="18-locks">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 18</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../18_Locks.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 18 · Concurrency</div>
+        <h1>Locks</h1>
+        <div class="ko">락(상호 배제) — 임계 영역을 원자적으로 만드는 기본 도구</div>
+        <div class="meta">
+          <span class="chip">Race condition</span>
+          <span class="chip">Critical section</span>
+          <span class="chip">Mutual exclusion</span>
+          <span class="chip">Test-And-Set · CAS</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        여러 스레드가 공유 자원을 동시에 건드리면 <strong>경쟁 상태(<span class="term">race condition</span>)</strong>가 생겨 결과가 비결정적으로 망가진다.
+        해결책은 공유 자원을 만지는 코드(<span class="term">critical section</span>)를 <strong>한 번에 한 스레드만</strong> 실행하게 하는 것 — 즉 <strong>상호 배제(<span class="term">mutual exclusion</span>)</strong>다.
+        <span class="term">lock()</span>/<span class="term">unlock()</span>으로 임계 영역을 마치 <strong>하나의 원자적 명령</strong>처럼 실행하게 만드는 것이 락이며, 인터럽트 끄기 → 소프트웨어 알고리즘 → <strong>하드웨어 원자 명령(TAS, CAS, LL/SC, Fetch-And-Add)</strong> → OS 지원(yield, park/unpark, futex) 순으로 발전한다.
+      </div>
+
+      <ul class="objectives">
+        <li>은행 인출·<code>g++</code> 예제로 race condition이 어떻게 발생하는지 어셈블리 수준에서 설명할 수 있다.</li>
+        <li>임계 영역·상호 배제·락의 의미와 락이 만족해야 할 3가지 요구사항(정확성·공정성·성능)을 말할 수 있다.</li>
+        <li>인터럽트 끄기와 소프트웨어 알고리즘(Peterson)이 왜 부족한지, 왜 하드웨어 지원이 필요한지 설명할 수 있다.</li>
+        <li>Test-And-Set, Compare-And-Swap, LL/SC, Fetch-And-Add(ticket lock)로 락을 구현하고 평가할 수 있다.</li>
+        <li>스피닝의 낭비를 줄이는 OS 지원(yield, park/unpark, futex, two-phase lock)을 비교할 수 있다.</li>
+      </ul>
+
+      <h2>1. 동시성 문제 <span class="en">The Concurrency Problem</span></h2>
+      <p>이번 강의의 출발점은 단순하다. <strong>여러 실행 흐름(스레드)이 같은 자원을 동시에 만지면 결과가 깨질 수 있다.</strong>
+         두 가지 고전 예제로 감을 잡자.</p>
+
+      <h3>1.1 고전 예제: 은행 계좌 인출 <span class="en">The Classic Example</span></h3>
+      <p>당신과 친구가 잔액 <strong>$1,000,000</strong>인 계좌를 공유한다. 두 사람이 각자 다른 ATM에서 <strong>동시에 $100,000</strong>을 인출하면 어떻게 될까?</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> <span class="fn">withdraw</span> (account, amount) {
+<span class="ln">2</span>    balance = <span class="fn">get_balance</span> (account);
+<span class="ln">3</span>    balance = balance - amount;
+<span class="ln">4</span>    <span class="fn">put_balance</span> (account, balance);
+<span class="ln">5</span>    <span class="kw">return</span> balance;
+<span class="ln">6</span>}</pre>
+      <p><strong>선점 스케줄링(preemptive scheduling)</strong>을 가정하면 두 스레드의 실행이 다음처럼 <strong>끼어들기(interleaving)</strong> 될 수 있다.
+         한 스레드가 잔액을 읽고($1,000,000) 빼기까지 했는데 아직 <code>put_balance</code>로 <strong>쓰기 전에</strong> 컨텍스트 스위치가 일어나는 것이 문제다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>CPU가 본 실행 순서</th><th>설명</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">balance = get_balance(account); &nbsp; balance = balance - amount;</td><td>스레드 1: 잔액 읽고 차감 → <strong>context switch</strong></td></tr>
+            <tr><td class="mono">balance = get_balance(...); &nbsp; balance = balance - amount; &nbsp; put_balance(...);</td><td>스레드 2: 같은 옛 잔액으로 처음부터 끝까지 실행 → <strong>context switch</strong></td></tr>
+            <tr><td class="mono">put_balance (account, balance);</td><td>스레드 1: 자기가 들고 있던 옛 값으로 <strong>덮어쓰기</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn"><span class="h">결과</span> 두 번 인출했는데 잔액은 한 번만 줄어든다. $1,000,000 → $900,000 (정답은 $800,000). 한 명은 공짜로 $100,000을 가져간 셈. 이것이 바로 잘못된 결과를 만드는 race condition이다.</div>
+
+      <h3>1.2 진짜 예제: <code>g++</code>의 비원자성 <span class="en">The Real Example</span></h3>
+      <p>고급 언어의 <code>g++</code>(전역 변수 1 증가) 한 줄도 사실 <strong>원자적이지 않다</strong>. 변수 <code>g</code>가 메모리 주소 <code>0x1000</code>에 있다고 하면, 컴파일러는 이를 <strong>세 개의 기계 명령</strong>으로 쪼갠다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">extern int</span> g;            <span class="cmt"># 고급 언어</span>
+<span class="ln">2</span><span class="kw">void</span> <span class="fn">inc</span>() { g++; }
+<span class="ln">3</span>
+<span class="ln">4</span>movl 0x1000, %eax       <span class="cmt"># ① 메모리 → 레지스터로 로드</span>
+<span class="ln">5</span>addl $1, %eax           <span class="cmt"># ② 레지스터에서 +1</span>
+<span class="ln">6</span>movl %eax, 0x1000       <span class="cmt"># ③ 레지스터 → 메모리로 저장</span></pre>
+      <p>두 스레드 T1, T2가 이 세 명령 사이에서 끼어들면, 둘 다 같은 옛 값을 로드해 +1 한 뒤 같은 값을 저장한다. <strong>두 번 증가시켰는데 결과는 +1</strong>밖에 안 된다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Thread T1</th><th>Thread T2</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">movl 0x1000, %eax<br>addl $1, %eax</td><td class="muted">— (context switch) —</td></tr>
+            <tr><td class="muted">— (context switch) —</td><td class="mono">movl 0x1000, %eax<br>addl $1, %eax<br>movl %eax, 0x1000</td></tr>
+            <tr><td class="mono">movl %eax, 0x1000</td><td class="muted">T1이 옛 값으로 T2의 결과를 덮어씀</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>1.3 무엇이 공유되는가 <span class="en">Sharing Resources</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">공유되지 않음 <small>지역 변수</small>
+          </div><strong>지역 변수(local variable)</strong>는 각 스레드가 자기 <strong>스택(stack)</strong>에 따로 갖는다. 다른 스레드 스택의 지역 변수 포인터를 <strong>넘기거나·공유하거나·저장하지 말 것</strong>.</div>
+        <div class="concept"><div class="t">공유됨 <small>shared</small></div>
+          <strong>전역 변수(global variable)</strong>는 정적 데이터 영역(static data segment)에 있어 모든 스레드가 접근. <strong>동적 객체(dynamic object)</strong>는 힙(heap)에 있고 포인터를 통해 공유. 프로세스끼리는 <strong>공유 메모리 영역(shared memory, <em>shmem</em>)</strong>으로도 공유한다.</div>
+      </div>
+
+      <h3>1.4 동기화 문제 <span class="en">Synchronization Problem</span></h3>
+      <ul>
+        <li>둘 이상의 동시 스레드가 공유 자원에 접근하면 <strong>race condition</strong>이 생긴다.</li>
+        <li>프로그램 출력이 <strong>비결정적(non-deterministic)</strong>: 같은 입력이라도 <strong>타이밍</strong>에 따라 실행마다 결과가 달라진다.</li>
+        <li>디버깅이 매우 어렵다 — 보기만 하면 사라지는 듯한 버그라 “<strong>하이젠버그(Heisenbug)</strong>”라 불린다.</li>
+        <li>그래서 공유 자원 접근을 통제하는 <strong>동기화(<span class="term">synchronization</span>)</strong> 메커니즘이 필요하다. 동기화는 동시성을 <strong>제한</strong>한다. 스케줄링은 프로그래머가 통제할 수 없으므로 이 통제가 꼭 필요하다.</li>
+      </ul>
+
+      <h3>1.5 커널 안의 동시성 <span class="en">Concurrency in the Kernel</span></h3>
+      <p>동시성은 사용자 프로그램만의 문제가 아니다. 커널 안에서도 여러 실행 흐름이 동시에 돈다.</p>
+      <figure class="diagram">
+        <svg viewBox="0 0 720 320" role="img" aria-label="커널 안의 동시성: 시스템 콜 핸들러, 인터럽트 핸들러, 백그라운드 커널 스레드">
+          <!-- User space band -->
+          <text x="60" y="40" text-anchor="middle" class="dg-text" font-weight="800" font-size="13">User</text>
+          <text x="60" y="56" text-anchor="middle" class="dg-text" font-weight="800" font-size="13">Space</text>
+          <circle cx="200" cy="46" r="20" class="dg-box"/>
+          <circle cx="270" cy="46" r="20" class="dg-box"/>
+          <text x="330" y="52" class="dg-text" font-size="16">…</text>
+          <!-- Kernel band -->
+          <rect x="20" y="90" width="680" height="150" rx="10" fill="var(--note-bg)" stroke="var(--note)" stroke-width="1.5"/>
+          <text x="70" y="170" text-anchor="middle" class="dg-text" font-weight="800" font-size="13">Kernel</text>
+          <text x="240" y="232" text-anchor="middle" fill="var(--note)" font-size="11" font-weight="700">system call handlers</text>
+          <text x="470" y="108" text-anchor="middle" fill="var(--note)" font-size="11" font-weight="700">interrupt handlers</text>
+          <text x="630" y="108" text-anchor="middle" fill="var(--note)" font-size="11" font-weight="700">background kernel threads</text>
+          <!-- wavy lines (threads) -->
+          <path d="M200 120 q10 14 -4 28 q-12 14 4 28 q12 14 -2 26" fill="none" class="dg-line" stroke-width="2"/>
+          <path d="M260 120 q10 14 -4 28 q-12 14 4 28 q12 14 -2 26" fill="none" class="dg-line" stroke-width="2"/>
+          <path d="M282 120 q10 14 -4 28 q-12 14 4 28 q12 14 -2 26" fill="none" class="dg-line" stroke-width="2"/>
+          <path d="M400 120 q10 14 -4 28 q-12 14 4 28 q12 14 -2 26" fill="none" class="dg-line" stroke-width="2"/>
+          <path d="M470 120 q10 14 -4 28 q-12 14 4 28 q12 14 -2 26" fill="none" class="dg-line" stroke-width="2"/>
+          <path d="M540 120 q10 14 -4 28 q-12 14 4 28 q12 14 -2 26" fill="none" class="dg-line" stroke-width="2"/>
+          <path d="M620 120 q10 14 -4 28 q-12 14 4 28 q12 14 -2 26" fill="none" class="dg-line" stroke-width="2"/>
+          <path d="M660 120 q10 14 -4 28 q-12 14 4 28 q12 14 -2 26" fill="none" class="dg-line" stroke-width="2"/>
+          <text x="345" y="180" class="dg-text" font-size="16">…</text>
+          <text x="580" y="180" class="dg-text" font-size="16">…</text>
+          <!-- user->kernel arrows -->
+          <line x1="200" y1="66" x2="200" y2="116" class="dg-line" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#a18)"/>
+          <line x1="270" y1="66" x2="262" y2="116" class="dg-line" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#a18)"/>
+          <!-- Hardware band -->
+          <text x="70" y="295" text-anchor="middle" class="dg-text" font-weight="800" font-size="13">Hardware</text>
+          <rect x="385" y="252" width="22" height="14" class="dg-accent"/>
+          <rect x="455" y="252" width="22" height="14" class="dg-accent"/>
+          <rect x="525" y="252" width="22" height="14" class="dg-accent"/>
+          <text x="396" y="300" text-anchor="middle" class="dg-text" font-size="18">⏱</text>
+          <text x="466" y="300" text-anchor="middle" class="dg-text" font-size="18">⌨</text>
+          <text x="536" y="300" text-anchor="middle" class="dg-text" font-size="18">💽</text>
+          <text x="600" y="296" class="dg-text" font-size="16">…</text>
+          <line x1="396" y1="266" x2="400" y2="186" class="dg-line" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#a18)"/>
+          <line x1="466" y1="266" x2="470" y2="186" class="dg-line" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#a18)"/>
+          <line x1="536" y1="266" x2="540" y2="186" class="dg-line" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#a18)"/>
+          <defs><marker id="a18" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 1. 커널은 시스템 콜 핸들러, 하드웨어가 부르는 인터럽트 핸들러, 백그라운드 커널 스레드가 모두 동시에 도는 동시성의 무대다.</figcaption>
+      </figure>
+
+      <h2>2. 임계 영역과 상호 배제 <span class="en">Critical Section &amp; Mutual Exclusion</span></h2>
+      <p><strong>임계 영역(<span class="term">critical section</span>)</strong>이란 공유 자원(보통 변수나 자료구조)에 접근하는 코드 조각이다. 앞서 본 세 명령이 바로 임계 영역이다.</p>
+      <pre class="code"><span class="ln"></span>movl 0x1000, %eax   <span class="cmt">┐</span>
+<span class="ln"></span>addl $1, %eax       <span class="cmt">├─ Critical section</span>
+<span class="ln"></span>movl %eax, 0x1000   <span class="cmt">┘</span></pre>
+      <p>임계 영역에는 <strong>상호 배제(<span class="term">mutual exclusion</span>)</strong>가 필요하다. 정의를 정확히 외워두자.</p>
+      <ul>
+        <li>한 번에 <strong>오직 한 스레드</strong>만 임계 영역을 실행할 수 있다.</li>
+        <li>임계 영역을 <strong>원자적으로(all-or-nothing)</strong> 실행한다.</li>
+        <li>다른 모든 스레드는 진입 시점에 <strong>대기(wait)</strong>하도록 강제된다.</li>
+        <li>한 스레드가 임계 영역을 떠나면, 다른 스레드가 들어올 수 있다.</li>
+      </ul>
+
+      <h2>3. 락의 기본 아이디어 <span class="en">Locks: The Basic Idea</span></h2>
+      <p>락의 목표: 임계 영역이 마치 <strong>하나의 원자적 명령(a single atomic instruction)</strong>인 것처럼 실행되게 만드는 것. 방법은 임계 영역 <strong>앞뒤로 코드를 두르는</strong> 것이다.</p>
+      <pre class="code"><span class="ln">1</span>lock_t mutex; <span class="cmt">// 전역으로 할당된 락 'mutex'</span>
+<span class="ln">2</span>...
+<span class="ln">3</span><span class="fn">lock</span>(&amp;mutex);
+<span class="ln">4</span>balance = balance + <span class="num">1</span>;   <span class="cmt">// 임계 영역</span>
+<span class="ln">5</span><span class="fn">unlock</span>(&amp;mutex);</pre>
+
+      <h3>3.1 락 변수의 상태 <span class="en">Lock State</span></h3>
+      <p>락 변수는 락의 <strong>상태(state)</strong>를 담는다. 상태는 두 가지뿐이다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Available <small>= unlocked = free = released</small></div>아무 스레드도 락을 잡고 있지 않은 상태.</div>
+        <div class="concept"><div class="t">Acquired <small>= locked = held</small></div>정확히 <strong>한 스레드</strong>가 락을 잡고 있고, 추정컨대 임계 영역 안에 있는 상태.</div>
+      </div>
+
+      <h3>3.2 lock()/unlock()의 의미 <span class="en">Semantics</span></h3>
+      <div class="two-col">
+        <div class="card">
+          <h4><code>lock()</code></h4>
+          <ul>
+            <li>락을 <strong>잡으려고 시도(try to acquire)</strong>한다.</li>
+            <li>아무 스레드도 락을 잡고 있지 않으면, 이 스레드가 락을 <strong>획득(acquire)</strong>한다.</li>
+            <li>임계 영역에 <strong>진입(enter)</strong>한다 → 이 스레드를 락의 <strong>소유자(owner)</strong>라 부른다.</li>
+            <li>소유자가 임계 영역에 있는 동안 다른 스레드는 진입이 <strong>차단(prevented)</strong>된다.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4><code>unlock()</code></h4>
+          <ul>
+            <li>소유자가 <code>unlock()</code>을 부르면 락이 다시 <strong>available(free)</strong> 상태가 된다.</li>
+            <li><code>lock()</code>에서 <strong>대기 중인 스레드를 깨운다(wake up)</strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>3.3 락을 쓰면 무슨 일이? <span class="en">Using Locks</span></h3>
+      <p>락은 초기에 free다. 임계 영역 진입 <strong>전에</strong> <code>lock()</code>, <strong>나온 뒤에</strong> <code>unlock()</code>을 부른다. 핵심은 <strong><code>lock()</code>은 호출자가 락을 잡을 때까지 반환하지 않는다</strong>는 것.</p>
+      <pre class="code"><span class="ln"></span><span class="kw">int</span> <span class="fn">withdraw</span> (account, amount) {
+<span class="ln">A</span>    <span class="fn">lock</span> (lock);                          <span class="cmt">// 진입 전</span>
+<span class="ln">S1</span>    balance = <span class="fn">get_balance</span> (account);   <span class="cmt">┐</span>
+<span class="ln">S2</span>    balance = balance - amount;          <span class="cmt">├ Critical section</span>
+<span class="ln">S3</span>    <span class="fn">put_balance</span> (account, balance);     <span class="cmt">┘</span>
+<span class="ln">R</span>    <span class="fn">unlock</span> (lock);                        <span class="cmt">// 나온 후</span>
+<span class="ln"></span>    <span class="kw">return</span> balance;
+<span class="ln"></span>}</pre>
+      <figure class="diagram">
+        <svg id="anim18d1" viewBox="0 0 680 180" role="img" aria-label="두 스레드의 타임라인: T2가 lock에서 대기하다 T1의 unlock 후 진입">
+          <!-- T1 line -->
+          <text x="10" y="50" class="dg-text" font-size="12" font-weight="700">T1</text>
+          <line id="anim18d1_t1line" x1="60" y1="46" x2="640" y2="46" class="dg-line" stroke-width="3"/>
+          <g class="dg-text" font-size="11" text-anchor="middle">
+            <line id="anim18d1_t1Atick" x1="150" y1="38" x2="150" y2="54" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t1A" x="150" y="32">A</text>
+            <line id="anim18d1_t1S1tick" x1="220" y1="38" x2="220" y2="54" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t1S1" x="220" y="32">S1</text>
+            <line id="anim18d1_t1S2tick" x1="290" y1="38" x2="290" y2="54" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t1S2" x="290" y="32">S2</text>
+            <line id="anim18d1_t1S3tick" x1="360" y1="38" x2="360" y2="54" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t1S3" x="360" y="32">S3</text>
+            <line id="anim18d1_t1Rtick" x1="430" y1="38" x2="430" y2="54" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t1R" x="430" y="32">R</text>
+          </g>
+          <!-- T2 line -->
+          <text x="10" y="130" class="dg-text" font-size="12" font-weight="700">T2</text>
+          <line id="anim18d1_t2line" x1="60" y1="126" x2="640" y2="126" class="dg-line" stroke-width="3"/>
+          <!-- T2 waiting (dashed) from A(~220) to where it acquires (~480) -->
+          <line id="anim18d1_wait" x1="220" y1="126" x2="470" y2="126" stroke="var(--ku)" stroke-width="5" stroke-dasharray="6 5"/>
+          <g class="dg-text" font-size="11" text-anchor="middle">
+            <line id="anim18d1_t2Atick" x1="220" y1="118" x2="220" y2="134" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t2A" x="220" y="150">A</text>
+            <line id="anim18d1_t2S1tick" x1="480" y1="118" x2="480" y2="134" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t2S1" x="480" y="150">S1</text>
+            <line id="anim18d1_t2S2tick" x1="540" y1="118" x2="540" y2="134" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t2S2" x="540" y="150">S2</text>
+            <line id="anim18d1_t2S3tick" x1="595" y1="118" x2="595" y2="134" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t2S3" x="595" y="150">S3</text>
+            <line id="anim18d1_t2Rtick" x1="630" y1="118" x2="630" y2="134" class="dg-line" stroke-width="1.5"/><text id="anim18d1_t2R" x="630" y="150">R</text>
+          </g>
+          <!-- handoff arrow R(T1) -> S1(T2) -->
+          <path id="anim18d1_handoff" d="M430 52 C 450 90, 470 100, 478 120" fill="none" stroke="var(--ku)" stroke-width="2" marker-end="url(#a18b)"/>
+          <defs><marker id="a18b" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="var(--ku)"/></marker></defs>
+        </svg>
+        <figcaption>그림 2. T2는 A(lock 시도) 후 점선 구간 동안 <strong>대기</strong>한다. T1이 R(unlock)을 하면 비로소 T2가 S1부터 임계 영역을 실행한다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim18d1P">▶ 동작 보기</button><button class="btn ghost" id="anim18d1R">↺</button></div>
+      <div class="dg-cap" id="anim18d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim18d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim18d1_t1line","anim18d1_t1Atick","anim18d1_t1A","anim18d1_t1S1tick","anim18d1_t1S1","anim18d1_t1S2tick","anim18d1_t1S2","anim18d1_t1S3tick","anim18d1_t1S3"], cap:"1) T1이 A에서 lock()을 호출해 락을 획득(acquire)하고, S1→S2→S3로 임계 영역(critical section)을 실행한다 — T1이 소유자(owner)."},
+          {ids:["anim18d1_t2line","anim18d1_t2Atick","anim18d1_t2A"], cap:"2) 그 사이 T2가 A에서 lock()을 호출한다 — 하지만 락은 이미 T1이 잡고 있다."},
+          {ids:["anim18d1_wait"], cap:"3) 락이 잡혀 있으므로 T2는 진입하지 못하고 점선 구간 동안 대기(wait)한다 — lock()은 락을 잡을 때까지 반환하지 않는다."},
+          {ids:["anim18d1_t1Rtick","anim18d1_t1R"], cap:"4) T1이 R에서 unlock()을 호출하면 락이 다시 available(free) 상태가 되고, 대기 중인 T2를 깨운다(wake up)."},
+          {ids:["anim18d1_handoff","anim18d1_t2S1tick","anim18d1_t2S1"], cap:"5) 락 소유권이 T2로 넘어가고(handoff), 비로소 T2가 S1에서 임계 영역에 진입(enter)한다."},
+          {ids:["anim18d1_t2S2tick","anim18d1_t2S2","anim18d1_t2S3tick","anim18d1_t2S3","anim18d1_t2Rtick","anim18d1_t2R"], cap:"6) T2가 S2→S3로 임계 영역을 마치고 R에서 unlock()한다 — 한 번에 한 스레드만 실행되는 상호 배제(mutual exclusion)가 지켜진다."}
+        ];
+        var cap=document.getElementById("anim18d1C"), play=document.getElementById("anim18d1P"), rst=document.getElementById("anim18d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>3.4 Pthread 락 — Mutex <span class="en">POSIX Mutex</span></h3>
+      <p>POSIX 라이브러리가 락에 붙인 이름이 <strong>mutex</strong>(스레드 간 mutual exclusion을 제공)다.</p>
+      <pre class="code"><span class="ln">1</span>pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+<span class="ln">2</span>
+<span class="ln">3</span><span class="fn">pthread_mutex_lock</span>(&amp;lock);   <span class="cmt">// wrapper for pthread_mutex_lock()</span>
+<span class="ln">4</span>balance = balance + <span class="num">1</span>;
+<span class="ln">5</span><span class="fn">pthread_mutex_unlock</span>(&amp;lock);</pre>
+
+      <h2>4. 락의 요구사항 <span class="en">Requirements for Locks</span></h2>
+      <p>좋은 락을 평가할 때 세 가지 축으로 본다. 시험에서 단골로 나온다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>축</th><th>세부</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="3"><strong>정확성</strong><br>Correctness</td><td><strong>Mutual exclusion</strong></td><td>한 번에 한 스레드만 임계 영역에.</td></tr>
+            <tr><td><strong>Progress</strong> (deadlock-free)</td><td>여러 스레드가 진입을 원하면, <strong>적어도 하나는</strong> 진행하도록 허용해야 한다.</td></tr>
+            <tr><td><strong>Bounded waiting</strong> (starvation-free)</td><td>대기 중인 각 스레드를 <strong>결국에는</strong> 들여보내야 한다.</td></tr>
+            <tr><td><strong>공정성</strong><br>Fairness</td><td>각 스레드의 기회</td><td>각 스레드가 락 획득에 <strong>공정한 기회</strong>를 얻는다.</td></tr>
+            <tr><td><strong>성능</strong><br>Performance</td><td>시간 오버헤드</td><td>경쟁이 있든 없든 락의 시간 비용이 작아야 한다. 특히 <strong>여러 CPU(multiple CPUs)</strong>에서 중요.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">시험 포인트</span> Progress(= deadlock-free) vs Bounded waiting(= starvation-free)의 차이를 정확히 구분하라. Progress는 "전체 중 누군가는 전진", Bounded waiting은 "기다리는 그 스레드도 결국엔 진입". 둘 다 만족해야 완전한 정확성이다.</div>
+
+      <h2>5. 락 구현 ① 인터럽트 끄기 <span class="en">Controlling Interrupts</span></h2>
+      <p>가장 초기의 해법: 임계 영역 동안 <strong>인터럽트를 끈다</strong>.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">lock</span>() {
+<span class="ln">2</span>    <span class="fn">DisableInterrupts</span>();
+<span class="ln">3</span>}
+<span class="ln">4</span><span class="kw">void</span> <span class="fn">unlock</span>() {
+<span class="ln">5</span>    <span class="fn">EnableInterrupts</span>();
+<span class="ln">6</span>}</pre>
+      <ul>
+        <li>상호 배제 제공을 위해 쓰인 가장 이른 해법 중 하나. <strong>단일 프로세서(single-processor)</strong>용으로 고안됨.</li>
+        <li>인터럽트를 끄면 컨텍스트 스위치를 일으킬 수 있는 <strong>외부 이벤트(예: 타이머)</strong>가 차단된다 → 임계 영역 코드가 인터럽트되지 않는다.</li>
+        <li>락에 연결된 <strong>상태(state)가 전혀 없다</strong> — 그냥 인터럽트만 켜고 끈다.</li>
+      </ul>
+      <div class="callout warn"><span class="h">문제점 (시험 단골)</span>
+        <strong>① 응용을 너무 신뢰한다</strong> — 욕심 많거나 악의적인 프로그램이 인터럽트를 끈 채 CPU를 <strong>독점</strong>할 수 있다. 그래서 커널 내부에서 <strong>제한적으로만</strong> 쓴다.
+        <strong>② 멀티프로세서(multiprocessors)에서 동작하지 않는다</strong> — 한 CPU의 인터럽트를 꺼도 다른 CPU의 스레드가 임계 영역에 들어올 수 있다.
+        <strong>③ 현대 CPU에서 인터럽트 마스킹/언마스킹 명령은 느리게</strong> 실행될 수 있다.</div>
+
+      <h2>6. 락 구현 ② 소프트웨어 알고리즘 <span class="en">Software-Only Algorithms</span></h2>
+      <p>하드웨어 도움 없이 <strong>로드/스토어만</strong>으로 락을 만들어 보자. 역사적으로 Dekker(1962), Peterson(1981), 두 개 이상 프로세스용 Lamport의 Bakery 알고리즘(1974)이 있다.</p>
+
+      <h3>6.1 실패한 첫 시도: 단순 flag <span class="en">A Failed Attempt</span></h3>
+      <p>락을 잡았는지를 나타내는 <em>flag</em> 하나만 쓰는 방법. 결론부터 말하면 <strong>틀렸다</strong>.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">typedef struct</span> __lock_t { <span class="kw">int</span> flag; } lock_t;
+<span class="ln">2</span>
+<span class="ln">3</span><span class="kw">void</span> <span class="fn">init</span>(lock_t *mutex) {
+<span class="ln">4</span>    <span class="cmt">// 0 → 락 available, 1 → held</span>
+<span class="ln">5</span>    mutex-&gt;flag = <span class="num">0</span>;
+<span class="ln">6</span>}
+<span class="ln">7</span>
+<span class="ln">8</span><span class="kw">void</span> <span class="fn">lock</span>(lock_t *mutex) {
+<span class="ln">9</span>    <span class="kw">while</span> (mutex-&gt;flag == <span class="num">1</span>)   <span class="cmt">// TEST the flag</span>
+<span class="ln">10</span>        ;                       <span class="cmt">// spin-wait (do nothing) → spinlock</span>
+<span class="ln">11</span>    mutex-&gt;flag = <span class="num">1</span>;            <span class="cmt">// now SET it!</span>
+<span class="ln">12</span>}
+<span class="ln">13</span>
+<span class="ln">14</span><span class="kw">void</span> <span class="fn">unlock</span>(lock_t *mutex) {
+<span class="ln">15</span>    mutex-&gt;flag = <span class="num">0</span>;
+<span class="ln">16</span>}</pre>
+      <p><strong>문제 1: 상호 배제 실패.</strong> <code>flag==0</code>인 상태에서 다음 인터리빙이 가능하다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Thread 1</th><th>Thread 2</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">call lock()<br>while (flag == 1) → 거짓, 통과<br><em>interrupt: switch to T2</em></td><td></td></tr>
+            <tr><td></td><td class="mono">call lock()<br>while (flag == 1) → 거짓, 통과<br>flag = 1;<br><em>interrupt: switch to T1</em></td></tr>
+            <tr><td class="mono">flag = 1;  <em>// flag를 1로 또 설정!</em></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>둘 다 <code>while</code> 검사를 통과한 뒤 둘 다 <code>flag=1</code>을 해버려 <strong>둘 다 임계 영역에 진입</strong>한다. <strong>"테스트"와 "세트"가 분리</strong>되어 있어 그 사이에 끼어들 수 있는 것이 근본 원인이다.</p>
+      <p><strong>문제 2: 스핀 대기(spin-waiting / busy-waiting)가 CPU 시간을 낭비</strong>한다(이건 뒤에서 다룬다).</p>
+
+      <h3>6.2 두 번째 시도: 두 개의 flag <span class="en">Second Attempt</span></h3>
+      <p>각 스레드의 의도를 따로 표시(<code>flag[2]</code>). 단, <strong>각 로드/스토어는 원자적</strong>이라고 가정한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> flag[<span class="num">2</span>];
+<span class="ln">2</span><span class="kw">void</span> <span class="fn">init</span>() { flag[<span class="num">0</span>] = flag[<span class="num">1</span>] = <span class="num">0</span>; }  <span class="cmt">// 1 → 락을 원함</span>
+<span class="ln">3</span><span class="kw">void</span> <span class="fn">lock</span>() {
+<span class="ln">4</span>    <span class="kw">int</span> other = <span class="num">1</span> - self;          <span class="cmt">// self: 호출자 ID(0 or 1)</span>
+<span class="ln">5</span>    flag[self] = <span class="num">1</span>;
+<span class="ln">6</span>    <span class="kw">while</span> (flag[other] == <span class="num">1</span>);    <span class="cmt">// spin-wait</span>
+<span class="ln">7</span>}
+<span class="ln">8</span><span class="kw">void</span> <span class="fn">unlock</span>() { flag[self] = <span class="num">0</span>; }  <span class="cmt">// 의도 취소</span></pre>
+      <div class="callout warn"><span class="h">진행(progress) 보장 실패</span> 둘 다 <code>flag[self]=1</code>을 한 직후 서로의 <code>flag[other]==1</code>을 보고 둘 다 영원히 스핀한다. → <strong>교착(deadlock)</strong>. 상호 배제는 되지만 progress가 깨진다.</div>
+
+      <h3>6.3 Peterson의 알고리즘 <span class="en">Peterson&#39;s Algorithm</span></h3>
+      <p><strong>두 프로세스</strong>에 대한 임계 영역 문제를 해결한다. 핵심은 <code>turn</code> 변수를 추가해 "양보(turn = other)"하는 것.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> flag[<span class="num">2</span>];
+<span class="ln">2</span><span class="kw">int</span> turn;
+<span class="ln">3</span><span class="kw">void</span> <span class="fn">init</span>() {
+<span class="ln">4</span>    flag[<span class="num">0</span>] = flag[<span class="num">1</span>] = <span class="num">0</span>;       <span class="cmt">// 1 → 락을 원함</span>
+<span class="ln">5</span>    turn = <span class="num">0</span>;                       <span class="cmt">// 누구 차례? (thread 0 or 1)</span>
+<span class="ln">6</span>}
+<span class="ln">7</span><span class="kw">void</span> <span class="fn">lock</span>() {
+<span class="ln">8</span>    <span class="kw">int</span> other = <span class="num">1</span> - self;
+<span class="ln">9</span>    flag[self] = <span class="num">1</span>;
+<span class="ln">10</span>    turn = other;                  <span class="cmt">// 상대에게 차례를 양보</span>
+<span class="ln">11</span>    <span class="kw">while</span> ((flag[other] == <span class="num">1</span>) &amp;&amp; (turn == other)); <span class="cmt">// spin-wait</span>
+<span class="ln">12</span>}
+<span class="ln">13</span><span class="kw">void</span> <span class="fn">unlock</span>() { flag[self] = <span class="num">0</span>; }</pre>
+      <p>왜 동작하는가? Thread 0이 임계 영역에 들어가려면 <code>while (flag[1]==true &amp;&amp; turn==1)</code>이 거짓이어야 한다. 세 경우를 따져보자.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>경우</th><th>상태</th><th>Thread 0 진입?</th></tr></thead>
+          <tbody>
+            <tr><td>Case 1</td><td class="mono">flag[0]=true, flag[1]=false, turn=1</td><td>진입 ✅ (상대가 원치 않음)</td></tr>
+            <tr><td>Case 2</td><td class="mono">flag[0]=true, flag[1]=true, turn=1</td><td>대기 — turn이 1(상대 차례)</td></tr>
+            <tr><td>Case 3</td><td class="mono">flag[0]=true, flag[1]=true, turn=0</td><td>진입 ✅ (turn이 0, 내 차례)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>둘 다 원할 때(flag 모두 true)는 <code>turn</code>이 단 하나의 값만 갖기 때문에 <strong>정확히 한 명만</strong> 통과한다. → 상호 배제 + progress 모두 만족.</p>
+
+      <h3>6.4 왜 하드웨어 지원이 필요한가 <span class="en">Why Hardware Support?</span></h3>
+      <p>Peterson은 깔끔하지만 현실의 가정이 깨진다.</p>
+      <ul>
+        <li>현대 아키텍처는 매우 복잡해 소프트웨어 방식이 전제하는 가정이 성립하지 않는다.</li>
+        <li>Peterson은 <strong>로드/스토어가 원자적</strong>이라 가정 — 하지만 일부 아키텍처(예: SPARC)에서는 원자적이지 않다.</li>
+        <li>또한 명령들이 <strong>재정렬(reorder)</strong>될 수 있다.</li>
+        <li>우리는 <strong>두 스레드 경우만</strong> 다루는 게 아니다 — <strong>멀티스레드</strong>로 일반화해야 한다.</li>
+      </ul>
+      <div class="callout tip"><span class="h">결론</span> 그래서 <strong>하드웨어가 지원하는 원자 명령(atomic instructions)</strong>이 필요하다. 대표가 <em>test-and-set</em>(= atomic exchange)이다.</div>
+
+      <h2>7. 락 구현 ③ 하드웨어 원자 명령 <span class="en">Hardware Atomic Instructions</span></h2>
+
+      <h3>7.1 Test-And-Set (Atomic Exchange) <span class="en">TAS</span></h3>
+      <p>단순한 락 생성을 지원하는 명령. 아래는 그 동작을 C로 표현한 것 — 실제로는 이 전체가 <strong>하드웨어에서 원자적으로</strong> 수행된다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> <span class="fn">TestAndSet</span>(<span class="kw">int</span> *ptr, <span class="kw">int</span> new) {
+<span class="ln">2</span>    <span class="kw">int</span> old = *ptr;     <span class="cmt">// fetch old value at ptr</span>
+<span class="ln">3</span>    *ptr = new;         <span class="cmt">// store 'new' into ptr</span>
+<span class="ln">4</span>    <span class="kw">return</span> old;         <span class="cmt">// return the old value</span>
+<span class="ln">5</span>}</pre>
+      <ul>
+        <li><strong>return</strong>: <code>ptr</code>이 가리키던 <strong>옛 값</strong>을 돌려준다(테스트).</li>
+        <li><strong>동시에 update</strong>: 그 값을 <code>new</code>로 설정(세트).</li>
+        <li>이 일련의 연산을 <strong>원자적으로</strong> 수행한다 — 하드웨어로 구현됨.</li>
+      </ul>
+      <p>이것이 6.1의 "테스트와 세트가 분리되는" 문제를 해결한다. 테스트와 세트가 <strong>쪼갤 수 없는 한 덩어리</strong>이기 때문이다.</p>
+
+      <h3>7.2 TAS로 만든 간단한 스핀 락 <span class="en">A Simple Spin Lock</span></h3>
+      <pre class="code"><span class="ln">1</span><span class="kw">typedef struct</span> __lock_t {
+<span class="ln">2</span>    <span class="kw">int</span> flag;
+<span class="ln">3</span>} lock_t;
+<span class="ln">4</span>
+<span class="ln">5</span><span class="kw">void</span> <span class="fn">init</span>(lock_t *lock) {
+<span class="ln">6</span>    <span class="cmt">// 0 → available, 1 → held</span>
+<span class="ln">7</span>    lock-&gt;flag = <span class="num">0</span>;
+<span class="ln">8</span>}
+<span class="ln">9</span>
+<span class="ln">10</span><span class="kw">void</span> <span class="fn">lock</span>(lock_t *lock) {
+<span class="ln">11</span>    <span class="kw">while</span> (<span class="fn">TestAndSet</span>(&amp;lock-&gt;flag, <span class="num">1</span>) == <span class="num">1</span>)
+<span class="ln">12</span>        ;               <span class="cmt">// spin-wait</span>
+<span class="ln">13</span>}
+<span class="ln">14</span>
+<span class="ln">15</span><span class="kw">void</span> <span class="fn">unlock</span>(lock_t *lock) {
+<span class="ln">16</span>    lock-&gt;flag = <span class="num">0</span>;
+<span class="ln">17</span>}</pre>
+      <p>락이 free(0)면 <code>TestAndSet</code>이 옛 값 0을 반환하면서 동시에 1로 세팅 → <code>while</code> 종료, 락 획득. 이미 held(1)면 옛 값 1을 반환하며 계속 1을 쓰므로 계속 스핀한다.</p>
+      <div class="callout note"><span class="h">중요</span> 이 스핀 락이 <strong>단일 프로세서</strong>에서 올바로 동작하려면 <strong>선점형 스케줄러(preemptive scheduler)</strong>가 필요하다. 그래야 스핀 중인 스레드를 강제로 내보내 락 소유자가 실행될 기회를 얻는다(아니면 영원히 스핀).</div>
+
+      <h3>7.3 스핀 락 평가 <span class="en">Evaluating Spin Locks</span></h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>축</th><th>판정</th><th>이유</th></tr></thead>
+          <tbody>
+            <tr><td>Correctness</td><td class="c">✅ Yes</td><td>오직 한 스레드만 임계 영역에 들어가게 한다.</td></tr>
+            <tr><td>Fairness</td><td class="c">❌ No</td><td>공정성 보장이 전혀 없다. 어떤 스레드는 영영 불공정하게 락을 잡을 수 있다.</td></tr>
+            <tr><td>Performance</td><td class="c">⚠️ 경우에 따라</td><td>단일 CPU에서는 성능 오버헤드가 꽤 <em>고통스럽다</em>. 스레드 수 ≈ CPU 수면 스핀 락도 <em>꽤 잘</em> 동작한다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>7.4 Compare-And-Swap <span class="en">CAS</span></h3>
+      <p>주소(<code>ptr</code>)의 값이 <code>expected</code>와 같은지 검사한다. 같으면 <code>new</code>로 갱신하고, <strong>어느 경우든</strong> 그 주소의 실제 값을 반환한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> <span class="fn">CompareAndSwap</span>(<span class="kw">int</span> *ptr, <span class="kw">int</span> expected, <span class="kw">int</span> new) {
+<span class="ln">2</span>    <span class="kw">int</span> actual = *ptr;
+<span class="ln">3</span>    <span class="kw">if</span> (actual == expected)
+<span class="ln">4</span>        *ptr = new;
+<span class="ln">5</span>    <span class="kw">return</span> actual;
+<span class="ln">6</span>}</pre>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">lock</span>(lock_t *lock) {
+<span class="ln">2</span>    <span class="kw">while</span> (<span class="fn">CompareAndSwap</span>(&amp;lock-&gt;flag, <span class="num">0</span>, <span class="num">1</span>) == <span class="num">1</span>)
+<span class="ln">3</span>        ;  <span class="cmt">// spin</span>
+<span class="ln">4</span>}</pre>
+      <p>flag가 0이면(expected=0과 일치) 1로 바꾸고 옛 값 0을 반환 → 획득. 1이면 그대로 두고 1을 반환 → 스핀. TAS와 같은 효과지만 CAS는 더 강력해서 <strong>lock-free 자료구조</strong> 같은 데도 쓰인다.</p>
+
+      <h3>7.5 Load-Linked / Store-Conditional <span class="en">LL/SC</span></h3>
+      <p>RISC 계열(MIPS, ARM, RISC-V 등)에서 쓰는 한 쌍의 명령.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> <span class="fn">LoadLinked</span>(<span class="kw">int</span> *ptr) {
+<span class="ln">2</span>    <span class="kw">return</span> *ptr;
+<span class="ln">3</span>}
+<span class="ln">4</span>
+<span class="ln">5</span><span class="kw">int</span> <span class="fn">StoreConditional</span>(<span class="kw">int</span> *ptr, <span class="kw">int</span> value) {
+<span class="ln">6</span>    <span class="kw">if</span> (LL 이후 *ptr를 아무도 바꾸지 않았다면) {
+<span class="ln">7</span>        *ptr = value;
+<span class="ln">8</span>        <span class="kw">return</span> <span class="num">1</span>;  <span class="cmt">// success!</span>
+<span class="ln">9</span>    } <span class="kw">else</span> {
+<span class="ln">10</span>        <span class="kw">return</span> <span class="num">0</span>;  <span class="cmt">// failed to update</span>
+<span class="ln">11</span>    }
+<span class="ln">12</span>}</pre>
+      <ul>
+        <li><strong>Load-Linked</strong>: 메모리에서 값을 읽어 레지스터에 둔다. CPU가 이 메모리 위치의 <strong>변경을 감시</strong>한다.</li>
+        <li><strong>Store-Conditional</strong>: LL 이후 그 주소에 <strong>끼어든 스토어가 없을 때만</strong> 성공한다. 성공하면 1 반환 + 값 갱신, 실패하면 갱신 안 하고 0 반환.</li>
+      </ul>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">lock</span>(lock_t *lock) {
+<span class="ln">2</span>    <span class="kw">while</span> (<span class="num">1</span>) {
+<span class="ln">3</span>        <span class="kw">while</span> (<span class="fn">LoadLinked</span>(&amp;lock-&gt;flag) == <span class="num">1</span>)
+<span class="ln">4</span>            ;  <span class="cmt">// 0이 될 때까지 스핀</span>
+<span class="ln">5</span>        <span class="kw">if</span> (<span class="fn">StoreConditional</span>(&amp;lock-&gt;flag, <span class="num">1</span>) == <span class="num">1</span>)
+<span class="ln">6</span>            <span class="kw">return</span>;  <span class="cmt">// 1로 세트 성공 → 완료, 아니면 처음부터 재시도</span>
+<span class="ln">7</span>    }
+<span class="ln">8</span>}
+<span class="ln">9</span><span class="kw">void</span> <span class="fn">unlock</span>(lock_t *lock) {
+<span class="ln">10</span>    lock-&gt;flag = <span class="num">0</span>;
+<span class="ln">11</span>}</pre>
+      <p>더 간결한 형태도 가능하다(논리는 동일, 단락 평가 활용).</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">lock</span>(lock_t *lock) {
+<span class="ln">2</span>    <span class="kw">while</span> (<span class="fn">LoadLinked</span>(&amp;lock-&gt;flag) || !<span class="fn">StoreConditional</span>(&amp;lock-&gt;flag, <span class="num">1</span>))
+<span class="ln">3</span>        ;  <span class="cmt">// spin</span>
+<span class="ln">4</span>}</pre>
+
+      <h3>7.6 Fetch-And-Add 와 Ticket Lock <span class="en">Fetch-And-Add</span></h3>
+      <p>특정 주소의 값을 <strong>원자적으로 1 증가</strong>시키면서 <strong>옛 값을 반환</strong>한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> <span class="fn">FetchAndAdd</span>(<span class="kw">int</span> *ptr) {
+<span class="ln">2</span>    <span class="kw">int</span> old = *ptr;
+<span class="ln">3</span>    *ptr = old + <span class="num">1</span>;
+<span class="ln">4</span>    <span class="kw">return</span> old;
+<span class="ln">5</span>}</pre>
+      <p>이걸로 <strong>티켓 락(ticket lock)</strong>을 만든다. 번호표를 뽑고(<code>ticket</code>), 자기 차례(<code>turn</code>)가 올 때까지 기다린다. 도착 순서대로 락을 얻으므로 <strong>공정성(fairness)</strong>을 보장한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">typedef struct</span> __lock_t {
+<span class="ln">2</span>    <span class="kw">int</span> ticket;
+<span class="ln">3</span>    <span class="kw">int</span> turn;
+<span class="ln">4</span>} lock_t;
+<span class="ln">5</span>
+<span class="ln">6</span><span class="kw">void</span> <span class="fn">lock_init</span>(lock_t *lock) {
+<span class="ln">7</span>    lock-&gt;ticket = <span class="num">0</span>;
+<span class="ln">8</span>    lock-&gt;turn = <span class="num">0</span>;
+<span class="ln">9</span>}
+<span class="ln">10</span>
+<span class="ln">11</span><span class="kw">void</span> <span class="fn">lock</span>(lock_t *lock) {
+<span class="ln">12</span>    <span class="kw">int</span> myturn = <span class="fn">FetchAndAdd</span>(&amp;lock-&gt;ticket);  <span class="cmt">// 번호표 뽑기</span>
+<span class="ln">13</span>    <span class="kw">while</span> (lock-&gt;turn != myturn)
+<span class="ln">14</span>        ;  <span class="cmt">// 내 차례까지 스핀</span>
+<span class="ln">15</span>}
+<span class="ln">16</span><span class="kw">void</span> <span class="fn">unlock</span>(lock_t *lock) {
+<span class="ln">17</span>    <span class="fn">FetchAndAdd</span>(&amp;lock-&gt;turn);  <span class="cmt">// 다음 번호 호출</span>
+<span class="ln">18</span>}</pre>
+      <div class="callout exam"><span class="h">시험 포인트</span> 기본 TAS/CAS 스핀 락은 fairness가 없지만, <strong>fetch-and-add 기반 ticket lock은 도착 순서를 보장해 fairness를 제공</strong>한다. "어떤 락이 굶주림(starvation)을 막느냐"를 물으면 ticket lock을 떠올려라.</div>
+
+      <h2>8. 인터랙티브: TAS가 왜 안전한가 <span class="en">Interactive</span></h2>
+      <p>6.1의 단순 flag 락과 7.2의 TAS 락을 <strong>같은 끼어들기 시나리오</strong>로 나란히 돌려보자.
+         단순 flag는 "test → (끼어들기) → set"이 쪼개져 둘 다 임계 영역에 들어가지만, TAS는 test와 set이 한 덩어리라 막아낸다. "다음 단계"를 눌러 두 스레드의 명령을 번갈아 실행해 보라.</p>
+
+      <div class="sim" id="tas-sim">
+        <div class="sim-title">Test-And-Set vs Naive Flag — Interleaving Demo</div>
+        <div class="sim-sub">두 스레드가 동시에 <code>lock()</code>을 시도한다. 같은 빨간 인터리빙(T1이 검사 후 끼어들기)에서 결과가 어떻게 갈리는지 보라.</div>
+        <div class="controls">
+          <button class="btn" id="tas-mode-tas">🛡️ TAS 락</button>
+          <button class="btn ghost" id="tas-mode-naive">⚠️ 단순 flag 락</button>
+        </div>
+        <div id="tas-board" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0">
+          <div style="border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--bg-sunken)">
+            <div style="font-weight:700;color:var(--note);margin-bottom:6px;font-size:13px">Thread 1</div>
+            <div id="tas-t1" style="font-family:var(--mono);font-size:12px;line-height:1.9"></div>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:10px;padding:10px;background:var(--bg-sunken)">
+            <div style="font-weight:700;color:var(--ku);margin-bottom:6px;font-size:13px">Thread 2</div>
+            <div id="tas-t2" style="font-family:var(--mono);font-size:12px;line-height:1.9"></div>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="tas-flag">0</div><div class="l">flag (메모리)</div></div>
+          <div class="stat"><div class="v" id="tas-incs" style="color:var(--note)">0</div><div class="l">임계영역 진입 스레드 수</div></div>
+          <div class="stat"><div class="v" id="tas-verdict" style="font-size:16px">대기</div><div class="l">상호 배제</div></div>
+        </div>
+        <div class="controls">
+          <button class="btn" id="tas-step">▶ 다음 단계</button>
+          <button class="btn ghost" id="tas-auto">⏩ 자동 실행</button>
+          <button class="btn ghost" id="tas-reset">↺ 초기화</button>
+        </div>
+        <div class="log" id="tas-log"></div>
+      </div>
+      <div class="callout tip"><span class="h">관찰</span> 단순 flag 모드에서는 두 스레드가 모두 "임계 영역 진입"에 도달해(진입 수 = 2) 상호 배제가 <strong>깨진다</strong>. TAS 모드에서는 먼저 TestAndSet에 성공한 스레드만 진입하고, 다른 스레드는 옛 값 1을 받아 계속 스핀하므로 진입 수가 <strong>항상 1</strong>을 유지한다.</div>
+
+      <h2>9. 스피닝을 줄이자 — OS 지원 <span class="en">Reducing Spinning</span></h2>
+
+      <h3>9.1 너무 많은 스피닝 <span class="en">So Much Spinning</span></h3>
+      <ul>
+        <li>하드웨어 기반 스핀 락은 <strong>단순하고 잘 동작</strong>한다.</li>
+        <li>하지만 어떤 경우엔 매우 <strong>비효율적</strong>이다 — 스핀에 걸린 스레드는 그저 값만 검사하며 <strong>타임 슬라이스 전체를 낭비</strong>한다.</li>
+      </ul>
+      <div class="takeaway"><span class="ico">🎯</span><div><strong>핵심 질문:</strong> 스피닝을 어떻게 피할까? → 하드웨어만으로는 부족하고 <strong>OS 지원(OS Support)</strong>도 필요하다.</div></div>
+
+      <h3>9.2 간단한 접근: 그냥 양보(Yield) <span class="en">Just Yield</span></h3>
+      <p>스핀할 상황이면 <strong>CPU를 다른 스레드에게 양보</strong>한다. OS 시스템 콜이 호출자를 <strong>running 상태 → ready 상태</strong>로 옮긴다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">init</span>() {
+<span class="ln">2</span>    flag = <span class="num">0</span>;
+<span class="ln">3</span>}
+<span class="ln">4</span>
+<span class="ln">5</span><span class="kw">void</span> <span class="fn">lock</span>() {
+<span class="ln">6</span>    <span class="kw">while</span> (<span class="fn">TestAndSet</span>(&amp;flag, <span class="num">1</span>) == <span class="num">1</span>)
+<span class="ln">7</span>        <span class="fn">yield</span>();  <span class="cmt">// give up the CPU</span>
+<span class="ln">8</span>}
+<span class="ln">9</span>
+<span class="ln">10</span><span class="kw">void</span> <span class="fn">unlock</span>() {
+<span class="ln">11</span>    flag = <span class="num">0</span>;
+<span class="ln">12</span>}</pre>
+      <ul>
+        <li><strong>컨텍스트 스위치 비용이 상당</strong>할 수 있다.</li>
+        <li><strong>기아(starvation) 문제</strong>가 여전히 존재 — 한 스레드가 끝없는 yield 루프에 갇히는 동안 다른 스레드들이 임계 영역을 반복해서 드나들 수 있다.</li>
+      </ul>
+
+      <h3>9.3 큐로 잠재우기 (Sleeping) <span class="en">Using Queues: park/unpark</span></h3>
+      <p>스핀 대신 <strong>대기 스레드를 큐(queue)에 넣고 재운다</strong>. 두 시스템 콜을 사용한다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">park() <small>잠들기</small></div>호출한 스레드를 sleep 상태로 만든다.</div>
+        <div class="concept"><div class="t">unpark(threadID) <small>깨우기</small></div><code>threadID</code>로 지정된 특정 스레드를 깨운다.</div>
+      </div>
+      <p>이렇게 자고 깨는 락을 <strong>뮤텍스 락(mutex lock)</strong> 또는 <strong>블로킹 락(blocking lock)</strong>이라 부른다. (스핀 락과 대비!)</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">typedef struct</span> __lock_t { <span class="kw">int</span> flag; <span class="kw">int</span> guard; queue_t *q; } lock_t;
+<span class="ln">2</span>
+<span class="ln">3</span><span class="kw">void</span> <span class="fn">lock_init</span>(lock_t *m) {
+<span class="ln">4</span>    m-&gt;flag = <span class="num">0</span>;
+<span class="ln">5</span>    m-&gt;guard = <span class="num">0</span>;
+<span class="ln">6</span>    <span class="fn">queue_init</span>(m-&gt;q);
+<span class="ln">7</span>}
+<span class="ln">8</span>
+<span class="ln">9</span><span class="kw">void</span> <span class="fn">lock</span>(lock_t *m) {
+<span class="ln">10</span>    <span class="kw">while</span> (<span class="fn">TestAndSet</span>(&amp;m-&gt;guard, <span class="num">1</span>) == <span class="num">1</span>)
+<span class="ln">11</span>        ;  <span class="cmt">// guard 락을 스핀으로 획득 (짧게만 스핀)</span>
+<span class="ln">12</span>    <span class="kw">if</span> (m-&gt;flag == <span class="num">0</span>) {
+<span class="ln">13</span>        m-&gt;flag = <span class="num">1</span>;       <span class="cmt">// 락 획득</span>
+<span class="ln">14</span>        m-&gt;guard = <span class="num">0</span>;
+<span class="ln">15</span>    } <span class="kw">else</span> {
+<span class="ln">16</span>        <span class="fn">queue_add</span>(m-&gt;q, <span class="fn">gettid</span>());
+<span class="ln">17</span>        m-&gt;guard = <span class="num">0</span>;
+<span class="ln">18</span>        <span class="fn">park</span>();          <span class="cmt">// 잠든다</span>
+<span class="ln">19</span>    }
+<span class="ln">20</span>}</pre>
+      <pre class="code"><span class="ln">22</span><span class="kw">void</span> <span class="fn">unlock</span>(lock_t *m) {
+<span class="ln">23</span>    <span class="kw">while</span> (<span class="fn">TestAndSet</span>(&amp;m-&gt;guard, <span class="num">1</span>) == <span class="num">1</span>)
+<span class="ln">24</span>        ;  <span class="cmt">// guard 락 획득</span>
+<span class="ln">25</span>    <span class="kw">if</span> (<span class="fn">queue_empty</span>(m-&gt;q))
+<span class="ln">26</span>        m-&gt;flag = <span class="num">0</span>;   <span class="cmt">// 아무도 안 기다림 → 락 해제</span>
+<span class="ln">27</span>    <span class="kw">else</span>
+<span class="ln">28</span>        <span class="fn">unpark</span>(<span class="fn">queue_remove</span>(m-&gt;q));  <span class="cmt">// 다음 스레드에게 락을 넘김!</span>
+<span class="ln">29</span>    m-&gt;guard = <span class="num">0</span>;
+<span class="ln">30</span>}</pre>
+      <div class="callout note"><span class="h">guard의 역할</span> <code>guard</code>는 큐 조작·flag 검사라는 <strong>짧은 임계 영역</strong>만 보호하는 보조 스핀 락이다. 그래서 스핀은 아주 잠깐만 일어난다. unlock에서 대기자가 있으면 <code>flag</code>를 0으로 되돌리지 <strong>않고</strong> 그대로 둔 채 다음 스레드에게 락을 직접 넘긴다(소유권 양도).</div>
+
+      <h3>9.4 Wakeup/Waiting Race <span class="en">park 직전 unpark 문제</span></h3>
+      <p>미묘한 경쟁이 하나 있다. <strong>스레드 A가 락을 해제(unpark)하는 순간이 스레드 B의 <code>park()</code> 호출 직전</strong>이라면, B는 깨움을 놓치고 <strong>영원히 잠들(sleep forever)</strong> 수 있다.</p>
+      <p><strong>Solaris</strong>는 세 번째 시스템 콜 <code>setpark()</code>를 추가해 해결한다. 스레드가 "곧 park 할 거야"라고 미리 표시해 두면, 그 사이 누군가 <code>unpark</code>를 호출했을 경우 뒤따르는 <code>park</code>은 잠들지 않고 <strong>즉시 반환</strong>한다.</p>
+      <pre class="code"><span class="ln">16</span>    <span class="fn">queue_add</span>(m-&gt;q, <span class="fn">gettid</span>());
+<span class="ln">17</span>    <span class="fn">setpark</span>();        <span class="cmt">// new code: 곧 park 할 것임을 표시</span>
+<span class="ln">18</span>    m-&gt;guard = <span class="num">0</span>;
+<span class="ln">19</span>    <span class="fn">park</span>();</pre>
+
+      <h3>9.5 Futex (Linux) <span class="en">Fast Userspace muTEX</span></h3>
+      <p>Linux는 Solaris의 park/unpark와 비슷한 <strong>futex</strong>를 제공한다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">futex_wait(address, expected)</div>호출 스레드를 재운다. 단, <code>address</code>의 값이 <code>expected</code>와 <strong>같지 않으면</strong> 즉시 반환한다(9.4의 race 방지).</div>
+        <div class="concept"><div class="t">futex_wake(address)</div>그 큐에서 대기 중인 <strong>한 스레드</strong>를 깨운다.</div>
+      </div>
+      <p>실제 glibc/<strong>nptl</strong> 라이브러리의 <code>lowlevellock.h</code> 스니펫은 정수 하나(<code>*mutex</code>)로 매우 영리하게 구현한다.</p>
+      <ul>
+        <li>정수의 <strong>최상위 비트(bit 31)</strong>: 락이 잡혀 있는지 추적.</li>
+        <li><strong>나머지 비트들</strong>: 대기자(waiters) 수.</li>
+      </ul>
+      <pre class="code"><span class="ln">1</span><span class="kw">void</span> <span class="fn">mutex_lock</span>(<span class="kw">int</span> *mutex) {
+<span class="ln">2</span>    <span class="kw">int</span> v;
+<span class="ln">3</span>    <span class="cmt">/* Bit 31 was clear, we got the mutex (fastpath) */</span>
+<span class="ln">4</span>    <span class="kw">if</span> (<span class="fn">atomic_bit_test_set</span>(mutex, <span class="num">31</span>) == <span class="num">0</span>)
+<span class="ln">5</span>        <span class="kw">return</span>;
+<span class="ln">6</span>    <span class="fn">atomic_increment</span>(mutex);
+<span class="ln">7</span>    <span class="kw">while</span> (<span class="num">1</span>) {
+<span class="ln">8</span>        <span class="kw">if</span> (<span class="fn">atomic_bit_test_set</span>(mutex, <span class="num">31</span>) == <span class="num">0</span>) {
+<span class="ln">9</span>            <span class="fn">atomic_decrement</span>(mutex);
+<span class="ln">10</span>            <span class="kw">return</span>;
+<span class="ln">11</span>        }
+<span class="ln">12</span>        <span class="cmt">/* truly negative (i.e. locked) 인지 확인 */</span>
+<span class="ln">13</span>        v = *mutex;
+<span class="ln">14</span>        <span class="kw">if</span> (v &gt;= <span class="num">0</span>)
+<span class="ln">15</span>            <span class="kw">continue</span>;
+<span class="ln">16</span>        <span class="fn">futex_wait</span>(mutex, v);
+<span class="ln">17</span>    }
+<span class="ln">18</span>}
+<span class="ln">19</span>
+<span class="ln">20</span><span class="kw">void</span> <span class="fn">mutex_unlock</span>(<span class="kw">int</span> *mutex) {
+<span class="ln">21</span>    <span class="cmt">/* +0x80000000 했을 때 0이면 대기자 없음 */</span>
+<span class="ln">22</span>    <span class="kw">if</span> (<span class="fn">atomic_add_zero</span>(mutex, <span class="num">0x80000000</span>))
+<span class="ln">23</span>        <span class="kw">return</span>;
+<span class="ln">24</span>    <span class="cmt">/* 대기자 있음 → 하나 깨움 */</span>
+<span class="ln">25</span>    <span class="fn">futex_wake</span>(mutex);
+<span class="ln">26</span>}</pre>
+      <div class="callout tip"><span class="h">왜 빠른가</span> 경쟁이 없을 때(fast path)는 시스템 콜 없이 비트 하나만 원자적으로 세팅하면 끝난다. 실제로 대기가 필요할 때만 커널로 들어가 <code>futex_wait</code>로 잠든다. "Fast Userspace muTEX"라는 이름의 의미다.</div>
+
+      <h3>9.6 Two-Phase Locks <span class="en">2단계 락</span></h3>
+      <p>스피닝이 <strong>항상</strong> 나쁜 건 아니다. 락이 <strong>아주 짧게만</strong> 잡혀 있고 <strong>곧 풀릴</strong> 것 같으면 스핀이 오히려 이득(컨텍스트 스위치 회피)이다. 2단계 락은 이 통찰을 활용한다.</p>
+      <div class="two-col">
+        <div class="card"><h4>1단계 (First phase)</h4><p>스레드가 <strong>잠깐 스핀</strong>하며 락 획득을 시도한다. 운 좋으면 컨텍스트 스위치 없이 바로 잡는다.</p></div>
+        <div class="card"><h4>2단계 (Second phase)</h4><p>1차 스핀으로 못 잡으면 진입. 호출자를 <strong>재운다(sleep)</strong>. 나중에 락이 free가 될 때만 깨운다.</p></div>
+      </div>
+      <div class="callout note"><span class="h">하이브리드</span> 2단계 락 = "짧게 스핀(spin) + 그래도 안 되면 잠들기(sleep)". 스핀 락의 낮은 지연과 뮤텍스의 CPU 절약을 절충한 형태다.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>주제</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>Race condition</td><td>여러 스레드가 공유 자원을 동시 접근 → 비결정적·틀린 결과. <code>g++</code>도 3개 명령으로 쪼개져 비원자적.</td></tr>
+            <tr><td>Critical section</td><td>공유 자원을 만지는 코드. <strong>mutual exclusion</strong>(한 번에 하나, 원자적)이 필요.</td></tr>
+            <tr><td>lock()/unlock()</td><td>임계 영역을 하나의 원자적 명령처럼. 상태: available(free) ↔ acquired(held).</td></tr>
+            <tr><td>요구사항</td><td>정확성(mutual exclusion + progress + bounded waiting), 공정성, 성능.</td></tr>
+            <tr><td>인터럽트 끄기</td><td>단일 CPU·커널 내부용. 신뢰·멀티프로세서·속도 문제로 부적절.</td></tr>
+            <tr><td>소프트웨어(Peterson)</td><td>turn 변수로 2-스레드 해결. 단, 원자적 로드/스토어·재정렬 없음을 가정 → 한계.</td></tr>
+            <tr><td>TAS / CAS</td><td>테스트+세트가 원자적 한 덩어리 → 정확. 단 fairness 없음, 스핀 낭비.</td></tr>
+            <tr><td>LL/SC</td><td>RISC형. SC는 LL 이후 끼어든 스토어가 없어야만 성공.</td></tr>
+            <tr><td>Fetch-And-Add (ticket)</td><td>번호표로 도착 순서 보장 → <strong>fairness</strong>.</td></tr>
+            <tr><td>yield / park-unpark</td><td>스핀 대신 양보·수면. mutex(blocking) lock. setpark()로 wakeup race 방지.</td></tr>
+            <tr><td>futex / two-phase</td><td>Linux futex(fast path는 시스템 콜 없음). 2단계 = 짧게 스핀 후 수면.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span><code>g++</code>(전역 변수 1 증가)에서 두 스레드가 동시에 실행될 때 race condition이 발생하는 근본 원인은?</div>
+        <button class="opt">컴파일러가 g++를 무시하기 때문</button>
+        <button class="opt" data-correct="1">load/add/store 세 명령으로 쪼개져 원자적이지 않기 때문</button>
+        <button class="opt">전역 변수는 스택에 저장되기 때문</button>
+        <button class="opt">인터럽트가 비활성화되어 있기 때문</button>
+        <div class="explain"><span class="h">해설</span> <code>g++</code>는 <code>movl(load) → addl → movl(store)</code> 3개 명령으로 번역된다. 두 스레드가 이 사이에서 끼어들면 같은 옛 값을 읽어 +1 후 같은 값을 저장하므로 한 번만 증가한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>락의 정확성 요구사항 중 "deadlock-free"에 해당하며, 여러 스레드가 진입을 원할 때 적어도 하나는 전진하게 보장하는 것은?</div>
+        <button class="opt">Mutual exclusion</button>
+        <button class="opt" data-correct="1">Progress</button>
+        <button class="opt">Bounded waiting</button>
+        <button class="opt">Fairness</button>
+        <div class="explain"><span class="h">해설</span> Progress = deadlock-free(누군가는 전진). Bounded waiting = starvation-free(기다리는 그 스레드도 결국 진입). Mutual exclusion은 "한 번에 하나만". 셋을 구분하는 것이 핵심.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>인터럽트 끄기로 락을 구현할 때의 단점이 <strong>아닌</strong> 것은?</div>
+        <button class="opt">멀티프로세서에서 동작하지 않는다</button>
+        <button class="opt">욕심 많은 프로그램이 CPU를 독점할 수 있다</button>
+        <button class="opt">현대 CPU에서 마스킹 명령이 느릴 수 있다</button>
+        <button class="opt" data-correct="1">락에 상태(state)를 저장할 메모리가 많이 필요하다</button>
+        <div class="explain"><span class="h">해설</span> 오히려 인터럽트 끄기 방식은 락에 연결된 <strong>상태가 전혀 없다</strong>(그냥 켜고 끔). 단점은 신뢰 문제, 멀티프로세서 미지원, 명령 속도다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>단순 flag 락(테스트 후 세트)이 상호 배제에 실패하는 이유로 가장 정확한 것은?</div>
+        <button class="opt">flag 변수가 0과 1만 가질 수 있어서</button>
+        <button class="opt" data-correct="1">flag를 "검사(test)"하고 "설정(set)"하는 사이에 끼어들 수 있어서</button>
+        <button class="opt">스핀 대기가 CPU를 낭비해서</button>
+        <button class="opt">unlock에서 flag를 0으로 만들기 때문에</button>
+        <div class="explain"><span class="h">해설</span> 두 스레드가 모두 <code>while(flag==1)</code>을 통과한 뒤 둘 다 <code>flag=1</code>을 할 수 있다. test와 set이 분리되어 원자적이지 않은 것이 원인. Test-And-Set은 이 둘을 한 원자 명령으로 합쳐 해결한다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>다음 중 스레드들이 도착한 순서대로 락을 획득하도록 보장해 fairness(starvation 방지)를 제공하는 것은?</div>
+        <button class="opt">Test-And-Set 스핀 락</button>
+        <button class="opt">Compare-And-Swap 스핀 락</button>
+        <button class="opt" data-correct="1">Fetch-And-Add 기반 ticket lock</button>
+        <button class="opt">인터럽트 끄기</button>
+        <div class="explain"><span class="h">해설</span> 티켓 락은 <code>FetchAndAdd</code>로 번호표를 뽑고 <code>turn</code>이 자기 번호가 될 때까지 기다린다. 도착 순서대로 진입하므로 공정성을 보장한다. 기본 TAS/CAS 락은 fairness가 없다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">6</span>park()/unpark() 기반 락(mutex)에서 발생하는 "wakeup/waiting race"를 Solaris가 해결한 방법은?</div>
+        <button class="opt">park()를 두 번 호출한다</button>
+        <button class="opt" data-correct="1">setpark()로 "곧 park 할 것"을 미리 표시해, 사이에 unpark가 오면 park가 즉시 반환하게 한다</button>
+        <button class="opt">guard 락을 제거한다</button>
+        <button class="opt">스핀 락으로 되돌린다</button>
+        <div class="explain"><span class="h">해설</span> A의 unpark가 B의 park() 직전에 오면 B가 영원히 잘 수 있다. Solaris의 <code>setpark()</code>는 의도를 미리 등록해, 그 사이 unpark가 발생하면 뒤따르는 park()가 잠들지 않고 즉시 반환하게 만든다. Linux futex의 <code>futex_wait(addr, expected)</code>도 값 검사로 같은 문제를 막는다.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: "Two-phase lock이 왜 스핀 락과 뮤텍스의 절충안인지"를 3~4문장으로 설명해 보세요.</summary>
+        <div class="ans">
+          스핀 락은 락이 곧 풀릴 때는 컨텍스트 스위치를 피해 빠르지만, 오래 잡혀 있으면 타임 슬라이스를 통째로 낭비한다. 뮤텍스(park/unpark)는 CPU를 낭비하지 않지만 매번 재우고 깨우는 컨텍스트 스위치 비용이 든다. Two-phase lock은 1단계에서 <strong>짧게 스핀</strong>하며 락이 금방 풀리길 기대하고, 그 안에 못 잡으면 2단계에서 <strong>스레드를 재운다</strong>. 따라서 락 보유 시간이 짧으면 스핀의 낮은 지연을, 길면 수면의 CPU 절약을 동시에 누리는 하이브리드다.
+        </div>
+      </details>
+
+      <details class="reveal">
+        <summary>서술형 연습: Peterson 알고리즘이 정확함에도 현대 시스템에서 쓰지 않는 이유를 3가지 이상 들어 보세요.</summary>
+        <div class="ans">
+          ① 로드/스토어가 원자적이라 가정하지만 일부 아키텍처(예: SPARC)에서는 그렇지 않다. ② 컴파일러·CPU가 명령을 <strong>재정렬(reorder)</strong>할 수 있어 알고리즘의 순서 가정이 깨진다. ③ 본질적으로 <strong>두 스레드</strong>용이라 멀티스레드로 일반화가 어렵다(Lamport's Bakery 등으로 확장은 가능하나 복잡·비효율). 그래서 하드웨어 원자 명령(TAS, CAS, LL/SC, Fetch-And-Add)을 사용한다.
+        </div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong>로 영어로 출제됩니다. 문제는 영어, 해설은 한국어입니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>A critical section is a piece of code that accesses a shared resource, and mutual exclusion guarantees that only one thread executes it at a time.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 임계 영역(critical section)은 공유 자원에 접근하는 코드이고, 상호 배제(mutual exclusion)는 한 번에 <strong>오직 한 스레드</strong>만 그 코드를 원자적으로 실행하도록 보장한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>Disabling interrupts is a general-purpose locking technique that also works correctly on multiprocessors.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 인터럽트 끄기는 <strong>단일 프로세서(single-processor)</strong>용이다. 한 CPU의 인터럽트를 꺼도 다른 CPU의 스레드가 임계 영역에 들어올 수 있어 <strong>멀티프로세서에서는 동작하지 않는다</strong>. 또 응용을 과도하게 신뢰하는 문제도 있다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>The naive single-flag lock fails to provide mutual exclusion because the "test" of the flag and the "set" of the flag are not performed as one atomic step.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 두 스레드가 모두 <code>while(flag==1)</code> 검사를 통과한 뒤 둘 다 <code>flag=1</code>을 해버릴 수 있다. test와 set이 분리되어 그 사이에 끼어들 수 있는 것이 근본 원인이며, Test-And-Set이 이 둘을 한 원자 명령으로 합쳐 해결한다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>A basic spin lock built with Test-And-Set guarantees fairness, ensuring no thread ever starves.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 기본 TAS 스핀 락은 정확성(correctness)은 보장하지만 <strong>fairness가 전혀 없다</strong> — 어떤 스레드는 영영 락을 못 잡고 굶주릴 수 있다. 도착 순서를 보장하는 것은 fetch-and-add 기반 <strong>ticket lock</strong>이다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>In the two-phase lock, a thread first spins for a short while trying to acquire the lock, and only sleeps if that initial spin fails.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 2단계 락은 1단계에서 <strong>잠깐 스핀</strong>하며 락이 곧 풀리길 기대하고, 그 안에 못 잡으면 2단계에서 호출자를 <strong>재운다(sleep)</strong>. 스핀 락의 낮은 지연과 뮤텍스의 CPU 절약을 절충한 하이브리드다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>When two or more concurrent threads access a shared resource, a <span class="blank" data-a="race condition"></span> may occur, making the program's output <span class="blank" data-a="non-deterministic"></span>.</li>
+          <li>The POSIX library's name for a lock that provides mutual exclusion between threads is a <span class="blank" data-a="mutex"></span>.</li>
+          <li>The two states of a lock variable are available (free) and <span class="blank" data-a="acquired (held)"></span>.</li>
+          <li>The <span class="blank" data-a="TestAndSet"></span> instruction atomically returns the old value at an address while storing a new value into it.</li>
+          <li>A ticket lock is built using the <span class="blank" data-a="FetchAndAdd"></span> instruction, which guarantees <span class="blank" data-a="fairness"></span> by serving threads in arrival order.</li>
+          <li>Instead of spinning, a blocking lock can put a waiting thread to sleep with <span class="blank" data-a="park()"></span> and later wake a specific thread with <span class="blank" data-a="unpark()"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. State the three correctness requirements for a lock, and clearly distinguish "progress" from "bounded waiting".</summary>
+        <div class="ans"><strong>모범답안.</strong> 락의 정확성(correctness)은 세 가지를 요구한다. ① <strong>Mutual exclusion</strong>: 한 번에 한 스레드만 임계 영역에 들어간다. ② <strong>Progress</strong>(= deadlock-free): 여러 스레드가 진입을 원하면 <strong>적어도 하나는</strong> 진행하도록 허용해야 한다. ③ <strong>Bounded waiting</strong>(= starvation-free): 대기 중인 <strong>각 스레드를 결국에는</strong> 들여보내야 한다. 차이는, progress는 "전체 중 누군가는 전진"을 보장할 뿐 특정 스레드가 계속 밀릴 수도 있고, bounded waiting은 "기다리는 바로 그 스레드도 결국 진입"까지 보장한다는 점이다. 두 가지를 모두 만족해야 완전한 정확성이다(이 외에 fairness, performance도 좋은 락의 평가 축이다).
+          <div class="pts"><b>채점 포인트:</b> ① mutual exclusion 명시 ② progress = deadlock-free(누군가는 전진) ③ bounded waiting = starvation-free(그 스레드도 결국 진입) ④ 둘의 차이를 정확히 대비</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Explain why Peterson's algorithm, although correct in theory, is not used on modern hardware. Give at least three reasons.</summary>
+        <div class="ans"><strong>모범답안.</strong> Peterson 알고리즘은 깔끔하지만 현대 시스템의 현실에서 전제가 깨진다. ① 로드/스토어가 <strong>원자적(atomic)</strong>이라 가정하지만 일부 아키텍처(예: SPARC)에서는 그렇지 않다. ② 컴파일러·CPU가 명령을 <strong>재정렬(reorder)</strong>할 수 있어 알고리즘이 가정하는 순서가 깨진다. ③ 본질적으로 <strong>두 스레드(two threads)</strong>용이라 멀티스레드로 일반화가 어렵다(확장은 가능하나 복잡·비효율). 그래서 하드웨어가 지원하는 <strong>원자 명령(TAS, CAS, LL/SC, Fetch-And-Add)</strong>을 사용한다.
+          <div class="pts"><b>채점 포인트:</b> ① 원자적 로드/스토어 가정의 붕괴(SPARC 등) ② 명령 재정렬 문제 ③ 2-스레드 한정/일반화 어려움 ④ 결론: 하드웨어 원자 명령 필요</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Describe the "wakeup/waiting race" in a park()/unpark() based lock, and explain how Solaris's setpark() solves it.</summary>
+        <div class="ans"><strong>모범답안.</strong> 미묘한 경쟁이 있다. 스레드 A가 락을 해제하며 <code>unpark</code>를 호출하는 순간이 스레드 B의 <code>park()</code> 호출 <strong>직전</strong>이면, B는 그 깨움(wakeup)을 놓치고 <strong>영원히 잠들(sleep forever)</strong> 수 있다. <strong>Solaris</strong>는 세 번째 시스템 콜 <code>setpark()</code>로 해결한다. 스레드가 "곧 park 할 것"이라고 미리 표시해 두면, 그 사이 누군가 <code>unpark</code>를 호출했을 경우 뒤따르는 <code>park()</code>은 잠들지 않고 <strong>즉시 반환</strong>한다. (Linux의 <code>futex_wait(address, expected)</code>도 <code>address</code> 값이 <code>expected</code>와 다르면 즉시 반환하는 방식으로 같은 race를 막는다.)
+          <div class="pts"><b>채점 포인트:</b> ① race 시점(unpark가 park 직전) ② 결과(깨움 놓침 → 영원히 잠듦) ③ setpark()의 동작(곧 park 함을 미리 표시) ④ 효과(사이에 unpark 오면 park이 즉시 반환)</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: Test-And-Set vs Naive Flag interleaving demo ---- */
+(function () {
+  var t1El = document.getElementById("tas-t1");
+  var t2El = document.getElementById("tas-t2");
+  if (!t1El) return;
+  var logEl = document.getElementById("tas-log");
+  var flagEl = document.getElementById("tas-flag");
+  var incsEl = document.getElementById("tas-incs");
+  var verdictEl = document.getElementById("tas-verdict");
+  var btnStep = document.getElementById("tas-step");
+  var btnAuto = document.getElementById("tas-auto");
+  var btnReset = document.getElementById("tas-reset");
+  var btnTas = document.getElementById("tas-mode-tas");
+  var btnNaive = document.getElementById("tas-mode-naive");
+
+  var mode = "tas";          // "tas" | "naive"
+  var flag = 0;              // shared memory
+  var inCS = 0;              // how many threads currently in critical section
+  var timer = null;
+
+  // Each thread is a small program of steps. We fix a "dangerous" interleaving:
+  // T1 runs its test/acquire-attempt, then we switch to T2 which fully tries,
+  // then back to T1. This is the classic interleaving from the slides.
+  // Programs differ per mode.
+  function buildPrograms() {
+    if (mode === "naive") {
+      // Naive flag lock: while(flag==1); flag=1; ENTER
+      return {
+        t1: [
+          {txt: "while (flag == 1)  // test", act: testNaive, who: 1},
+          {txt: "flag = 1;          // set", act: setNaive, who: 1},
+          {txt: "ENTER critical section", act: enter, who: 1}
+        ],
+        t2: [
+          {txt: "while (flag == 1)  // test", act: testNaive, who: 2},
+          {txt: "flag = 1;          // set", act: setNaive, who: 2},
+          {txt: "ENTER critical section", act: enter, who: 2}
+        ]
+      };
+    }
+    // TAS lock: while (TestAndSet(&flag,1)==1) spin; ENTER
+    return {
+      t1: [
+        {txt: "TestAndSet(&flag, 1)  // atomic", act: tas, who: 1},
+        {txt: "ENTER critical section", act: enterIfGot, who: 1}
+      ],
+      t2: [
+        {txt: "TestAndSet(&flag, 1)  // atomic", act: tas, who: 2},
+        {txt: "ENTER critical section", act: enterIfGot, who: 2}
+      ]
+    };
+  }
+
+  // per-thread bookkeeping
+  var lastOld = {1: null, 2: null}; // result of last test/TAS per thread
+  var got = {1: false, 2: false};
+
+  // ---- step action implementations ----
+  function testNaive(who) {
+    lastOld[who] = flag; // observe flag
+    if (flag === 1) {
+      log("T" + who + ": test → flag==1, 스핀(이 데모에선 한 번만 표시)");
+      // For the dangerous interleaving we orchestrate timing so both see 0.
+    } else {
+      log("T" + who + ": test → flag==0, 통과 (set 단계로)");
+    }
+    return true; // always advance (orchestrated interleaving)
+  }
+  function setNaive(who) {
+    flag = 1;
+    got[who] = true;
+    log("T" + who + ": flag = 1  (set)");
+    render();
+    return true;
+  }
+  function enter(who) {
+    inCS++;
+    log("T" + who + ": ENTER critical section ★");
+    render();
+    return true;
+  }
+  function tas(who) {
+    var old = flag;     // atomic: read old AND write 1
+    flag = 1;
+    lastOld[who] = old;
+    if (old === 0) { got[who] = true; log("T" + who + ": TestAndSet → old=0 반환, flag=1 (락 획득)"); }
+    else { got[who] = false; log("T" + who + ": TestAndSet → old=1 반환 (이미 잡힘 → 스핀)"); }
+    render();
+    return true;
+  }
+  function enterIfGot(who) {
+    if (got[who]) { inCS++; log("T" + who + ": ENTER critical section ★"); }
+    else { log("T" + who + ": 획득 실패 → 진입 불가, 계속 스핀"); }
+    render();
+    return true;
+  }
+
+  // The orchestrated execution order (interleaving) — list of {thread, idx}
+  var schedule = [];
+  var sp = 0; // schedule pointer
+  var progs;
+
+  function buildSchedule() {
+    progs = buildPrograms();
+    if (mode === "naive") {
+      // Dangerous interleaving:
+      // T1.test, T1(switch) -> T2.test, T2.set, T2.enter (switch) -> T1.set, T1.enter
+      schedule = [
+        {t:1, i:0}, // T1 test (sees 0)
+        {t:2, i:0}, // switch to T2: test (still sees 0!)
+        {t:2, i:1}, // T2 set flag=1
+        {t:2, i:2}, // T2 enters CS
+        {t:1, i:1}, // back to T1: set flag=1 (too!)
+        {t:1, i:2}  // T1 enters CS  -> mutual exclusion BROKEN
+      ];
+    } else {
+      // TAS: T1 TestAndSet (gets it), switch to T2 TestAndSet (old=1, fails),
+      // T2 tries enter (blocked), T1 enters.
+      schedule = [
+        {t:1, i:0}, // T1 TAS -> old 0, acquires
+        {t:2, i:0}, // T2 TAS -> old 1, fails (spins)
+        {t:2, i:1}, // T2 tries to enter -> blocked
+        {t:1, i:1}  // T1 enters CS
+      ];
+    }
+  }
+
+  function render() {
+    flagEl.textContent = flag;
+    incsEl.textContent = inCS;
+    incsEl.style.color = inCS > 1 ? "var(--warn)" : "var(--note)";
+    if (sp >= schedule.length) {
+      if (inCS > 1) { verdictEl.textContent = "깨짐 ✗"; verdictEl.style.color = "var(--warn)"; }
+      else { verdictEl.textContent = "안전 ✓"; verdictEl.style.color = "var(--tip)"; }
+    } else {
+      verdictEl.textContent = "진행 중"; verdictEl.style.color = "var(--text-soft)";
+    }
+    paintProg(t1El, progs.t1, 1);
+    paintProg(t2El, progs.t2, 2);
+  }
+
+  function nextStepForThread(who) {
+    // find index of next scheduled step for this thread that is <= current progress
+    for (var k = 0; k < schedule.length; k++) {
+      if (schedule[k].t === who) {
+        // is it already executed?
+        if (k >= sp) return schedule[k].i;
+      }
+    }
+    return -1;
+  }
+
+  function paintProg(container, steps, who) {
+    container.innerHTML = "";
+    // determine which step indices of this thread have executed
+    var executed = {};
+    var current = -1;
+    for (var k = 0; k < sp; k++) if (schedule[k].t === who) executed[schedule[k].i] = true;
+    if (sp < schedule.length && schedule[sp].t === who) current = schedule[sp].i;
+    steps.forEach(function (s, idx) {
+      var d = document.createElement("div");
+      var bg = "transparent", col = "var(--text-soft)", w = "400";
+      if (executed[idx]) { col = "var(--text-faint)"; }
+      if (idx === current) { bg = "var(--ku-soft)"; col = "var(--ku)"; w = "700"; }
+      d.style.cssText = "padding:2px 6px;border-radius:6px;background:" + bg + ";color:" + col + ";font-weight:" + w;
+      d.textContent = (executed[idx] ? "✓ " : (idx === current ? "▶ " : "  ")) + s.txt;
+      container.appendChild(d);
+    });
+  }
+
+  function log(msg) {
+    logEl.textContent += (logEl.textContent ? "\n" : "") + msg;
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function step() {
+    if (sp >= schedule.length) {
+      stopAuto();
+      if (inCS > 1) log("\n결과: 두 스레드가 동시에 임계 영역에 진입 → 상호 배제 깨짐! (단순 flag의 함정)");
+      else log("\n결과: 한 스레드만 임계 영역에 진입 → 상호 배제 안전.");
+      render();
+      return;
+    }
+    var s = schedule[sp];
+    var stepDef = (s.t === 1 ? progs.t1 : progs.t2)[s.i];
+    stepDef.act(s.t);
+    sp++;
+    render();
+  }
+
+  function reset(keepLog) {
+    stopAuto();
+    flag = 0; inCS = 0; sp = 0;
+    lastOld = {1: null, 2: null}; got = {1: false, 2: false};
+    buildSchedule();
+    if (!keepLog) logEl.textContent = (mode === "tas"
+      ? "TAS 락 모드: '다음 단계'를 눌러 원자적 TestAndSet이 상호 배제를 지키는 과정을 보세요."
+      : "단순 flag 락 모드: '다음 단계'를 눌러 test/set 분리가 상호 배제를 깨는 과정을 보세요.");
+    render();
+  }
+
+  function stopAuto() { if (timer) { clearInterval(timer); timer = null; btnAuto.textContent = "⏩ 자동 실행"; } }
+
+  function setMode(m) {
+    mode = m;
+    btnTas.classList.toggle("ghost", m !== "tas");
+    btnNaive.classList.toggle("ghost", m !== "naive");
+    reset(false);
+  }
+
+  btnStep.onclick = step;
+  btnReset.onclick = function () { reset(false); };
+  btnAuto.onclick = function () {
+    if (timer) { stopAuto(); return; }
+    if (sp >= schedule.length) reset(false);
+    btnAuto.textContent = "⏸ 정지";
+    timer = setInterval(function () { if (sp >= schedule.length) { step(); stopAuto(); } else step(); }, 900);
+  };
+  btnTas.onclick = function () { setMode("tas"); };
+  btnNaive.onclick = function () { setMode("naive"); };
+
+  setMode("tas");
+})();
+</script>
+</body>
+</html>

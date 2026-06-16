@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10. Paging: Introduction | 운영체제</title>
+<link rel="stylesheet" href="../assets/style.css?v=10">
+<script>(function(){try{var t=localStorage.getItem("os-study-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+</head>
+<body data-lecture="10-paging-intro">
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="tb-btn hamburger" id="hamburger" aria-label="메뉴">☰</button>
+  <a class="brand" href="../index.html"><span class="logo">OS</span><span>운영체제 <small>· Lec 10</small></span></a>
+  <div class="spacer"></div>
+  <a class="tb-btn" href="../../10_Paging-Introduction.pdf" target="_blank" title="원본 슬라이드 PDF">📄 PDF</a>
+  <button class="tb-btn" id="theme-toggle" aria-label="테마 전환">🌙</button>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar"></nav>
+  <div class="content">
+    <main class="main">
+
+      <section class="lec-hero">
+        <div class="kicker">LECTURE 10 · Virtualization · Memory</div>
+        <h1>Paging: Introduction</h1>
+        <div class="ko">페이징 입문 — 주소 공간을 고정 크기 조각으로 나눠 관리하기</div>
+        <div class="meta">
+          <span class="chip">page / frame</span>
+          <span class="chip">VPN + offset</span>
+          <span class="chip">page table · PTE</span>
+          <span class="chip">PTBR / CR3</span>
+        </div>
+      </section>
+
+      <div class="tldr">
+        <div class="lbl">한 줄 요약 · TL;DR</div>
+        <span class="term">페이징(paging)</span>은 가상 주소 공간과 물리 메모리를 모두 <strong>동일한 고정 크기</strong>의 조각(가상은 <span class="term">page</span>, 물리는 <span class="term">page frame</span>)으로 잘라
+        둘을 <strong>페이지 테이블(page table)</strong>로 연결하는 메모리 관리 기법이다. 덕분에 <strong>외부 단편화(external fragmentation)가 사라지고</strong> 비연속(non-contiguous) 배치·간단한 free-space 관리가 가능하지만,
+        매 접근마다 페이지 테이블을 추가로 읽어야 해 <strong>느리고</strong> 페이지 테이블 <strong>저장 공간</strong>이 커지는 단점이 있다.
+      </div>
+
+      <ul class="objectives">
+        <li>세그멘테이션(segmentation)과 페이징(paging)의 차이를 “크기” 관점에서 설명할 수 있다.</li>
+        <li>page, page frame, page table, PTE의 관계를 그림으로 그릴 수 있다.</li>
+        <li>가상 주소를 VPN+offset으로 비트 분해하고 페이지 테이블로 물리 주소를 계산할 수 있다.</li>
+        <li>페이지 테이블 크기(예: 32비트·4KB·4B/PTE → 4MB)를 직접 계산할 수 있다.</li>
+        <li>페이징의 장점(외부 단편화 없음 등)과 단점(느림, 저장 공간, 내부 단편화)을 정확히 구분할 수 있다.</li>
+      </ul>
+
+      <div class="card" style="border-left:4px solid var(--ku)">
+        <h3 style="margin-top:0;color:var(--ku)">🧭 주소 변환 핵심 위계 <span style="font-weight:600;color:var(--text-faint);font-size:14px">VPN · PTE · PFN · PTBR</span></h3>
+        <p class="muted" style="margin-top:0"><b>VPN만 PFN으로 바뀌고 offset은 그대로.</b> PTBR이 표를 찾고 → VPN이 줄을 고르고 → PTE가 그 줄 → PFN이 답.</p>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin:12px 0">
+          <div><div style="font-size:12px;color:var(--text-faint);margin-bottom:4px">가상 주소 VA</div>
+            <div style="display:flex;font-family:var(--mono);font-size:13px"><span style="padding:6px 14px;border:1px solid #2563c9;background:color-mix(in srgb,#2563c9 14%,var(--bg-elev));border-radius:8px 0 0 8px">VPN</span><span style="padding:6px 14px;border:1px solid var(--ku);border-left:0;background:var(--ku-soft);border-radius:0 8px 8px 0">offset</span></div></div>
+          <div style="font-size:20px;color:var(--text-faint);padding-bottom:4px">→</div>
+          <div><div style="font-size:12px;color:var(--text-faint);margin-bottom:4px">물리 주소 PA</div>
+            <div style="display:flex;font-family:var(--mono);font-size:13px"><span style="padding:6px 14px;border:1px solid var(--tip);background:var(--tip-bg);border-radius:8px 0 0 8px">PFN</span><span style="padding:6px 14px;border:1px solid var(--ku);border-left:0;background:var(--ku-soft);border-radius:0 8px 8px 0">offset</span></div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0;font-size:13px;line-height:1.3">
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>PTBR</b><br><span style="font-size:10px;color:var(--text-faint)">레지스터(포인터)</span></span>
+          <span style="color:var(--ku);font-weight:700">─가리킴▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>페이지 테이블</b><br><span style="font-size:10px;color:var(--text-faint)">RAM 안 배열</span></span>
+          <span style="color:var(--ku);font-weight:700">─[VPN]번째▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--bg-sunken);border:1px solid var(--border-strong)"><b>PTE</b><br><span style="font-size:10px;color:var(--text-faint)">그 한 칸</span></span>
+          <span style="color:var(--ku);font-weight:700">─안에▶</span>
+          <span style="padding:6px 12px;border-radius:8px;background:var(--tip-bg);border:1px solid var(--tip)"><b>PFN</b><br><span style="font-size:10px;color:var(--text-faint)">답(물리 프레임)</span></span>
+        </div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>용어</th><th>정체</th><th>입력/출력</th></tr></thead><tbody>
+          <tr><td class="mono">VPN</td><td>가상주소 상위 비트 = 가상 페이지 번호</td><td>입력 (표 인덱스)</td></tr>
+          <tr><td class="mono">offset</td><td>가상주소 하위 비트 = 페이지 내 위치</td><td>변환 안 함(복사)</td></tr>
+          <tr><td class="mono">PTBR</td><td>현재 프로세스 페이지 테이블의 시작 물리주소 (x86=CR3)</td><td>표를 찾는 시작점</td></tr>
+          <tr><td class="mono">PTE</td><td>페이지 테이블의 한 칸: PFN + valid·present·prot·dirty 비트</td><td>VPN으로 얻음</td></tr>
+          <tr><td class="mono">PFN</td><td>PTE 안의 물리 프레임 번호</td><td>출력</td></tr>
+        </tbody></table></div>
+        <div class="callout exam" style="margin-bottom:10px"><span class="h">변환 4단계 + 예제</span>
+          ① <code>VPN = VA &gt;&gt; offset비트</code>, <code>offset = VA &amp; 마스크</code> · ② <code>PTEaddr = PTBR + VPN×PTE크기</code> · ③ PTE 읽어 PFN 추출(valid 확인) · ④ <code>PA = (PFN &lt;&lt; offset비트) | offset</code><br>
+          <b>예</b> (페이지 16B, 표 [0→3, 1→7, 2→5, 3→2]): VA=21=<code>01 0101</code> → VPN 1·offset 5 → PFN 7 → PA = 7×16+5 = <b>117</b>
+        </div>
+        <div class="callout tip"><span class="h">헷갈리는 짝</span>
+          <b>VPN↔PFN</b>: 가상(입력)↔물리(출력) · <b>PTE↔PFN</b>: 칸 전체↔그 안의 한 필드 · <b>PTBR↔페이지 테이블</b>: 포인터(레지스터)↔가리켜지는 데이터.
+        </div>
+      </div>
+
+      <h2>1. 페이징의 개념 <span class="en">Concept of Paging</span></h2>
+      <p>메모리 같은 공간 관리(space-management) 문제를 푸는 방법은 크게 두 가지다. 핵심 차이는 <strong>“조각의 크기가 가변이냐 고정이냐”</strong>이다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Segmentation <small>가변 크기</small></div>
+          주소 공간을 <strong>논리적 의미 단위</strong>(code, stack, heap 등)로 나눈다. 조각 크기가 제각각(<strong>variable size</strong>)이라
+          시간이 지날수록 빈 공간이 잘게 흩어져 <span class="term">외부 단편화(external fragmentation)</span>가 생기고, 할당이 점점 어려워진다.</div>
+        <div class="concept"><div class="t">Paging <small>고정 크기</small></div>
+          주소 공간을 <strong>의미와 무관하게</strong> 똑같은 크기의 <strong>고정 크기(fixed-sized)</strong> 단위 = <span class="term">page</span>로 자른다.
+          크기가 다 같으므로 외부 단편화 문제가 근본적으로 사라진다.</div>
+      </div>
+      <ul>
+        <li>페이징에서는 <strong>물리 메모리도 똑같이 분할</strong>된다. 이 블록들을 <span class="term">page frame</span>(줄여서 <strong>frame</strong>)이라 부른다.</li>
+        <li>page와 frame은 <strong>같은 크기</strong>다. 그래서 어떤 page든 비어 있는 아무 frame에나 넣을 수 있다.</li>
+        <li>가상 주소를 물리 주소로 변환하려면 프로세스마다 <span class="term">page table</span>이 필요하다. (per-process page table)</li>
+      </ul>
+      <div class="callout note"><span class="h">용어 정리</span> <strong>page</strong> = 가상 주소 공간의 고정 크기 조각, <strong>frame(=page frame)</strong> = 물리 메모리의 고정 크기 조각. 둘은 크기가 같고, page table이 “page → frame” 매핑을 담당한다.</div>
+
+      <h3>1.1 페이징 전체 그림 <span class="en">Paging Overview</span></h3>
+      <p>두 프로세스 A, B가 각자 가상 메모리(연속된 page 0,1,2…)를 가지지만, 실제 물리 메모리에는 <strong>흩어진 frame</strong>에 저장된다. 각 프로세스의 page table이 “내 page가 어느 frame에 있는지”를 기록한다.</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 760 360" role="img" aria-label="두 프로세스의 가상 페이지가 페이지 테이블을 거쳐 물리 프레임에 비연속적으로 매핑되는 그림">
+          <!-- Process A virtual -->
+          <text x="70" y="40" text-anchor="middle" class="dg-text" font-weight="800" font-size="12" fill="var(--ku)">Process A</text>
+          <text x="70" y="56" text-anchor="middle" class="dg-text" font-size="10">Virtual mem</text>
+          <g font-size="11" class="dg-text" text-anchor="middle">
+            <rect x="20" y="64" width="100" height="26" rx="4" class="dg-box"/><text x="70" y="81">Page 0</text>
+            <rect x="20" y="92" width="100" height="26" rx="4" class="dg-box"/><text x="70" y="109">Page 1</text>
+            <rect x="20" y="120" width="100" height="26" rx="4" class="dg-box"/><text x="70" y="137">Page 2</text>
+          </g>
+          <!-- Process B virtual -->
+          <text x="70" y="200" text-anchor="middle" class="dg-text" font-weight="800" font-size="12" fill="var(--ku)">Process B</text>
+          <text x="70" y="216" text-anchor="middle" class="dg-text" font-size="10">Virtual mem</text>
+          <g font-size="11" class="dg-text" text-anchor="middle">
+            <rect x="20" y="224" width="100" height="26" rx="4" class="dg-box"/><text x="70" y="241">Page 0</text>
+            <rect x="20" y="252" width="100" height="26" rx="4" class="dg-box"/><text x="70" y="269">Page 1</text>
+          </g>
+
+          <!-- Page tables -->
+          <text x="320" y="40" text-anchor="middle" class="dg-text" font-weight="800" font-size="12" fill="var(--ku)">Page tables</text>
+          <g font-size="11" font-family="var(--mono)" text-anchor="middle">
+            <rect x="280" y="64" width="80" height="26" rx="4" class="dg-accent"/><text x="320" y="81" fill="#fff">3</text>
+            <rect x="280" y="92" width="80" height="26" rx="4" class="dg-accent"/><text x="320" y="109" fill="#fff">7</text>
+            <rect x="280" y="120" width="80" height="26" rx="4" class="dg-accent"/><text x="320" y="137" fill="#fff">1</text>
+            <rect x="280" y="224" width="80" height="26" rx="4" class="dg-accent" opacity="0.78"/><text x="320" y="241" fill="#fff">5</text>
+            <rect x="280" y="252" width="80" height="26" rx="4" class="dg-accent" opacity="0.78"/><text x="320" y="269" fill="#fff">0</text>
+          </g>
+          <!-- virtual -> table arrows -->
+          <line x1="120" y1="77" x2="280" y2="77" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <line x1="120" y1="105" x2="280" y2="105" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <line x1="120" y1="133" x2="280" y2="133" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <line x1="120" y1="237" x2="280" y2="237" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <line x1="120" y1="265" x2="280" y2="265" class="dg-line" stroke-width="1.5" marker-end="url(#ar2)"/>
+
+          <!-- Physical memory -->
+          <text x="640" y="40" text-anchor="middle" class="dg-text" font-weight="800" font-size="12" fill="var(--ku)">Physical memory</text>
+          <g font-size="10.5" class="dg-text" text-anchor="middle">
+            <rect x="560" y="48" width="160" height="24" rx="3" class="dg-box"/><text x="640" y="64">Frame 0 (B.p1)</text>
+            <rect x="560" y="74" width="160" height="24" rx="3" class="dg-box"/><text x="640" y="90">Frame 1 (A.p2)</text>
+            <rect x="560" y="100" width="160" height="24" rx="3" class="dg-box"/><text x="640" y="116">Frame 2</text>
+            <rect x="560" y="126" width="160" height="24" rx="3" class="dg-box"/><text x="640" y="142">Frame 3 (A.p0)</text>
+            <rect x="560" y="152" width="160" height="24" rx="3" class="dg-box"/><text x="640" y="168">Frame 4</text>
+            <rect x="560" y="178" width="160" height="24" rx="3" class="dg-box"/><text x="640" y="194">Frame 5 (B.p0)</text>
+            <rect x="560" y="204" width="160" height="24" rx="3" class="dg-box"/><text x="640" y="220">Frame 6</text>
+            <rect x="560" y="230" width="160" height="24" rx="3" class="dg-box"/><text x="640" y="246">Frame 7 (A.p1)</text>
+          </g>
+          <!-- table -> frame arrows (selected, crossing to show non-contiguity) -->
+          <line x1="360" y1="77" x2="560" y2="138" class="dg-line" stroke-width="1.3" marker-end="url(#ar2)"/>
+          <line x1="360" y1="105" x2="560" y2="242" class="dg-line" stroke-width="1.3" marker-end="url(#ar2)"/>
+          <line x1="360" y1="133" x2="560" y2="86" class="dg-line" stroke-width="1.3" marker-end="url(#ar2)"/>
+          <line x1="360" y1="237" x2="560" y2="190" class="dg-line" stroke-width="1.3" marker-end="url(#ar2)"/>
+          <line x1="360" y1="265" x2="560" y2="60" class="dg-line" stroke-width="1.3" marker-end="url(#ar2)"/>
+          <defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 1. 연속적인 가상 page들이 page table을 거쳐 물리 메모리의 <strong>비연속(non-contiguous) frame</strong>에 매핑된다. 빈 frame이면 어디든 OK.</figcaption>
+      </figure>
+
+      <h2>2. 간단한 페이징 예제 <span class="en">A Simple Paging Example</span></h2>
+      <p>OSTEP의 대표 예제로 감을 잡자. 설정은 다음과 같다.</p>
+      <ul>
+        <li>물리 메모리: <strong>128 bytes</strong>, frame 크기 <strong>16 bytes</strong> → frame 8개(0~7).</li>
+        <li>가상 주소 공간(address space): <strong>64 bytes</strong>, page 크기 <strong>16 bytes</strong> → page 4개(0~3).</li>
+      </ul>
+      <p>64바이트짜리 작은 주소 공간(page 0~3)을 128바이트 물리 메모리에 배치한 모습이다. page 0은 frame 3, page 1은 frame 7, page 2는 frame 5, page 3은 frame 2에 들어갔다. frame 0은 OS 예약, frame 1·4·6은 미사용.</p>
+
+      <figure class="diagram">
+        <svg viewBox="0 0 720 320" role="img" aria-label="64바이트 주소공간의 page 0~3이 128바이트 물리 메모리의 frame에 배치된 예제">
+          <!-- Address space -->
+          <text x="110" y="36" text-anchor="middle" class="dg-text" font-weight="800" font-size="12" fill="var(--ku)">Address Space (64B)</text>
+          <g font-size="11" class="dg-text" text-anchor="middle">
+            <rect x="40" y="48" width="140" height="46" rx="4" class="dg-box"/><text x="110" y="76">page 0</text>
+            <rect x="40" y="94" width="140" height="46" rx="4" class="dg-box"/><text x="110" y="122">page 1</text>
+            <rect x="40" y="140" width="140" height="46" rx="4" class="dg-box"/><text x="110" y="168">page 2</text>
+            <rect x="40" y="186" width="140" height="46" rx="4" class="dg-box"/><text x="110" y="214">page 3</text>
+          </g>
+          <g font-size="9.5" class="dg-text" text-anchor="end" fill="var(--text-faint)">
+            <text x="36" y="52">0</text><text x="36" y="98">16</text><text x="36" y="144">32</text><text x="36" y="190">48</text><text x="36" y="236">64</text>
+          </g>
+
+          <!-- Physical memory -->
+          <text x="560" y="36" text-anchor="middle" class="dg-text" font-weight="800" font-size="12" fill="var(--ku)">Physical Memory (128B)</text>
+          <g font-size="10.5" class="dg-text" text-anchor="middle">
+            <rect x="490" y="48" width="140" height="30" rx="3" class="dg-accent" opacity="0.85"/><text x="560" y="67" fill="#fff">reserved (OS)</text>
+            <rect x="490" y="78" width="140" height="30" rx="3" class="dg-box"/><text x="560" y="97" fill="var(--text-faint)">(unused)</text>
+            <rect x="490" y="108" width="140" height="30" rx="3" class="dg-box"/><text x="560" y="127">page 3 of AS</text>
+            <rect x="490" y="138" width="140" height="30" rx="3" class="dg-box"/><text x="560" y="157">page 0 of AS</text>
+            <rect x="490" y="168" width="140" height="30" rx="3" class="dg-box"/><text x="560" y="187" fill="var(--text-faint)">(unused)</text>
+            <rect x="490" y="198" width="140" height="30" rx="3" class="dg-box"/><text x="560" y="217">page 2 of AS</text>
+            <rect x="490" y="228" width="140" height="30" rx="3" class="dg-box"/><text x="560" y="247" fill="var(--text-faint)">(unused)</text>
+            <rect x="490" y="258" width="140" height="30" rx="3" class="dg-box"/><text x="560" y="277">page 1 of AS</text>
+          </g>
+          <g font-size="9.5" class="dg-text" text-anchor="start" fill="var(--text-faint)">
+            <text x="636" y="67">frame 0</text><text x="636" y="97">frame 1</text><text x="636" y="127">frame 2</text><text x="636" y="157">frame 3</text>
+            <text x="636" y="187">frame 4</text><text x="636" y="217">frame 5</text><text x="636" y="247">frame 6</text><text x="636" y="277">frame 7</text>
+          </g>
+          <!-- mapping arrows -->
+          <line x1="180" y1="71" x2="490" y2="153" class="dg-line" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar3)"/>
+          <line x1="180" y1="117" x2="490" y2="273" class="dg-line" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar3)"/>
+          <line x1="180" y1="163" x2="490" y2="213" class="dg-line" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar3)"/>
+          <line x1="180" y1="209" x2="490" y2="123" class="dg-line" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ar3)"/>
+          <defs><marker id="ar3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--ku)"/></marker></defs>
+        </svg>
+        <figcaption>그림 2. page 0→frame 3, page 1→frame 7, page 2→frame 5, page 3→frame 2. 이 매핑을 그대로 적은 것이 page table = <strong>[3, 7, 5, 2]</strong>.</figcaption>
+      </figure>
+      <div class="callout tip"><span class="h">이 예제의 page table</span> page 0~3을 순서대로 index 삼아 frame 번호를 적으면 <code>[3, 7, 5, 2]</code>. 즉 <code>PT[0]=3, PT[1]=7, PT[2]=5, PT[3]=2</code>. 이 배열이 곧 “선형 페이지 테이블(linear page table)”이다(8장 참고).</div>
+
+      <h2>3. 페이징의 장점 <span class="en">Advantages of Paging</span></h2>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">Flexibility <small>유연성</small></div>
+          주소 공간 추상화를 효과적으로 지원한다. 프로세스의 물리 주소 공간이 <strong>비연속(non-contiguous)</strong>이어도 되고,
+          heap·stack이 <strong>어떻게 커지고 쓰이는지 가정할 필요가 없다</strong>.</div>
+        <div class="concept"><div class="t">Simplicity <small>단순성</small></div>
+          free-space 관리가 쉽다. 메모리가 <strong>고정 크기 단위</strong>로 관리되고, page와 frame 크기가 같으므로
+          <em>n</em> page짜리 프로그램은 그냥 <strong>비어 있는 frame <em>n</em>개</strong>만 찾아서 올리면 된다.</div>
+      </div>
+      <ul>
+        <li>free list만 유지하면 되고, page(또는 frame) 크기는 보통 <strong>2의 거듭제곱(512B ~ 8KB)</strong>이다.</li>
+        <li>가장 큰 장점: <mark>외부 단편화(external fragmentation)가 없다</mark>. 빈 frame은 크기가 다 같아서 “큰 연속 공간”을 찾을 필요가 없다.</li>
+      </ul>
+
+      <h2>4. 주소 변환 <span class="en">Address Translation</span></h2>
+      <p>가상 주소는 두 부분으로 나뉜다. 이것이 페이징 주소 변환의 전부다.</p>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">VPN <small>Virtual Page Number</small></div>
+          가상 주소의 <strong>상위 비트</strong>. “몇 번째 page냐”를 가리키며, <strong>page table의 index</strong>로 쓰인다.</div>
+        <div class="concept"><div class="t">Offset <small>페이지 내 위치</small></div>
+          가상 주소의 <strong>하위 비트</strong>. page 안에서의 위치(byte 단위)를 가리킨다. <strong>변환되지 않고 그대로</strong> 물리 주소로 복사된다.</div>
+      </div>
+      <ul>
+        <li>page table은 OS가 관리하며 <strong>VPN을 PFN(physical frame number)으로 매핑</strong>한다.</li>
+        <li>MMU 하드웨어가 <code>&lt;VPN, offset&gt;</code>을 <code>&lt;PFN, offset&gt;</code>으로 변환한다.</li>
+        <li>가상 주소 공간의 page 하나당 <span class="term">PTE</span>(Page Table Entry) 하나가 존재한다.</li>
+      </ul>
+
+      <h3>4.1 비트 분해 공식 <span class="en">Bit Splitting</span></h3>
+      <p>offset과 VPN의 비트 수는 page 크기와 주소 공간 크기에서 자동으로 정해진다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>값</th><th>공식</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td>offset bits</td><td class="mono">log2(page size)</td><td>page 안의 byte 수를 표현</td></tr>
+            <tr><td>VPN bits</td><td class="mono">(가상주소 bits) − (offset bits)</td><td>page 개수 = 2<sup>VPN bits</sup></td></tr>
+            <tr><td>PTE 개수</td><td class="mono">2<sup>VPN bits</sup></td><td>page 하나당 PTE 하나</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="diagram">
+        <svg id="anim10d1" viewBox="0 0 640 200" role="img" aria-label="가상 주소가 VPN과 offset으로 나뉘고 page table을 거쳐 PFN+offset 물리 주소가 되는 흐름">
+          <!-- VA bits -->
+          <text x="320" y="26" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">Virtual Address (VPN 2bit · offset 4bit 예시)</text>
+          <g font-family="var(--mono)" font-size="13" text-anchor="middle">
+            <rect id="anim10d1_vpnA" x="120" y="36" width="50" height="34" class="dg-accent"/><text x="145" y="59" fill="#fff">Va5</text>
+            <rect id="anim10d1_vpnB" x="170" y="36" width="50" height="34" class="dg-accent"/><text x="195" y="59" fill="#fff">Va4</text>
+            <rect id="anim10d1_offA" x="220" y="36" width="50" height="34" class="dg-box"/><text x="245" y="59" class="dg-text">Va3</text>
+            <rect id="anim10d1_offB" x="270" y="36" width="50" height="34" class="dg-box"/><text x="295" y="59" class="dg-text">Va2</text>
+            <rect id="anim10d1_offC" x="320" y="36" width="50" height="34" class="dg-box"/><text x="345" y="59" class="dg-text">Va1</text>
+            <rect id="anim10d1_offD" x="370" y="36" width="50" height="34" class="dg-box"/><text x="395" y="59" class="dg-text">Va0</text>
+          </g>
+          <text id="anim10d1_vpnLbl" x="170" y="88" text-anchor="middle" class="dg-text" font-size="10" fill="var(--ku)">VPN (index)</text>
+          <text id="anim10d1_offLbl" x="320" y="88" text-anchor="middle" class="dg-text" font-size="10">offset (그대로 복사)</text>
+
+          <!-- page table -->
+          <rect id="anim10d1_pt" x="120" y="108" width="100" height="34" rx="6" class="dg-box"/>
+          <text id="anim10d1_ptLbl" x="170" y="130" text-anchor="middle" class="dg-text" font-size="11">Page Table</text>
+          <line id="anim10d1_vpnArrow" x1="170" y1="70" x2="170" y2="108" class="dg-line" stroke-width="1.5" marker-end="url(#ar4)"/>
+          <text id="anim10d1_lookupLbl" x="240" y="128" class="dg-text" font-size="10" font-style="italic">lookup → PFN</text>
+
+          <!-- PA -->
+          <text id="anim10d1_paLbl" x="320" y="168" text-anchor="middle" class="dg-text" font-size="11" font-weight="700">Physical Address = PFN | offset</text>
+          <g font-family="var(--mono)" font-size="13" text-anchor="middle">
+            <rect id="anim10d1_paPfnA" x="120" y="176" width="50" height="20" class="dg-accent" opacity="0.8"/>
+            <rect id="anim10d1_paPfnB" x="170" y="176" width="50" height="20" class="dg-accent" opacity="0.8"/>
+            <rect id="anim10d1_paOffA" x="220" y="176" width="50" height="20" class="dg-box"/>
+            <rect id="anim10d1_paOffB" x="270" y="176" width="50" height="20" class="dg-box"/>
+            <rect id="anim10d1_paOffC" x="320" y="176" width="50" height="20" class="dg-box"/>
+            <rect id="anim10d1_paOffD" x="370" y="176" width="50" height="20" class="dg-box"/>
+          </g>
+          <line id="anim10d1_pfnArrow" x1="220" y1="125" x2="320" y2="176" class="dg-line" stroke-width="1.3" marker-end="url(#ar4)"/>
+          <line id="anim10d1_offArrow" x1="345" y1="70" x2="345" y2="176" class="dg-line" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#ar4)"/>
+          <defs><marker id="ar4" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 3. VPN으로 page table을 조회해 PFN을 얻고, offset은 손대지 않고 그대로 붙여 물리 주소를 만든다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim10d1P">▶ 동작 보기</button><button class="btn ghost" id="anim10d1R">↺</button></div>
+      <div class="dg-cap" id="anim10d1C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim10d1"); if(!svg) return;
+        var steps=[
+          {ids:["anim10d1_vpnA","anim10d1_vpnB","anim10d1_offA","anim10d1_offB","anim10d1_offC","anim10d1_offD"], cap:"가상 주소(virtual address)가 들어온다. 상위 비트는 VPN, 하위 비트는 offset이다."},
+          {ids:["anim10d1_vpnA","anim10d1_vpnB","anim10d1_vpnLbl"], cap:"상위 비트를 VPN(Virtual Page Number)으로 떼어낸다 — page table의 index로 쓰인다."},
+          {ids:["anim10d1_vpnArrow","anim10d1_pt","anim10d1_ptLbl","anim10d1_lookupLbl"], cap:"VPN으로 page table을 조회(lookup)해 해당 PTE에서 PFN(Physical Frame Number)을 얻는다."},
+          {ids:["anim10d1_pfnArrow","anim10d1_paPfnA","anim10d1_paPfnB"], cap:"얻은 PFN을 물리 주소(physical address)의 상위 비트에 채운다."},
+          {ids:["anim10d1_offLbl","anim10d1_offArrow","anim10d1_paOffA","anim10d1_paOffB","anim10d1_paOffC","anim10d1_paOffD"], cap:"offset은 변환 없이 그대로 하위 비트로 복사된다 (page와 frame 크기가 같으므로)."},
+          {ids:["anim10d1_paLbl","anim10d1_paPfnA","anim10d1_paPfnB","anim10d1_paOffA","anim10d1_paOffB","anim10d1_paOffC","anim10d1_paOffD"], cap:"PFN과 offset을 합쳐 최종 물리 주소(PFN | offset)가 완성된다."}
+        ];
+        var cap=document.getElementById("anim10d1C"), play=document.getElementById("anim10d1P"), rst=document.getElementById("anim10d1R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h3>4.2 워크드 예제 ① — 64바이트 주소공간의 가상 주소 21 <span class="en">VA 21</span></h3>
+      <p>64바이트 주소 공간, 16바이트 page라고 하자. 그러면 offset은 4비트(log2 16), VPN은 2비트(6−4)다. 가상 주소 <strong>21</strong>을 변환해 보자.</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt"># 21 = 0b010101 (6비트)</span>
+<span class="ln">2</span>VPN    = 01  <span class="cmt"># 상위 2비트 → page 1</span>
+<span class="ln">3</span>offset = 0101 = 5  <span class="cmt"># 하위 4비트 → page 안에서 5번째</span>
+<span class="ln">4</span>
+<span class="ln">5</span><span class="cmt"># page table에서 VPN=1 조회 → PFN=111 (=7) 이라고 가정</span>
+<span class="ln">6</span>PFN    = 111
+<span class="ln">7</span>PhysAddr = PFN(111) | offset(0101) = <span class="num">1110101</span>  <span class="cmt"># 물리 주소</span></pre>
+      <p>슬라이드 그림처럼 가상 주소 비트 <code>0 1 0 1 0 1</code> 중 앞 2비트(VPN)만 <strong>Address Translation</strong>을 거쳐 <code>1 1 1</code>(PFN)로 바뀌고, 뒤 4비트(offset) <code>0 1 0 1</code>은 그대로 내려와 물리 주소 <code>1 1 1 0 1 0 1</code>이 된다.</p>
+      <div class="callout note"><span class="h">왜 offset은 안 바뀌나?</span> page와 frame은 크기가 같다. page 안에서 5번째 byte라면, 그 page가 어느 frame에 놓이든 frame 안에서도 5번째 byte다. 그래서 offset은 변환할 필요가 없다.</div>
+
+      <h3>4.3 워크드 예제 ② — 32비트 주소, 4KB page (hex) <span class="en">32-bit · 4KB</span></h3>
+      <p>좀 더 실전적인 설정이다. 슬라이드 예제 그대로 따라가 보자.</p>
+      <ul>
+        <li>가상 주소: <strong>32비트</strong>, 물리 주소: <strong>20비트</strong>, page 크기: <strong>4KB</strong>.</li>
+        <li>offset = log2(4KB) = log2(2<sup>12</sup>) = <strong>12비트</strong> → 16진수로 하위 <strong>3자리</strong>.</li>
+        <li>VPN = 32 − 12 = <strong>20비트</strong> → PTE 개수 = 2<sup>20</sup>.</li>
+      </ul>
+      <pre class="code"><span class="ln">1</span><span class="cmt"># 가상 주소 = 0x0000 4AFE</span>
+<span class="ln">2</span>VPN    = 0x00004   <span class="cmt"># 상위 20비트(hex 5자리) → page table index</span>
+<span class="ln">3</span>offset = 0xAFE     <span class="cmt"># 하위 12비트(hex 3자리)</span>
+<span class="ln">4</span>
+<span class="ln">5</span><span class="cmt"># page table[0x00004] = 0x46 (PFN) 라고 가정</span>
+<span class="ln">6</span>PFN    = 0x46
+<span class="ln">7</span>PhysAddr = (PFN &lt;&lt; 12) | offset = 0x46 . AFE = <span class="num">0x46AFE</span>  <span class="cmt"># 20비트 물리 주소</span></pre>
+      <div class="callout tip"><span class="h">hex로 비트 다루는 요령</span> page 크기가 4KB면 offset이 정확히 12비트 = hex 3자리다. 그래서 hex 주소에서 <strong>뒤 3자리는 무조건 offset</strong>, 나머지 앞부분이 VPN이다. 변환 후에도 뒤 3자리(offset)는 그대로!</div>
+
+      <h2>5. 페이지 테이블은 어디에 저장되나 <span class="en">Where Are Page Tables Stored</span></h2>
+      <ul>
+        <li>각 프로세스의 page table은 <strong>(물리) 메모리에 저장</strong>된다. CPU 안에 넣기엔 너무 크다.</li>
+        <li>page table은 <strong>매우 커질 수 있다</strong>. 아래 5.1 계산 참고.</li>
+        <li>현재 실행 중인 프로세스의 page table이 메모리 어디에 있는지를 MMU가 알아야 한다 → <span class="term">PTBR</span>(Page Table Base Register)에 그 <strong>물리 주소</strong>를 담는다.</li>
+        <li>x86에서 PTBR은 <strong>CR3 레지스터</strong>다. 컨텍스트 스위치 때 CR3를 바꾸면 page table이 통째로 교체된다.</li>
+      </ul>
+
+      <h3>5.1 페이지 테이블 크기 계산 <span class="en">How Big?</span></h3>
+      <p>슬라이드의 핵심 계산이다. 시험 단골.</p>
+      <div class="takeaway">
+        <span class="ico">📐</span>
+        <div><strong>32비트 주소 + 4KB page + 4 bytes/PTE</strong> →
+          PTE 개수 = 2<sup>20</sup>, 크기 = 2<sup>20</sup> × 4B = <strong>4MB / process</strong>.
+          프로세스가 100개면 <strong>총 400MB</strong>가 page table만으로 쓰인다(!).</div>
+      </div>
+      <p>이게 페이징의 큰 부담이다. 해결책은 <strong>page table 자체를 페이징</strong>하는 것, 즉 <span class="term">multi-level page table</span>(13장)이다.</p>
+
+      <figure class="diagram">
+        <svg id="anim10d2" viewBox="0 0 620 200" role="img" aria-label="PTBR이 메모리 안 page table을 가리키고, VPN으로 PTE를 인덱싱하는 그림">
+          <rect id="anim10d2_ptbr" x="20" y="80" width="92" height="40" rx="8" class="dg-box"/>
+          <text id="anim10d2_ptbrLbl" x="66" y="105" text-anchor="middle" class="dg-text" font-size="12" font-weight="700">PTBR</text>
+          <text id="anim10d2_ptbrSub" x="66" y="138" text-anchor="middle" class="dg-text" font-size="9.5" fill="var(--text-faint)">(x86: CR3)</text>
+          <!-- memory column -->
+          <rect x="240" y="24" width="150" height="152" rx="6" fill="none" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <text x="315" y="18" text-anchor="middle" class="dg-text" font-size="10" fill="var(--text-faint)">Physical Memory</text>
+          <rect id="anim10d2_pt" x="250" y="60" width="130" height="80" rx="4" class="dg-box"/>
+          <text id="anim10d2_ptLbl" x="315" y="56" text-anchor="middle" class="dg-text" font-size="10" fill="var(--ku)">Page Table</text>
+          <g font-family="var(--mono)" font-size="10" class="dg-text">
+            <line x1="250" y1="80" x2="380" y2="80" class="dg-line" stroke-width="0.7"/>
+            <line x1="250" y1="100" x2="380" y2="100" class="dg-line" stroke-width="0.7"/>
+            <rect id="anim10d2_pte" x="250" y="100" width="130" height="20" class="dg-accent" opacity="0.85"/>
+            <text id="anim10d2_pteLbl" x="315" y="114" text-anchor="middle" fill="#fff">PTE[VPN] → PFN</text>
+            <line x1="250" y1="120" x2="380" y2="120" class="dg-line" stroke-width="0.7"/>
+          </g>
+          <line id="anim10d2_baseArrow" x1="112" y1="100" x2="250" y2="100" class="dg-line" stroke-width="1.8" marker-end="url(#ar5)"/>
+          <text id="anim10d2_baseLbl" x="180" y="92" text-anchor="middle" class="dg-text" font-size="9.5" font-style="italic">base (phys addr)</text>
+          <!-- VPN index -->
+          <text id="anim10d2_calcLbl" x="500" y="105" text-anchor="middle" class="dg-text" font-size="11">PTEAddr = PTBR + VPN × sizeof(PTE)</text>
+          <line id="anim10d2_calcArrow" x1="390" y1="110" x2="420" y2="110" class="dg-line" stroke-width="1.3" marker-end="url(#ar5)"/>
+          <defs><marker id="ar5" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-soft)"/></marker></defs>
+        </svg>
+        <figcaption>그림 4. PTBR이 메모리 속 page table의 시작 주소를 가리키고, <code>PTBR + VPN×sizeof(PTE)</code>로 해당 PTE의 위치를 계산한다.</figcaption>
+      </figure>
+      <div class="dg-anim"><button class="btn" id="anim10d2P">▶ 동작 보기</button><button class="btn ghost" id="anim10d2R">↺</button></div>
+      <div class="dg-cap" id="anim10d2C"></div>
+      <script>(function(){
+        var svg=document.getElementById("anim10d2"); if(!svg) return;
+        var steps=[
+          {ids:["anim10d2_ptbr","anim10d2_ptbrLbl","anim10d2_ptbrSub"], cap:"PTBR(Page Table Base Register, x86의 CR3)에는 현재 프로세스 page table의 시작 물리 주소가 들어 있다."},
+          {ids:["anim10d2_baseArrow","anim10d2_baseLbl","anim10d2_pt","anim10d2_ptLbl"], cap:"이 base 주소를 따라가면 메모리(physical memory) 안의 page table에 도달한다."},
+          {ids:["anim10d2_calcLbl","anim10d2_calcArrow"], cap:"찾을 PTE의 주소를 계산한다: PTEAddr = PTBR + VPN × sizeof(PTE)."},
+          {ids:["anim10d2_pte","anim10d2_pteLbl"], cap:"계산한 주소의 PTE를 읽어 그 안의 PFN을 얻는다 — 이때 메모리 접근이 한 번 일어난다."}
+        ];
+        var cap=document.getElementById("anim10d2C"), play=document.getElementById("anim10d2P"), rst=document.getElementById("anim10d2R");
+        var i=-1, timer=null;
+        function clearHl(){ svg.querySelectorAll(".dg-hl").forEach(function(e){e.classList.remove("dg-hl");}); }
+        function show(k){ clearHl(); steps[k].ids.forEach(function(id){var e=document.getElementById(id); if(e)e.classList.add("dg-hl");}); cap.className="dg-cap show"; cap.innerHTML='<span class="n">'+(k+1)+"/"+steps.length+'</span><span>'+steps[k].cap+"</span>"; }
+        function stop(){ if(timer){clearInterval(timer);timer=null;} play.textContent="▶ 동작 보기"; }
+        function start(){ if(timer){stop();return;} svg.classList.add("dg-playing"); play.textContent="⏸ 정지"; if(i>=steps.length-1)i=-1; timer=setInterval(function(){ i++; if(i>=steps.length){stop();return;} show(i); }, 1600); }
+        play.onclick=start;
+        rst.onclick=function(){ stop(); clearHl(); svg.classList.remove("dg-playing"); cap.className="dg-cap"; i=-1; };
+      })();</script>
+
+      <h2>6. 페이지 테이블 안에는 무엇이 있나 <span class="en">What's in the Page Table</span></h2>
+      <p>page table은 거창한 것이 아니라 <strong>VPN→물리 주소 매핑을 담은 자료구조(data structure)</strong>일 뿐이다. 가장 단순한 형태는 <strong>배열</strong>이며 이를 <span class="term">linear page table</span>이라 한다. OS는 이 배열을 <strong>VPN으로 인덱싱</strong>해 PTE를 찾는다.</p>
+
+      <h3>6.1 PTE의 주요 플래그 <span class="en">Common Flags of a PTE</span></h3>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>비트</th><th>이름</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">V</td><td>Valid Bit</td><td>이 변환이 유효한가 = <strong>page가 할당되었는가</strong>. 미할당 page 접근 시 fault.</td></tr>
+            <tr><td class="mono">Prot</td><td>Protection Bits</td><td>이 page를 <strong>읽기/쓰기/실행</strong> 중 무엇을 허용하는가.</td></tr>
+            <tr><td class="mono">P</td><td>Present Bit</td><td>page가 <strong>물리 메모리에 있는가, 디스크로 swap out 됐는가</strong>.</td></tr>
+            <tr><td class="mono">D</td><td>Dirty Bit</td><td>메모리에 올라온 뒤 <strong>수정(write)된 적이 있는가</strong>. (쫓아낼 때 디스크에 쓸지 판단)</td></tr>
+            <tr><td class="mono">A</td><td>Reference (Accessed) Bit</td><td>이 page가 <strong>접근된 적이 있는가</strong>. (페이지 교체 정책에서 사용)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>6.2 실제 예: x86 PTE <span class="en">x86 Page Table Entry</span></h3>
+      <p>32비트 x86의 PTE 한 줄. 상위 비트에 PFN, 하위에 각종 제어 비트가 들어간다.</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>필드</th><th>이름</th><th>의미</th></tr></thead>
+          <tbody>
+            <tr><td class="mono c">P</td><td>present</td><td>현재 메모리에 있는지. <strong>valid bit 역할도 겸함</strong>.</td></tr>
+            <tr><td class="mono c">R/W</td><td>read/write</td><td>쓰기 허용 여부.</td></tr>
+            <tr><td class="mono c">U/S</td><td>user/supervisor</td><td>유저 모드에서 접근 가능한지(권한).</td></tr>
+            <tr><td class="mono c">A</td><td>accessed</td><td>접근(참조)된 적 있는지.</td></tr>
+            <tr><td class="mono c">D</td><td>dirty</td><td>수정된 적 있는지.</td></tr>
+            <tr><td class="mono c">PFN</td><td>physical frame number</td><td>상위 비트. 실제 물리 frame 번호.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">그 외 PWT/PCD(캐시 제어), PAT, G(global) 등의 비트가 더 있다.</p>
+
+      <h2>7. 페이징은 느리다 <span class="en">Paging: Too Slow</span></h2>
+      <p>치명적 단점: <strong>모든 메모리 접근마다 주소 변환을 위해 메모리를 한 번 더 읽어야</strong> 한다. PTE가 메모리에 있기 때문이다. 하드웨어가 수행하는 알고리즘은 다음과 같다.</p>
+      <pre class="code"><span class="ln">1</span><span class="cmt">// 가상 주소에서 VPN 추출</span>
+<span class="ln">2</span>VPN = (VirtualAddress &amp; VPN_MASK) &gt;&gt; SHIFT
+<span class="ln">3</span>
+<span class="ln">4</span><span class="cmt">// PTE의 (물리) 주소 계산</span>
+<span class="ln">5</span>PTEAddr = PTBR + (VPN * sizeof(PTE))
+<span class="ln">6</span>
+<span class="ln">7</span><span class="cmt">// PTE를 메모리에서 가져옴 ← 추가 메모리 접근!</span>
+<span class="ln">8</span>PTE = <span class="fn">AccessMemory</span>(PTEAddr)
+<span class="ln">9</span>
+<span class="ln">10</span><span class="cmt">// 접근 가능 여부 확인</span>
+<span class="ln">11</span><span class="kw">if</span> (PTE.Valid == False):
+<span class="ln">12</span>    <span class="fn">RaiseException</span>(SEGMENTATION_FAULT)
+<span class="ln">13</span><span class="kw">else if</span> (<span class="fn">CanAccess</span>(PTE.ProtectBits) == False):
+<span class="ln">14</span>    <span class="fn">RaiseException</span>(PROTECTION_FAULT)
+<span class="ln">15</span><span class="kw">else</span>:
+<span class="ln">16</span>    <span class="cmt">// 접근 OK: 물리 주소 만들어 데이터 가져옴</span>
+<span class="ln">17</span>    offset   = VirtualAddress &amp; OFFSET_MASK
+<span class="ln">18</span>    PhysAddr = (PTE.PFN &lt;&lt; PFN_SHIFT) | offset
+<span class="ln">19</span>    Register = <span class="fn">AccessMemory</span>(PhysAddr)   <span class="cmt">// 실제 데이터 접근 (2번째)</span></pre>
+      <div class="callout warn"><span class="h">메모리 접근이 2배</span> 8번째 줄(PTE 읽기) + 19번째 줄(데이터 읽기) = <strong>접근당 메모리 2회</strong>. 단순 선형 페이지 테이블은 메모리 참조 수를 명령당 2배로 만든다. <strong>해결책 = 하드웨어 캐시 TLB</strong>(11장).</div>
+
+      <h2>8. 메모리 트레이스로 보기 <span class="en">A Memory Trace</span></h2>
+      <p>실제 코드가 돌 때 메모리 접근이 어떻게 일어나는지 추적해 보자. 다음 C 코드를 컴파일한다.</p>
+      <pre class="code"><span class="ln">1</span><span class="kw">int</span> array[<span class="num">1000</span>];
+<span class="ln">2</span>...
+<span class="ln">3</span><span class="kw">for</span> (i = <span class="num">0</span>; i &lt; <span class="num">1000</span>; i++)
+<span class="ln">4</span>    array[i] = <span class="num">0</span>;</pre>
+      <p>결과 어셈블리(가상 주소 0x1024부터)는 다음과 같다.</p>
+      <pre class="code"><span class="ln">1</span>0x1024  movl $0x0,(%edi,%eax,4)   <span class="cmt"># array[i]=0 : 주소 %edi+%eax*4 에 0 저장</span>
+<span class="ln">2</span>0x1028  incl %eax                 <span class="cmt"># i++</span>
+<span class="ln">3</span>0x102c  cmpl $0x03e8,%eax         <span class="cmt"># i &lt; 1000 (0x3e8) 비교</span>
+<span class="ln">4</span>0x1030  jne  0x1024               <span class="cmt"># 아니면 루프 처음으로</span></pre>
+
+      <h3>8.1 트레이스 설정 <span class="en">Setup</span></h3>
+      <ul>
+        <li>가상 주소 공간: <strong>64KB</strong>, page 크기: <strong>1KB</strong> → offset 10비트.</li>
+        <li>page table은 물리 주소 <strong>PA 1024</strong>(frame 1)에 있다. (frame 0은 OS 예약)</li>
+        <li>코드는 가상 page <strong>1</strong>(VA 1024~2047)에, 배열은 VA 40000부터 시작하므로 가상 page <strong>39</strong>(VA 39936~40959)에 걸쳐 있다(배열 끝 43999).</li>
+        <li>매핑: <strong>page 1 → frame 4</strong>(PA 4096), <strong>page 39 → frame 7</strong>(PA 7232 부근).</li>
+      </ul>
+
+      <h3>8.2 루프 1회에 일어나는 10번의 메모리 접근 <span class="en">10 accesses / iteration</span></h3>
+      <p>명령 4개(movl, incl, cmpl, jne)를 실행하는데, 각 명령마다 ① <strong>명령어 페치(instruction fetch)</strong>를 위한 PTE 접근 + 명령어 자체 접근이 있고, movl은 ② <strong>배열 쓰기</strong>를 위한 PTE 접근 + 데이터 접근이 추가된다. 슬라이드의 ①~⑩ 순서를 표로 정리하면:</p>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th class="c">#</th><th>접근 대상</th><th class="mono">VA</th><th class="mono">PA</th></tr></thead>
+          <tbody>
+            <tr><td class="c">①</td><td>page table[1] (movl PTE)</td><td class="mono">1024</td><td class="mono">4096</td></tr>
+            <tr><td class="c">②</td><td>movl 명령어 페치</td><td class="mono">1024</td><td class="mono">4096</td></tr>
+            <tr><td class="c">③</td><td>page table[39] (array PTE)</td><td class="mono">40000</td><td class="mono">7232</td></tr>
+            <tr><td class="c">④</td><td>array[i] 쓰기 (mov)</td><td class="mono">40000</td><td class="mono">7232</td></tr>
+            <tr><td class="c">⑤</td><td>page table[1] (incl PTE)</td><td class="mono">1028</td><td class="mono">4100</td></tr>
+            <tr><td class="c">⑥</td><td>incl 명령어 페치</td><td class="mono">1028</td><td class="mono">4100</td></tr>
+            <tr><td class="c">⑦</td><td>page table[1] (cmpl PTE)</td><td class="mono">102C</td><td class="mono">4104</td></tr>
+            <tr><td class="c">⑧</td><td>cmpl 명령어 페치</td><td class="mono">102C</td><td class="mono">4104</td></tr>
+            <tr><td class="c">⑨</td><td>page table[1] (jne PTE)</td><td class="mono">1030</td><td class="mono">4108</td></tr>
+            <tr><td class="c">⑩</td><td>jne 명령어 페치</td><td class="mono">1030</td><td class="mono">4108</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout exam"><span class="h">📝 시험 포인트 — 접근 수 패턴</span> 명령 4개짜리 루프 한 바퀴에 <strong>메모리 접근 10회</strong>(명령 페치용 PTE 4 + 명령어 4 + 배열 PTE 1 + 배열 데이터 1). <strong>모든 명령어 접근마다 PTE 접근이 짝으로 따라붙는다</strong>는 점, 그리고 반복(iteration)마다 같은 패턴이 page table[1]과 page table[39]에서 반복된다는 점이 핵심이다. 이 “2배” 오버헤드가 TLB(11장)의 동기다.</div>
+
+      <h2>9. 페이징 인터랙티브 <span class="en">Interactive</span></h2>
+      <p>아래 두 도구로 직접 손을 움직여 보자. <strong>(A) 주소 변환 시뮬레이터</strong>는 가상 주소를 VPN+offset으로 쪼개 page table에서 PFN을 찾아 물리 주소를 만든다. <strong>(B) 페이지 테이블 크기 계산기</strong>는 주소공간/페이지/PTE 크기로부터 테이블 크기를 구한다.</p>
+
+      <div class="sim" id="xlate-sim">
+        <div class="sim-title">(A) Paging Address-Translation Simulator</div>
+        <div class="sim-sub">가상 주소를 입력하면 <b>VPN+offset</b>으로 분해 → page table 조회 → <b>물리 주소</b>(PFN·offset)를 만든다. 아래 page table은 그림 2 예제(<code>[3,7,5,2]</code>)를 기본값으로 둔다.</div>
+        <div class="range-row" style="flex-wrap:wrap;gap:14px">
+          <label>주소공간 크기:
+            <select id="x-as">
+              <option value="6" selected>64 B (6-bit)</option>
+              <option value="8">256 B (8-bit)</option>
+              <option value="10">1 KB (10-bit)</option>
+            </select>
+          </label>
+          <label>page 크기:
+            <select id="x-ps">
+              <option value="4" selected>16 B (offset 4-bit)</option>
+              <option value="5">32 B (offset 5-bit)</option>
+              <option value="6">64 B (offset 6-bit)</option>
+            </select>
+          </label>
+          <label>가상 주소(10진):
+            <input id="x-va" type="number" value="21" min="0" style="width:90px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)">
+          </label>
+        </div>
+        <div style="margin:10px 0 6px;font-size:13px;color:var(--text-soft)">Page Table (각 VPN의 PFN, 쉼표로 구분 · 음수=invalid):
+          <input id="x-pt" type="text" value="3,7,5,2" style="width:220px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text);font-family:var(--mono)"></div>
+        <div class="controls">
+          <button class="btn" id="x-go">▶ 변환 실행</button>
+          <button class="btn ghost" id="x-reset">↺ 기본값</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="x-vpn">—</div><div class="l">VPN (index)</div></div>
+          <div class="stat"><div class="v" id="x-off">—</div><div class="l">offset</div></div>
+          <div class="stat"><div class="v" id="x-pfn">—</div><div class="l">PFN</div></div>
+          <div class="stat"><div class="v" id="x-pa">—</div><div class="l">물리 주소(10진)</div></div>
+        </div>
+        <div class="log" id="x-log">대기 중… 가상 주소를 넣고 “변환 실행”을 누르세요.</div>
+      </div>
+
+      <div class="sim" id="ptsize-sim">
+        <div class="sim-title">(B) Page-Table Size Calculator</div>
+        <div class="sim-sub">선형 페이지 테이블 크기 = <b>2<sup>(가상주소 bits − offset bits)</sup> × (PTE 크기)</b>. 슬라이드 예제(32-bit·4KB·4B)는 4MB가 나온다.</div>
+        <div class="range-row" style="flex-wrap:wrap;gap:14px">
+          <label>가상 주소 bits:
+            <input id="p-vb" type="number" value="32" min="1" max="64" style="width:70px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)">
+          </label>
+          <label>page 크기:
+            <select id="p-ps">
+              <option value="9">512 B</option>
+              <option value="10">1 KB</option>
+              <option value="12" selected>4 KB</option>
+              <option value="13">8 KB</option>
+            </select>
+          </label>
+          <label>PTE 크기(byte):
+            <input id="p-pe" type="number" value="4" min="1" max="64" style="width:70px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)">
+          </label>
+          <label>프로세스 수:
+            <input id="p-np" type="number" value="100" min="1" style="width:80px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-sunken);color:var(--text)">
+          </label>
+        </div>
+        <div class="controls">
+          <button class="btn" id="p-go">▶ 계산</button>
+          <button class="btn ghost" id="p-reset">↺ 기본값</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="p-off">—</div><div class="l">offset bits</div></div>
+          <div class="stat"><div class="v" id="p-vpn">—</div><div class="l">VPN bits</div></div>
+          <div class="stat"><div class="v" id="p-ent">—</div><div class="l">PTE 개수</div></div>
+          <div class="stat"><div class="v" id="p-one">—</div><div class="l">테이블/프로세스</div></div>
+        </div>
+        <div class="log" id="p-log">대기 중… 값을 넣고 “계산”을 누르세요.</div>
+      </div>
+
+      <h2>10. 페이징의 장단점 총정리 <span class="en">Pros &amp; Cons</span></h2>
+      <div class="two-col">
+        <div class="card">
+          <h4>✅ Pros (장점)</h4>
+          <ul>
+            <li><strong>비연속(non-contiguous)</strong> 메모리 할당 지원.</li>
+            <li><strong>외부 단편화(external fragmentation) 없음.</strong></li>
+            <li>할당·해제가 빠름: free frame을 list/bitmap으로 관리.
+              <ul>
+                <li>할당: <strong>연속 공간을 찾을 필요 없음</strong>.</li>
+                <li>해제: <strong>인접 빈 공간과 coalesce(병합)할 필요 없음</strong>.</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>⚠️ Cons (단점)</h4>
+          <ul>
+            <li><span class="term">내부 단편화(internal fragmentation)</span>: page 안에서 남는 공간 낭비. <strong>page가 클수록 낭비도 커짐</strong>.</li>
+            <li><strong>메모리 참조 오버헤드</strong>: 명령당 메모리 참조 수가 <strong>2배</strong>. → 해결: <strong>TLB</strong> 같은 하드웨어 지원.</li>
+            <li><strong>page table 저장 공간</strong>: page마다 PTE 1개 필요. 예) 32-bit·4KB → 2<sup>20</sup> PTE = <strong>4MB/프로세스</strong>, 100개면 400MB. → 해결: <strong>multi-level page table</strong>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout warn"><span class="h">함정: 외부 vs 내부 단편화</span> 페이징은 <strong>외부</strong> 단편화는 없애지만 <strong>내부</strong> 단편화는 새로 만든다(마지막 page의 빈 부분). “페이징은 단편화가 전혀 없다”는 <strong>틀린 서술</strong>이다. 반대로 세그멘테이션은 외부 단편화가 문제다.</div>
+
+      <h2>핵심 정리 <span class="en">Summary</span></h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>개념</th><th>요점</th></tr></thead>
+          <tbody>
+            <tr><td>Paging</td><td>주소 공간을 <strong>고정 크기</strong> page로, 물리 메모리를 같은 크기 frame으로 분할.</td></tr>
+            <tr><td>page / frame</td><td>page=가상 조각, frame=물리 조각. 크기 동일 → 어떤 page든 빈 frame에 배치.</td></tr>
+            <tr><td>주소 변환</td><td>VA = VPN + offset. VPN으로 page table 조회 → PFN. offset은 <strong>그대로</strong> 복사.</td></tr>
+            <tr><td>page table</td><td>VPN→PFN 매핑 자료구조(선형=배열). 메모리에 저장, PTBR(x86 CR3)이 가리킴.</td></tr>
+            <tr><td>PTE 비트</td><td>Valid · Protection · Present · Dirty · Reference(Accessed).</td></tr>
+            <tr><td>장점</td><td>비연속 할당, 외부 단편화 없음, 할당/해제 단순·고속.</td></tr>
+            <tr><td>단점</td><td>내부 단편화, 접근당 메모리 2배(→TLB), 테이블 저장 공간 큼(→multi-level).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>자가진단 퀴즈 <span class="en">Quiz</span></h2>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">1</span>페이징(paging)과 세그멘테이션(segmentation)의 가장 근본적인 차이는?</div>
+        <button class="opt">페이징은 디스크를 쓰고 세그멘테이션은 안 쓴다</button>
+        <button class="opt" data-correct="1">페이징은 고정 크기(fixed-sized) 단위로, 세그멘테이션은 가변 크기(variable size)로 나눈다</button>
+        <button class="opt">페이징은 보호(protection)를 지원하지 않는다</button>
+        <button class="opt">세그멘테이션은 page table을 쓰지 않는다</button>
+        <div class="explain"><span class="h">해설</span> 핵심은 “조각의 크기”다. 페이징=고정 크기(page), 세그멘테이션=가변 크기(논리 단위). 고정 크기라서 페이징은 외부 단편화가 사라진다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">2</span>가상 주소 32비트, page 크기 4KB일 때 offset과 VPN의 비트 수는?</div>
+        <button class="opt">offset 4비트 / VPN 28비트</button>
+        <button class="opt">offset 16비트 / VPN 16비트</button>
+        <button class="opt" data-correct="1">offset 12비트 / VPN 20비트</button>
+        <button class="opt">offset 20비트 / VPN 12비트</button>
+        <div class="explain"><span class="h">해설</span> offset = log2(4KB) = log2(2<sup>12</sup>) = 12비트. VPN = 32 − 12 = 20비트. 따라서 PTE 개수는 2<sup>20</sup>개.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">3</span>32비트 주소, 4KB page, PTE당 4바이트일 때 <strong>프로세스 1개</strong>의 선형 페이지 테이블 크기는?</div>
+        <button class="opt">4KB</button>
+        <button class="opt">1MB</button>
+        <button class="opt" data-correct="1">4MB</button>
+        <button class="opt">400MB</button>
+        <div class="explain"><span class="h">해설</span> 2<sup>20</sup> entries × 4B = 4MB / process. 400MB는 프로세스 100개일 때의 <strong>총합</strong>이다(함정!).</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">4</span>주소 변환 시 가상 주소의 <strong>offset</strong> 부분은 어떻게 처리되는가?</div>
+        <button class="opt">page table을 통해 변환된다</button>
+        <button class="opt">PTBR과 더해진다</button>
+        <button class="opt" data-correct="1">변환 없이 물리 주소로 그대로 복사된다</button>
+        <button class="opt">항상 0으로 채워진다</button>
+        <div class="explain"><span class="h">해설</span> page와 frame은 크기가 같으므로 page 안의 위치(offset)는 frame 안에서도 동일하다. 따라서 offset은 변환하지 않고 그대로 붙인다. 변환되는 것은 VPN→PFN뿐.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>TLB가 없는 순수 페이징에서, 데이터 한 번 접근에 필요한 메모리 접근 횟수와 그 이유로 옳은 것은?</div>
+        <button class="opt">1회 — 페이지 테이블이 CPU 레지스터에 있어서</button>
+        <button class="opt" data-correct="1">2회 — PTE를 메모리에서 읽고(1) 실제 데이터를 읽기(1) 때문</button>
+        <button class="opt">3회 — VPN, PFN, offset을 각각 읽어서</button>
+        <button class="opt">0회 — MMU가 모두 처리해서</button>
+        <div class="explain"><span class="h">해설</span> page table은 메모리에 있으므로 PTE 읽기 1회 + 데이터 읽기 1회 = 2회. 이 “2배” 오버헤드를 줄이려고 TLB(캐시)를 둔다.</div>
+      </div>
+
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">6</span>페이징의 단편화에 대한 설명으로 옳은 것은?</div>
+        <button class="opt">외부·내부 단편화가 모두 없다</button>
+        <button class="opt">외부 단편화는 있지만 내부 단편화는 없다</button>
+        <button class="opt" data-correct="1">외부 단편화는 없지만 내부 단편화는 생길 수 있다</button>
+        <button class="opt">page가 클수록 내부 단편화가 줄어든다</button>
+        <div class="explain"><span class="h">해설</span> 고정 크기라 외부 단편화는 없다. 하지만 마지막 page를 다 못 채우면 그 안에 빈 공간(내부 단편화)이 생긴다. page가 <strong>클수록</strong> 내부 단편화 낭비는 <strong>커진다</strong>.</div>
+      </div>
+
+      <details class="reveal">
+        <summary>서술형 연습: “순수 페이징의 세 가지 단점과 각각의 해결책”을 3~4문장으로 설명해 보세요.</summary>
+        <div class="ans">
+          <p>① <strong>내부 단편화(internal fragmentation)</strong> — page를 다 채우지 못해 낭비가 생기며, page가 클수록 심해진다(작은 page로 완화하나 PTE 수가 늘어 trade-off).
+          ② <strong>메모리 참조 오버헤드</strong> — PTE가 메모리에 있어 접근당 메모리 참조가 2배가 되며, <strong>TLB</strong> 같은 하드웨어 캐시로 해결한다(11장).
+          ③ <strong>page table 저장 공간</strong> — page마다 PTE가 필요해 32-bit·4KB 기준 프로세스당 4MB(100개면 400MB)나 들며, page table 자체를 페이징하는 <strong>multi-level page table</strong>로 해결한다(13장).</p>
+        </div>
+      </details>
+
+      <h2>📝 시험 대비 실전 문제 <span class="en">Exam-style Practice</span></h2>
+      <div class="callout exam"><span class="h">출제 형식</span> 실제 시험은 <strong>True/False · Fill-in-the-blank · Descriptive</strong> 세 유형으로 <strong>영어로</strong> 출제됩니다. 문제는 영어, 해설·모범답안은 이해를 돕기 위해 한국어로 정리했습니다.</div>
+
+      <h3>① True / False</h3>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">1</span>In paging, a page (virtual) and a page frame (physical) always have the same size.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> page와 frame은 <strong>같은 고정 크기(fixed size)</strong>다. 그래서 어떤 page든 비어 있는 아무 frame에나 넣을 수 있고, offset도 변환 없이 그대로 쓸 수 있다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">2</span>During address translation, the offset is looked up through the page table just like the VPN.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> page table로 변환되는 것은 <strong>VPN→PFN</strong>뿐이다. offset(하위 비트)은 변환 없이 물리 주소로 <strong>그대로 복사</strong>된다(page와 frame 크기가 같기 때문).</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">3</span>Paging eliminates external fragmentation but can still cause internal fragmentation.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> 고정 크기라 외부 단편화(external fragmentation)는 사라지지만, 마지막 page를 다 못 채우면 그 안에 내부 단편화(internal fragmentation)가 생긴다. “페이징은 단편화가 전혀 없다”는 틀린 서술이다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">4</span>Each process's page table is stored inside the CPU because it is too small to keep in memory.</div>
+        <button class="opt">⭕ True</button>
+        <button class="opt" data-correct="1">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>False.</strong> 정반대다. page table은 <strong>너무 커서</strong> CPU 안에 넣을 수 없고 <strong>물리 메모리</strong>에 저장한다. 그 시작 물리 주소를 <strong>PTBR</strong>(x86의 <strong>CR3</strong>)이 가리킨다.</div>
+      </div>
+      <div class="quiz tf" data-answer>
+        <div class="q"><span class="qn">5</span>With a simple linear page table and no TLB, each memory reference requires two memory accesses.</div>
+        <button class="opt" data-correct="1">⭕ True</button>
+        <button class="opt">❌ False</button>
+        <div class="explain"><span class="h">해설</span> <strong>True.</strong> PTE가 메모리에 있으므로 PTE 읽기 1회 + 실제 데이터 읽기 1회 = <strong>접근당 메모리 2회</strong>. 이 “2배” 오버헤드를 줄이는 해결책이 TLB(11장)다.</div>
+      </div>
+
+      <h3>② Fill-in-the-blank</h3>
+      <div class="fib">
+        <p class="hint">빈칸을 클릭하면 정답이 나타납니다. (Click each blank to reveal the answer.)</p>
+        <ol>
+          <li>A virtual address is split into a high-order <span class="blank" data-a="VPN"></span> and a low-order <span class="blank" data-a="offset"></span>.</li>
+          <li>The page table maps a virtual page number to a physical <span class="blank" data-a="frame"></span> number (PFN).</li>
+          <li>For a 32-bit virtual address with a 4KB page, the offset is <span class="blank" data-a="12"></span> bits and the VPN is <span class="blank" data-a="20"></span> bits.</li>
+          <li>With 32-bit addresses, 4KB pages, and 4 bytes per PTE, one process's linear page table is <span class="blank" data-a="4MB"></span>.</li>
+          <li>The register that holds the physical address of the current process's page table is the <span class="blank" data-a="PTBR"></span> (called <span class="blank" data-a="CR3"></span> on x86).</li>
+          <li>The PTE bit that indicates whether a translation is valid (the page is allocated) is the <span class="blank" data-a="valid bit"></span>.</li>
+        </ol>
+      </div>
+
+      <h3>③ Descriptive</h3>
+      <details class="reveal">
+        <summary>1. Explain how a virtual address is translated to a physical address under paging, and why the offset is not translated.</summary>
+        <div class="ans"><strong>모범답안.</strong> 가상 주소는 상위 비트인 <strong>VPN(Virtual Page Number)</strong>과 하위 비트인 <strong>offset</strong>으로 나뉜다. MMU는 VPN을 page table의 <strong>index</strong>로 사용해 해당 PTE를 찾고, 거기서 <strong>PFN(Physical Frame Number)</strong>을 얻는다. 물리 주소는 (PFN << offset bits) | offset 으로 만들어진다. offset을 변환하지 않는 이유는 <strong>page와 frame의 크기가 같기</strong> 때문이다 — page 안에서 k번째 byte는 그 page가 어느 frame에 놓이든 frame 안에서도 k번째 byte이므로 offset은 그대로 복사하면 된다.
+          <div class="pts"><b>채점 포인트:</b> ① VA = VPN + offset 분해 ② VPN으로 page table 조회 → PFN ③ 물리 주소 = PFN | offset 결합 ④ offset 불변 이유(page·frame 크기 동일)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>2. Given 32-bit virtual addresses, 4KB pages, and 4-byte PTEs, derive the linear page table size per process and explain why this is a problem and how it is addressed.</summary>
+        <div class="ans"><strong>모범답안.</strong> offset = log2(4KB) = log2(2¹²) = <strong>12 bits</strong>, VPN = 32 − 12 = <strong>20 bits</strong>이므로 PTE 개수 = 2²⁰. 테이블 크기 = 2²⁰ × 4B = <strong>4MB / process</strong>. 프로세스가 많아지면(예: 100개 → 400MB) page table만으로 막대한 메모리를 쓰게 되는 것이 문제다. 더구나 대부분의 주소 공간은 비어 있어 PTE가 낭비된다. 해결책은 page table 자체를 페이징하는 <strong>multi-level page table</strong>(13장)로, 사용되지 않는 영역의 테이블 페이지를 만들지 않아 공간을 크게 절약한다.
+          <div class="pts"><b>채점 포인트:</b> ① offset 12 / VPN 20 bit 도출 ② PTE 개수 2²⁰ ③ 4MB/process 계산 ④ 문제(프로세스마다 큰 공간·희소성 낭비) ⑤ 해결책(multi-level page table)</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>3. Compare segmentation and paging in terms of piece size, and state the main advantages and disadvantages of paging.</summary>
+        <div class="ans"><strong>모범답안.</strong> 가장 근본적인 차이는 <strong>조각의 크기</strong>다. 세그멘테이션(segmentation)은 주소 공간을 code·stack·heap 같은 논리 단위의 <strong>가변 크기(variable size)</strong>로 나눠 시간이 지나면 <strong>외부 단편화</strong>가 생긴다. 페이징(paging)은 의미와 무관하게 <strong>고정 크기(fixed size)</strong>인 page로 잘라 외부 단편화가 사라진다. <strong>장점:</strong> 비연속(non-contiguous) 할당 가능, 외부 단편화 없음, free frame을 list/bitmap으로 관리하므로 할당·해제가 단순·고속(연속 공간 탐색·coalesce 불필요). <strong>단점:</strong> ① 내부 단편화, ② 접근당 메모리 참조 2배(→ TLB), ③ page table 저장 공간이 큼(→ multi-level page table).
+          <div class="pts"><b>채점 포인트:</b> ① 크기 차이(가변 vs 고정) ② 페이징 장점(비연속·외부 단편화 없음·관리 단순) ③ 페이징 단점 3가지(내부 단편화·2배 접근·테이블 공간)와 각 해결책</div>
+        </div>
+      </details>
+
+      <div class="complete-row">
+        <input type="checkbox" id="mark-complete">
+        <label for="mark-complete">이 강의 다 봤어요 (진행률에 반영)</label>
+      </div>
+
+      <nav class="lec-footer" id="lec-footer"></nav>
+
+    </main>
+    <aside class="toc" id="toc"></aside>
+  </div>
+</div>
+
+<script src="../assets/app.js?v=10"></script>
+<script>
+/* ---- Bespoke: Paging address-translation simulator ---- */
+(function () {
+  var el = function (id) { return document.getElementById(id); };
+  if (!el("xlate-sim")) return;
+  function bin(n, w) { var s = (n >>> 0).toString(2); while (s.length < w) s = "0" + s; return s; }
+  function run() {
+    var asBits = parseInt(el("x-as").value, 10);     // total VA bits
+    var offBits = parseInt(el("x-ps").value, 10);     // offset bits
+    var vpnBits = asBits - offBits;
+    var va = parseInt(el("x-va").value, 10);
+    var log = el("x-log");
+    if (vpnBits < 1) { log.textContent = "⚠️ page 크기가 주소공간보다 큽니다. offset bits < 주소공간 bits 이어야 합니다."; return; }
+    var maxVA = Math.pow(2, asBits) - 1;
+    if (isNaN(va) || va < 0) { log.textContent = "⚠️ 0 이상의 가상 주소를 입력하세요."; return; }
+    if (va > maxVA) { log.textContent = "⚠️ 가상 주소가 주소공간 범위를 벗어났습니다 (최대 " + maxVA + ")."; return; }
+    var pt = el("x-pt").value.split(",").map(function (s) { return parseInt(s.trim(), 10); });
+    var offMask = Math.pow(2, offBits) - 1;
+    var vpn = va >>> offBits;
+    var off = va & offMask;
+    el("x-vpn").textContent = vpn;
+    el("x-off").textContent = off;
+    var out = "가상 주소 " + va + " = 0b" + bin(va, asBits) + " (" + asBits + "비트)";
+    out += "\n  ├ VPN    = 상위 " + vpnBits + "비트 = 0b" + bin(vpn, vpnBits) + " = " + vpn;
+    out += "\n  └ offset = 하위 " + offBits + "비트 = 0b" + bin(off, offBits) + " = " + off;
+    if (vpn >= pt.length || isNaN(pt[vpn])) {
+      el("x-pfn").textContent = "✗"; el("x-pa").textContent = "—";
+      out += "\n\n❌ page table[" + vpn + "] 항목이 없습니다 → 변환 불가.";
+      log.textContent = out; return;
+    }
+    var pfn = pt[vpn];
+    if (pfn < 0) {
+      el("x-pfn").textContent = "invalid"; el("x-pa").textContent = "—";
+      out += "\n\n❌ page table[" + vpn + "] = invalid (valid bit=0) → SEGFAULT.";
+      log.textContent = out; return;
+    }
+    var pa = (pfn << offBits) | off;
+    el("x-pfn").textContent = pfn;
+    el("x-pa").textContent = pa;
+    out += "\n\npage table[" + vpn + "] = PFN " + pfn + " (0b" + bin(pfn, vpnBits) + ")";
+    out += "\n물리 주소 = (PFN << " + offBits + ") | offset";
+    out += "\n          = 0b" + bin(pfn, vpnBits) + bin(off, offBits) + " = " + pa + " ✅";
+    log.textContent = out;
+  }
+  el("x-go").onclick = run;
+  el("x-reset").onclick = function () {
+    el("x-as").value = "6"; el("x-ps").value = "4"; el("x-va").value = "21"; el("x-pt").value = "3,7,5,2";
+    el("x-vpn").textContent = el("x-off").textContent = el("x-pfn").textContent = el("x-pa").textContent = "—";
+    el("x-log").textContent = "기본값으로 초기화했습니다. VA=21, page table=[3,7,5,2].";
+  };
+})();
+
+/* ---- Bespoke: Page-table size calculator ---- */
+(function () {
+  var el = function (id) { return document.getElementById(id); };
+  if (!el("ptsize-sim")) return;
+  function fmtBytes(n) {
+    var u = ["B", "KB", "MB", "GB", "TB", "PB"], i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (n % 1 === 0 ? n : n.toFixed(2)) + " " + u[i];
+  }
+  function fmtPow(exp) {
+    if (exp <= 30) return Math.pow(2, exp).toLocaleString();
+    return "2^" + exp;
+  }
+  function run() {
+    var vb = parseInt(el("p-vb").value, 10);
+    var off = parseInt(el("p-ps").value, 10);
+    var pe = parseInt(el("p-pe").value, 10);
+    var np = parseInt(el("p-np").value, 10);
+    var log = el("p-log");
+    if (isNaN(vb) || vb < 1 || vb > 64) { log.textContent = "⚠️ 가상 주소 bits는 1~64 사이여야 합니다."; return; }
+    if (off >= vb) { log.textContent = "⚠️ offset bits가 주소 bits보다 큽니다."; return; }
+    if (isNaN(pe) || pe < 1) { log.textContent = "⚠️ PTE 크기를 올바르게 입력하세요."; return; }
+    var vpnBits = vb - off;
+    // entries & size via exponents to avoid overflow
+    var entries = Math.pow(2, vpnBits);
+    var oneSize = entries * pe;                 // bytes per process
+    var total = oneSize * (isNaN(np) ? 1 : np);
+    el("p-off").textContent = off + " bit";
+    el("p-vpn").textContent = vpnBits + " bit";
+    el("p-ent").textContent = vpnBits <= 30 ? entries.toLocaleString() : ("2^" + vpnBits);
+    el("p-one").textContent = fmtBytes(oneSize);
+    var out = "offset bits = log2(page) = " + off;
+    out += "\nVPN bits   = " + vb + " - " + off + " = " + vpnBits;
+    out += "\nPTE 개수   = 2^" + vpnBits + " = " + fmtPow(vpnBits);
+    out += "\n테이블/프로세스 = 2^" + vpnBits + " × " + pe + "B = " + fmtBytes(oneSize);
+    if (!isNaN(np)) out += "\n프로세스 " + np + "개 총합 = " + fmtBytes(total);
+    log.textContent = out;
+  }
+  el("p-go").onclick = run;
+  el("p-reset").onclick = function () {
+    el("p-vb").value = "32"; el("p-ps").value = "12"; el("p-pe").value = "4"; el("p-np").value = "100";
+    el("p-off").textContent = el("p-vpn").textContent = el("p-ent").textContent = el("p-one").textContent = "—";
+    el("p-log").textContent = "기본값으로 초기화했습니다 (32-bit · 4KB · 4B/PTE · 100 procs → 4MB/proc, 400MB total).";
+  };
+})();
+</script>
+</body>
+</html>
