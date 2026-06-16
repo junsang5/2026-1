@@ -88,6 +88,7 @@
         </svg>
         <figcaption>그림 1. 기둥 배근. 주근은 축력·휨, 띠철근은 좌굴 방지·전단·구속. 띠철근 간격은 단부 150mm·중앙 300mm.</figcaption>
       </figure>
+      <div class="callout tip"><span class="h">기둥 피복두께와 타이바</span> 기둥 피복은 콘크리트강도 <strong>40MPa 이상이면 30mm</strong>, <strong>40MPa 미만이면 40mm</strong>. 주근이 많으면 중간 주근의 좌굴을 막고 구속효과를 높이려 <strong>타이바</strong>(이형철근 10mm, 간격은 띠철근에 따름)를 추가한다.</div>
       <div class="callout note"><span class="h">기둥의 모멘트와 내진</span> 수평하중(지진)을 받으면 기둥은 <strong>캔틸레버 보처럼 거동</strong>해 휨모멘트·전단력이 생긴다. 그래서 띠철근을 단부에 촘촘히 둔다. 내진설계의 원칙은 <strong>강기둥-약보</strong>(기둥보다 보가 먼저 파괴되게) — 기둥이 먼저 무너지면 건물 전체가 붕괴하기 때문.</div>
 
       <h2>2. 전단벽과 벽 배근 <span class="en">Shear Wall &amp; Wall Rebar</span></h2>
@@ -145,10 +146,12 @@
         </table>
       </div>
       <div class="callout note"><span class="h">내민거리와 동결심도</span> 기초를 외벽보다 바깥으로 <strong>내밀면(내민거리)</strong> 기둥 하중 전달과 <strong>동결심도</strong> 확보에 유리하다. 동결심도란 겨울에 땅이 어는 깊이로, 기초를 그 아래 두어야 동상 피해를 막는다.</div>
+      <div class="callout tip"><span class="h">기초의 배근</span> 기초는 상·하부에 주철근을 깔며, <strong>주근은 단변 방향</strong>으로 배치한다(슬래브와 같은 논리). 흙에 닿는 면이 커서 피복은 <strong>하부 40~80mm·상부 20~40mm</strong>로 두껍게 둔다.</div>
 
       <h2>5. 커튼월 <span class="en">Curtain Wall</span></h2>
       <p><span class="term">커튼월</span>은 <strong>하중을 받지 않는 비내력 외피</strong>다. 자중과 <strong>풍하중</strong>만 파스너를 통해 슬래브·보로 전달한다.
          아래 구성요소를 클릭해 역할을 확인하라.</p>
+      <div class="callout note"><span class="h">습식 vs 건식, 그리고 열교</span> 외벽은 물을 쓰는 <strong>습식</strong>(조적·미장)과 공장 제작·조립하는 <strong>건식</strong>(커튼월·패널)으로 나뉜다. 커튼월은 대표적 건식 외피다. 단, 금속 프레임(멀리온·트랜섬)은 <strong>열교(thermal bridge)</strong>가 되기 쉬워 단열바·복층유리로 열교를 끊는 것이 패시브 설계의 핵심이다.</div>
       <div class="sim" id="cw-sim">
         <div class="sim-title">커튼월 구성요소 (Curtain Wall Parts)</div>
         <div class="sim-sub">부재 버튼을 누르면 단면도에서 위치가 강조되고 역할이 표시됩니다.</div>
@@ -160,6 +163,7 @@
         <div class="concept"><div class="t">커튼월 vs 창호</div>창호는 개구부에 끼우는 ‘창’, 커튼월은 외피 전체를 구성하는 ‘시스템’. 풍하중을 구조체로 전달하는 규모와 방식이 다르다.</div>
         <div class="concept"><div class="t">종류</div>노출바 / 히든바(프레임 숨김) / <strong>DPG</strong>(점 지지·프레임 없음, 실란트 마감) / 이중외피(에너지 절약) / <strong>BIPV</strong>(태양광 일체형).</div>
       </div>
+      <div class="callout warn"><span class="h">층간방화재(fire stop)</span> 커튼월과 슬래브 사이 틈으로 화염·연기가 위층으로 번지는 것을 막기 위해 각 층 경계에 <strong>층간방화재</strong>를 채운다. 멀리온·트랜섬·스팬드럴·파스너·스택조인트와 함께 커튼월의 <strong>필수 구성요소</strong>다.</div>
 
       <h2>6. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
       <div class="callout">
@@ -205,6 +209,14 @@
         <button class="opt">스팬드럴은 조망이 가장 좋은 부위다</button>
         <div class="explain"><span class="h">해설</span> 커튼월은 비내력 외피로 자중·풍하중만 구조체로 넘긴다. 멀리온=수직, 트랜섬=수평, 스팬드럴=조망 불가(천장 속·구조·설비) 부위.</div>
       </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>커튼월에서 슬래브와의 틈으로 화염이 위층으로 번지는 것을 막는 구성요소는?</div>
+        <button class="opt">멀리온</button>
+        <button class="opt">스팬드럴</button>
+        <button class="opt" data-correct="1">층간방화재</button>
+        <button class="opt">파스너</button>
+        <div class="explain"><span class="h">해설</span> 층간방화재가 커튼월-슬래브 틈을 막아 층간 화재 확산을 차단한다. 멀리온=수직 지지, 트랜섬=수평 지지, 파스너=연결·변위 흡수, 스팬드럴=조망 불가 부위.</div>
+      </div>
 
       <h2>핵심 정리 <span class="en">Summary</span></h2>
       <div class="tbl-wrap">
@@ -216,8 +228,8 @@
             <tr><td>내진</td><td>수평하중→기둥 캔틸레버 거동. 강기둥-약보</td></tr>
             <tr><td>전단벽</td><td>수직+수평하중에 저항. 라멘+전단벽 시스템</td></tr>
             <tr><td>벽 철근</td><td>수직=압축·수직균열, 수평=외곽·수평균열·전단</td></tr>
-            <tr><td>기초</td><td>독립(점·물량↓) vs 온통(면·단열방수 유리). 지중보로 연결</td></tr>
-            <tr><td>커튼월</td><td>비내력 외피. 멀리온(수직)·트랜섬(수평)·스팬드럴·파스너</td></tr>
+            <tr><td>기초</td><td>독립(점·물량↓) vs 온통(면·단열방수 유리). 지중보로 연결. 주근=단변방향, 피복 하부 40~80mm</td></tr>
+            <tr><td>커튼월</td><td>비내력 외피(건식). 멀리온·트랜섬·스팬드럴·파스너·스택조인트·층간방화재. 금속프레임=열교 주의</td></tr>
           </tbody>
         </table>
       </div>

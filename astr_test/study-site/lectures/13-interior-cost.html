@@ -47,6 +47,7 @@
       <ul class="objectives">
         <li>바탕면(석고보드·각재)과 목공 자재(MDF·PB·합판)의 용도를 구분한다.</li>
         <li>도기질·자기질 타일, 수성·유성 도장, 바닥재의 차이를 설명할 수 있다.</li>
+        <li>타일의 <strong>습식/건식 바탕</strong>과 마감별 <strong>시공 순서</strong>(필름·도장·PVC타일)를 안다.</li>
         <li>재료비·노무비·경비와 <strong>일위대가·표준품셈</strong>의 차이를 안다.</li>
         <li><strong>공사원가계산서</strong>로 도급금액을 산출할 수 있다(일반관리비·이윤·부가세).</li>
         <li>네트워크 공정표에서 <strong>주공정선(CP)·EST·LST</strong>를 계산할 수 있다.</li>
@@ -101,6 +102,23 @@
         </table>
       </div>
 
+      <h3>2.1 타일 바탕: 습식 vs 건식 <span class="en">Wet vs Dry Tiling</span></h3>
+      <div class="grid cols-2">
+        <div class="concept"><div class="t">습식(떠붙이기)</div><strong>시멘트모르타르</strong>를 떠 발라 평활한 바탕을 만들고 타일을 붙이는 전통 방식. 숙련도가 필요하고 두께·하중이 크다.</div>
+        <div class="concept"><div class="t">건식(본드)</div>석고보드 등 <strong>평활 바탕 위에 본드</strong>(세라픽스·드라이픽스·에폭시·실리콘)로 붙인다. 가볍고 빠르며 떠붙이기를 대체. 타일 사이는 <strong>줄눈</strong>용 시멘트로 메운다.</div>
+      </div>
+
+      <h3>2.2 마감별 시공 순서 <span class="en">Finishing Sequence</span></h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>마감</th><th>시공 순서</th></tr></thead>
+        <tbody>
+          <tr><td>도장</td><td>바탕 정리 → <strong>퍼티</strong>(줄퍼티 → 매쉬 → 올퍼티) → 샌딩 → <strong>롤러·스프레이</strong> 도장 → (필요 시 바니쉬)</td></tr>
+          <tr><td>인테리어 필름</td><td><strong>프라이머</strong> → <strong>재단</strong> → <strong>붙이기</strong>. 문짝·문틀·몰딩은 공장제작, 일부 부위는 현장시공</td></tr>
+          <tr><td>PVC타일(데코타일)</td><td><strong>본드 도포</strong> → <strong>한 장씩 부착</strong> → 코너 <strong>실리콘</strong> 마감</td></tr>
+          <tr><td>도배</td><td>바탕 정리 → 초배(띄움시공) → 정배(합지/실크)</td></tr>
+        </tbody>
+      </table></div>
+
       <h2>3. 공사비: 내역서·일위대가·표준품셈 <span class="en">Quantity &amp; Cost</span></h2>
       <p>공사비의 기본 3요소는 <span class="term">재료비</span>(자재 구입) + <span class="term">노무비</span>(인건비) + <span class="term">경비</span>(운송·기계장비 등)다.</p>
       <div class="grid cols-2">
@@ -122,12 +140,14 @@
         <div class="log" id="cost-log">순공사원가 = 재료비+노무비+경비. 일반관리비=순공사원가×5%, 이윤=(노무+경비+일반관리비)×9.5%, 부가세=총원가×10%.</div>
       </div>
       <div class="callout exam"><span class="h">시험 포인트</span> 순서를 외워라: <strong>순공사원가(재+노+경) → +일반관리비(×5%) → +이윤(×9.5%) → =총원가 → +부가세(×10%) → =도급금액</strong>. 이윤은 ‘재료비’를 빼고 (노+경+일반관리비)에만 곱한다는 점에 주의.</div>
+      <div class="callout note"><span class="h">간접비는 어디에?</span> ‘노무비·경비’ 안에는 <strong>간접노무비</strong>(직접노무비×약 8%), 각종 <strong>보험료</strong>(산재·고용·건강·연금), <strong>산업안전보건관리비</strong>, 기타경비가 포함된다. 위 계산기는 이를 단순화했지만, 시험에선 “순공사원가에 간접노무비·보험료·안전관리비가 들어간다”는 점을 기억하라.</div>
 
       <h2>5. 공정관리: 바차트 vs 네트워크 <span class="en">Bar Chart vs Network</span></h2>
       <div class="grid cols-2">
         <div class="concept"><div class="t">바차트(Bar Chart)</div>막대로 표현. <strong>제작이 쉽고 직관적</strong>. 단점: 선행작업이 드러나지 않고 <strong>정량 분석 불가</strong>(A 지연 시 B·C·D 영향 모름).</div>
         <div class="concept"><div class="t">네트워크 공정표</div>작업의 <strong>선후관계</strong>를 결합점·화살표로 표현(CPM). 지연 영향 분석과 <strong>주공정선(CP)</strong> 산출이 가능.</div>
       </div>
+      <div class="callout note"><span class="h">공종 순서(시공 흐름)</span> 공정표의 선후관계는 실제 시공 순서에서 나온다: <strong>가설 → 토공 → 기초 → 거푸집·철근·콘크리트(골조) → 방수 → 조적·미장 → 창호 → 마감(타일·도장·도배) → 준공청소</strong>. 이 흐름을 알아야 네트워크의 선행관계를 세울 수 있다.</div>
 
       <h2>6. 네트워크 공정표 계산기 <span class="en">CP · EST · LST</span></h2>
       <p>아래는 강의의 예제 네트워크다. 각 작업의 <strong>소요일수를 바꾸면</strong> EST/LST/여유와 <strong>주공정선(빨강)</strong>이 즉시 다시 계산된다.</p>
@@ -149,6 +169,27 @@
       <h3>6.1 ADM 작도 규칙 <span class="en">Arrow Diagramming Method</span></h3>
       <p><span class="term">ADM</span>은 화살표로 작업을, 결합점으로 사건을 표현한다. 핵심은 <strong>더미(dummy)</strong> — 소요시간 없이 <strong>선후관계만</strong> 나타내는 가상 작업(점선).</p>
       <div class="callout note"><span class="h">6가지 규칙</span> ① 결합점과 결합점 사이에는 하나의 작업만 ② 최초·최종 결합점은 하나씩 ③ 거꾸로 가기 금지 ④ 화살표 교차 금지 ⑤ 불필요한 더미 삭제 ⑥ 두 결합점 사이에 둘 이상 작업이면 더미로 분리.</div>
+
+      <h3>6.2 더미 작도 실습 <span class="en">Dummy Practice</span></h3>
+      <p>선행관계표가 주어지면 더미를 넣어 네트워크를 그릴 수 있어야 한다. 직접 그려 본 뒤 풀이를 펼쳐 확인하라.</p>
+      <details class="reveal">
+        <summary>예제 1: A의 후속이 D·E·F, B의 후속이 E·F, C의 후속이 F일 때 작도하라.</summary>
+        <div class="ans">A·B·C를 각각 화살표로 그린 뒤 끝(결합점)에서 D·E·F로 잇는다. 후속을 공유하므로 <strong>더미(점선)</strong>로 선후관계만 연결한다:
+          <ul>
+            <li><strong>E</strong>는 A·B의 후속 → A 끝과 B 끝을 더미로 묶어 E의 시작으로.</li>
+            <li><strong>F</strong>는 A·B·C 모두의 후속 → 세 끝을 더미로 모아 F의 시작으로.</li>
+            <li><strong>D</strong>는 A만의 후속 → A 끝에서 바로 D.</li>
+          </ul>
+          핵심: 여러 작업이 한 후속을 공유하면 결합점 사이에 작업이 둘 이상 생기지 않도록 <strong>더미로 분리</strong>한다(규칙 ①·⑥).
+          <div class="pts"><b>채점 포인트:</b> ① A·B·C 시작 ② 공유 후속(E·F)에 더미 ③ 결합점 사이 1작업 ④ 더미 소요 0·점선</div>
+        </div>
+      </details>
+      <details class="reveal">
+        <summary>예제 2: A의 후속이 D·E, B의 후속이 E·F, C의 후속이 D·E·F일 때 작도하라.</summary>
+        <div class="ans"><strong>D</strong>=A·C 공유, <strong>E</strong>=A·B·C 공유, <strong>F</strong>=B·C 공유. 각 작업의 끝 결합점을 더미로 모아 D·E·F의 시작을 만든다(A·C 끝→더미→D, A·B·C 끝→더미→E, B·C 끝→더미→F). 화살표 교차·역행이 없도록 결합점을 추가하고 더미로 정리한다.
+          <div class="pts"><b>채점 포인트:</b> ① 공유관계 파악(D=AC, E=ABC, F=BC) ② 더미 배치 ③ 교차·역행 금지 ④ 더미 소요 0</div>
+        </div>
+      </details>
 
       <h2>7. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
       <div class="callout">
@@ -194,6 +235,14 @@
         <button class="opt">주공정선을 자동으로 계산해 준다</button>
         <div class="explain"><span class="h">해설</span> 바차트는 쉽고 직관적이지만 선후관계·지연 영향을 분석할 수 없다. 그래서 네트워크 공정표(CPM)를 함께 쓴다.</div>
       </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>석고보드 등 평활한 바탕 위에 세라픽스·에폭시 같은 본드로 타일을 붙이는 방식은?</div>
+        <button class="opt">습식(떠붙이기) — 시멘트모르타르</button>
+        <button class="opt" data-correct="1">건식(본드) — 평활 바탕 + 접착제</button>
+        <button class="opt">줄눈 시공</button>
+        <button class="opt">표준품셈 적산</button>
+        <div class="explain"><span class="h">해설</span> 건식은 석고보드 등 평활 바탕에 본드로 붙여 가볍고 빠르다(떠붙이기를 대체). 습식은 시멘트모르타르를 떠 발라 붙이는 전통 방식이며, 타일 사이는 줄눈으로 메운다.</div>
+      </div>
 
       <h2>핵심 정리 <span class="en">Summary</span></h2>
       <div class="tbl-wrap">
@@ -202,7 +251,8 @@
           <tbody>
             <tr><td>마감 원리</td><td>바탕면(석고보드·각재) → 마감(타일·도장·도배·필름·바닥재)</td></tr>
             <tr><td>타일</td><td>도기질(저온·흡수↑·벽) vs 자기질(고온·흡수≈0·바닥/벽)</td></tr>
-            <tr><td>공사비 3요소</td><td>재료비 + 노무비 + 경비</td></tr>
+            <tr><td>타일 바탕/시공순서</td><td>습식(모르타르 떠붙이기) vs 건식(석고보드+본드). 필름=프라이머→재단→붙이기, PVC타일=본드→부착→실리콘</td></tr>
+            <tr><td>공사비 3요소</td><td>재료비 + 노무비 + 경비 (간접노무비·보험료·안전관리비 포함)</td></tr>
             <tr><td>일위대가/표준품셈</td><td>단위작업 단가(재+노+경) vs 단위 노동력 표준</td></tr>
             <tr><td>도급금액</td><td>순공사원가 +일반관리비(5%) +이윤(9.5%) =총원가 +부가세(10%)</td></tr>
             <tr><td>공정표</td><td>바차트(직관·분석불가) vs 네트워크(선후관계·CP)</td></tr>

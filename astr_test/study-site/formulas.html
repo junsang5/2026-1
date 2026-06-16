@@ -44,10 +44,10 @@
         <div class="fml"><b>I</b> = <span class="frac"><span class="nu">b·h<sup>3</sup></span><span class="de">12</span></span> &nbsp;<span class="u">(b=보폭, h=보춤)</span></div>
         <div class="leg">보폭 b에 1제곱, 보춤 h에 <b>3제곱</b> 비례. 춤 2배 → I 8배. 휨강성·처짐을 좌우.</div>
       </div>
-      <div class="fml-card" data-s="휨응력 처짐 bending stress deflection sigma">
-        <div class="fml-t">휨응력 · 처짐 <a class="lec" href="lectures/09-rc-rahmen.html">9강</a></div>
-        <div class="fml"><b>σ</b> = <span class="frac"><span class="nu">M·y</span><span class="de">I</span></span> &nbsp;·&nbsp; 처짐 δ ∝ <span class="frac"><span class="nu">1</span><span class="de">I</span></span></div>
-        <div class="leg">같은 휨모멘트 M이라도 I가 크면 응력·처짐↓. 그래서 보춤을 키운다(I ∝ h³).</div>
+      <div class="fml-card" data-s="휨응력 전단응력 처짐 곡률 bending shear stress deflection curvature sigma tau">
+        <div class="fml-t">휨응력 · 전단응력 · 곡률 · 처짐 <a class="lec" href="lectures/09-rc-rahmen.html">9강</a></div>
+        <div class="fml"><b>σ</b> = <span class="frac"><span class="nu">M·y</span><span class="de">I</span></span> &nbsp;·&nbsp; <b>τ</b> = <span class="frac"><span class="nu">V·Q</span><span class="de">I·b</span></span> &nbsp;·&nbsp; κ = <span class="frac"><span class="nu">1</span><span class="de">ρ</span></span> = −<span class="frac"><span class="nu">M</span><span class="de">EI</span></span> &nbsp;·&nbsp; δ ∝ <span class="frac"><span class="nu">1</span><span class="de">I</span></span></div>
+        <div class="leg">휨응력 σ(보춤↑→σ↓), 전단응력 τ(보폭 b↑→τ↓), 곡률·처짐은 EI에 반비례. 그래서 보춤을 키운다(I ∝ h³).</div>
       </div>
       <div class="fml-card" data-s="보춤 보폭 beam depth width span 경간">
         <div class="fml-t">보춤 · 보폭 비율 <a class="lec" href="lectures/09-rc-rahmen.html">9강</a></div>
@@ -65,6 +65,11 @@
         <div class="fml-t">기둥 최소 단면 <a class="lec" href="lectures/10-columns-walls.html">10강</a></div>
         <div class="fml">한 변 ≥ <b>200 mm</b> &nbsp;·&nbsp; 단면적 ≥ <b>60,000 mm²</b></div>
         <div class="leg">건축구조기준. 기둥은 축력+휨+전단에 복합 저항하므로 최소 단면을 규정.</div>
+      </div>
+      <div class="fml-card" data-s="부담면적 tributary area 기둥 하중 모서리 변 중앙">
+        <div class="fml-t">기둥 부담면적(하중 비) <a class="lec" href="lectures/10-columns-walls.html">10강</a></div>
+        <div class="fml">하중 ∝ <b>부담면적</b> &nbsp;·&nbsp; 모서리 : 변 : 중앙 ≈ <b>1 : 2 : 4</b></div>
+        <div class="leg">인접 경간의 절반씩 분담. 중앙 기둥이 부담면적·하중 최대 → 단면을 크게 계획.</div>
       </div>
       <div class="fml-card" data-s="고장력볼트 공칭인장강도 bolt tension F10T HTB M20">
         <div class="fml-t">고장력볼트 공칭인장강도 <a class="lec" href="lectures/12-steel.html">12강</a></div>

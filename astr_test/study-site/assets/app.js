@@ -168,6 +168,16 @@
     { term:"RC", ko:"철근콘크리트", lec:9, aliases:["RC","철근콘크리트"], def:"Reinforced Concrete. 압축은 콘크리트와 상부철근이, 인장은 하부철근이 담당하도록 결합한 구조." },
     { term:"MPa", ko:"메가파스칼", lec:11, aliases:["MPa"], def:"압축강도 단위. 1MPa = 10kgf/cm². 24MPa는 1cm²당 240kg을 견딘다." },
     { term:"EPS", ko:"발포폴리스티렌", lec:12, aliases:["EPS"], def:"Expanded PolyStyrene. 샌드위치판넬에 흔히 쓰는 일반 단열재(스티로폼 계열)." },
+
+    // 보강 추가 용어
+    { term:"표피철근", ko:"skin reinforcement", lec:9, aliases:["표피철근"], def:"보 단면 높이가 900mm를 넘을 때 옆면(웨브)의 건조수축·휨 균열을 막기 위해 양 측면에 추가하는 철근." },
+    { term:"부담면적", ko:"tributary area", lec:10, aliases:["부담면적"], def:"한 기둥(또는 보)이 책임지는 바닥 면적. 인접 경간의 절반씩을 더한 넓이로, 클수록 큰 하중을 받는다. 중앙>변>모서리 기둥." },
+    { term:"열교", ko:"thermal bridge", lec:10, aliases:["열교"], def:"단열이 끊겨 열이 집중적으로 빠져나가는 부위. 커튼월의 금속 멀리온·트랜섬이 대표적이며 단열바·복층유리로 끊는다." },
+    { term:"층간방화재", ko:"fire stop", lec:10, aliases:["층간방화재"], def:"커튼월과 슬래브 사이 틈으로 화염·연기가 위층으로 번지는 것을 막기 위해 층 경계에 채우는 커튼월 구성요소." },
+    { term:"경량콘크리트", ko:"기포콘크리트", lec:11, aliases:["경량콘크리트","기포콘크리트","경량(기포)콘크리트"], def:"미세한 공기방울을 넣어 가볍고 단열성이 약간 있는 콘크리트. 주택 온돌(바닥난방)용 바닥에 사용." },
+    { term:"방통", ko:"방바닥 통미장", lec:11, aliases:["방통"], def:"방바닥 전체를 미장한다는 뜻. 온돌 바닥에 경량(기포)콘크리트를 까는 작업을 가리킨다." },
+    { term:"공기연행제", ko:"AE agent", lec:11, aliases:["공기연행제","공기연행(AE)제"], def:"미세한 독립 기포를 콘크리트에 고르게 넣는 혼화제. 동결융해 저항성·워커빌리티를 높이고 단위수량을 줄인다. 과하면 강도 저하." },
+    { term:"좌굴방지보", ko:"buckling restraint beam", lec:12, aliases:["좌굴방지보"], def:"길이가 긴 철골보의 횡좌굴을 막기 위해 중간에 거는 보." },
   ];
   GLOSSARY.forEach(function (g, i) { g.id = "g" + i; });
   window.OS_GLOSSARY = GLOSSARY;

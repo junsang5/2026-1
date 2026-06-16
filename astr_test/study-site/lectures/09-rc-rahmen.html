@@ -206,6 +206,18 @@
       </figure>
       <div class="callout tip"><span class="h">배근 직관</span> “<strong>당겨지는(인장) 쪽에 철근</strong>”만 기억하면 된다. 중앙은 아래로 처지니 <strong>하부근</strong>, 기둥 위는 위로 들리듯 당겨지니 <strong>상부근</strong>. 캔틸레버는 끝이 처지며 상부가 인장 → <strong>주근을 상부에</strong>.</div>
 
+      <h3>5.1 슬래브 배근의 3가지 방식과 두께 <span class="en">Slab Rebar Layouts</span></h3>
+      <p>주열대·중간대의 정·부모멘트를 실제 배근으로 옮기는 방식은 셋이며, 경제성과 시공성이 서로 다르다.</p>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>배근 방식</th><th>내용</th><th>장단점</th></tr></thead>
+        <tbody>
+          <tr><td>중앙부 상부근 생략</td><td>정모멘트만 있는 중간대 상부근을 빼고 간격을 넓힘</td><td><strong>가장 경제적</strong>(철근량 최소). 위치마다 간격이 달라 시공이 까다로움</td></tr>
+          <tr><td>등간격 배치</td><td>가장 불리한 조건 기준으로 전체를 같은 간격으로 배근</td><td>철근량은 많지만 <strong>시공이 단순</strong> → 실무에서 가장 많이 사용(지하층·최상층)</td></tr>
+          <tr><td>압축·인장부 보강</td><td>온통기초처럼 상·하부 모두 인장이 생기는 곳을 등간격으로</td><td>가장 불리한 조건을 기준 삼아 안전 우선</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout note"><span class="h">슬래브 두께 기준</span> 구조설계기준상 <strong>100mm 이상</strong>(1방향 슬래브), 공동주택은 <strong>층간소음</strong> 차단을 위해 <strong>150mm 이상</strong>(KDS). 두꺼울수록 처짐·진동·소음에 유리하지만 자중과 층고 부담이 커진다.</div>
+
       <h2>6. 피복두께 <span class="en">Concrete Cover</span></h2>
       <p><span class="term">피복두께</span>는 철근 표면에서 콘크리트 외면까지의 거리다. <strong>적절하지 못하면</strong> 문제가 생긴다.</p>
       <div class="grid cols-2">
@@ -234,6 +246,7 @@
       </figure>
       <p>휨에 저항하는 능력은 <span class="term">단면2차모멘트</span> <code>I = bh³/12</code>로 정해진다.
          <strong>보폭 b에는 1제곱, 보춤 h에는 3제곱</strong>으로 비례하므로, 같은 재료를 쓸 거라면 <strong>춤을 키우는 편이 압도적으로 효율적</strong>이다.</p>
+      <div class="callout tip"><span class="h">표피철근</span> 보 단면 높이가 <strong>900mm를 넘으면</strong> 옆면(웨브)에 건조수축·휨 균열이 생기기 쉬워 양 측면에 <strong>표피철근(skin reinforcement)</strong>을 추가한다. 휨응력 <code>σ=My/I</code>, 전단응력 <code>τ=VQ/Ib</code>, 곡률 <code>κ=1/ρ=−M/EI</code> — 처짐이 <strong>I에 반비례</strong>함을 EI로 설명할 수 있다.</div>
 
       <div class="sim" id="mi-sim">
         <div class="sim-title">단면2차모멘트 비교기 (I = b·h³/12)</div>
@@ -255,7 +268,24 @@
       <p>큰 하중이 흐르는 <strong>큰보의 춤을 줄이려면</strong>, 작은보로 슬래브를 잘게 나눠 하중을 분산해야 한다.
          일반적으로 <strong>비슷한 보춤으로 최적화</strong>하려 작은보를 배치하지만, <strong>한쪽 천장고 확보</strong>가 목적이라면 예외적으로 한 방향만 얕게 가져갈 수도 있다.</p>
 
-      <h2>8. 정착길이와 이음 <span class="en">Development Length &amp; Splice</span></h2>
+      <h3>7.2 보의 개구부와 보강 <span class="en">Beam Openings</span></h3>
+      <p>설비 배관이 보를 관통해야 할 때 <strong>개구부(슬리브)</strong>를 둔다. 보 단면을 약화시키므로 위치·크기·보강 규정이 엄격하다.</p>
+      <div class="callout note"><span class="h">개구부 설치·보강 규정</span>
+        <ul>
+          <li>직경은 <strong>보춤의 1/3 이하</strong>, 개구부 사이 간격은 <strong>직경의 3배 이상</strong>.</li>
+          <li>직경이 보춤의 <strong>1/10 이하</strong>면 보강을 생략할 수 있다.</li>
+          <li>전단력이 큰 <strong>단부·하중점은 피하고</strong> 가능한 보 중앙부에 둔다.</li>
+          <li>개구부 둘레는 <strong>D13 이상</strong> 보강근으로 감싼다(예: 보춤 500~700 → 이격거리 150mm).</li>
+          <li>천장고가 안 나와 설비를 보로 지나게 할 때가 아니면 <strong>지양</strong>한다.</li>
+        </ul>
+      </div>
+
+      <h2>8. 철근의 종류 · 정착 · 이음 <span class="en">Rebar Types, Development &amp; Splice</span></h2>
+      <h3>8.1 철근의 종류와 표기 <span class="en">Rebar Grades</span></h3>
+      <p><span class="term">이형철근</span>은 표면의 마디·리브로 콘크리트와의 <strong>부착력</strong>을 키운 철근이다(예: HD20). 강도 등급은 <strong>SD300·SD400·SD500·SD600·SD700</strong>으로 숫자가 항복강도(N/mm²)를 뜻하며, 등급별로 끝단을 <strong>색</strong>으로 구분한다. 철근 1㎟는 대략 <strong>40kg</strong>의 인장력을 견딘다.</p>
+      <div class="callout tip"><span class="h">왜 정착·이음이 필요한가</span> 철근은 생산·운반 한계로 길이가 <strong>약 3.5~12m</strong>로 한정된다. 그래서 부재가 길면 철근을 <strong>이어야(이음)</strong> 하고, 콘크리트에서 빠지지 않도록 <strong>묻어야(정착)</strong> 한다.</div>
+
+      <h3>8.2 정착길이 <span class="en">Development Length</span></h3>
       <p>철근이 콘크리트에서 <strong>빠지지 않도록 묻히는 길이</strong>가 <span class="term">정착길이</span>다.
          철근의 <strong>지름·항복강도에 비례</strong>하고, <strong>콘크리트 압축강도의 제곱근에 반비례</strong>한다.</p>
       <figure class="diagram">
@@ -270,12 +300,19 @@
         </svg>
         <figcaption>그림 6. 정착길이. 콘크리트 압축강도 240kg/cm², 철근 인장강도 4000kg/cm² 수준의 차이를 견디게 충분히 묻는다.</figcaption>
       </figure>
+      <h3>8.3 이음과 과대철근 <span class="en">Splice &amp; Ductile Failure</span></h3>
       <div class="callout exam"><span class="h">시험 포인트</span> <strong>이음은 인장력이 작은 곳에서</strong> 한다. 기초=상부근 단부·하부근 중앙, 기둥=중앙부, 보·슬래브=상부근 중앙·하부근 단부. <strong>이음길이 ≈ 정착길이의 1.3배</strong>.</div>
+      <div class="callout warn"><span class="h">과대철근 주의</span> 인장철근을 지나치게 많이 넣으면(<strong>과대철근</strong>) 철근이 항복하기 전에 <strong>콘크리트가 먼저 압축파괴</strong>되어 예고 없는 <strong>취성파괴</strong>가 일어난다. 철근이 먼저 늘어나 파괴를 예고하는 <strong>연성파괴</strong>가 되도록 <strong>적정 철근량</strong>으로 설계한다.</div>
 
       <h2>9. 스터럽(전단철근) <span class="en">Stirrup</span></h2>
       <p>보에는 휨 외에 <strong>전단력</strong>이 작용해 <span class="term">사인장균열</span>(45° 방향)이 생긴다. 이를 막는 띠철근이 <span class="term">스터럽</span>(늑근)이다.
          전단력이 큰 <strong>단부(보 순길이의 1/4)</strong>에 촘촘히, 중앙부는 넓게 배근한다(슬래브 주열대 위치와 비교해 보라).</p>
       <div class="callout note"><span class="h">스터럽 순간격</span> 다음 중 <strong>최소값</strong>: ① 보춤의 1/4 ② 주철근 직경의 8배 ③ 스터럽 직경의 24배 ④ 300mm. 예: 보춤 300·주근 HD20·스터럽 HD10 → 75 / 160 / 240 / 300 중 <strong>75mm</strong>.</div>
+      <div class="callout warn"><span class="h">내진 배근 상세</span> 지진 대비 단부 <strong>2d 구간</strong>(d=유효춤)은 스터럽을 더 촘촘히: 간격 ≤ <strong>d/4, 8d_b, 24d_b, 300mm</strong> 중 최소. <strong>보춤이 작을수록</strong> 이 간격 확보가 어려워 <strong>내진설계가 불리</strong>하다.</div>
+
+      <h3>9.1 스터럽 갈고리와 배근 순서 <span class="en">Hooks &amp; Sequence</span></h3>
+      <p>스터럽은 슬래브가 막혀 폐쇄형으로 끼우기 어려우므로 한쪽을 <strong>90°</strong>(슬래브 쪽), 반대쪽을 <strong>135°</strong>로 가공하고 <strong>캡타이(덮개철근)</strong>로 닫는다. 덮개철근을 빠뜨리면 구속이 풀려 하자가 된다.</p>
+      <div class="callout tip"><span class="h">보 배근 순서</span> ① 거푸집 위 각재에 <strong>상부근</strong>을 양쪽 모서리에 걸침 → ② <strong>스터럽</strong>을 상부근에 끼워 걸침 → ③ <strong>하부근</strong>을 끼우고 <strong>철근고임재(스페이서)</strong>로 피복 확보 → ④ 결속·정리 후 배근 완료.</div>
 
       <h2>10. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
       <div class="callout">
@@ -326,6 +363,15 @@
         <div class="explain"><span class="h">해설</span> 이음은 인장에 약하므로 <strong>응력(인장)이 작은 부위</strong>에서 한다. 보·슬래브 하부근은 단부, 상부근은 중앙에서 잇는다. 이음길이는 정착길이의 약 1.3배.</div>
       </div>
 
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>인장철근을 적정량보다 과하게 넣은 ‘과대철근’ 보의 파괴 양상은?</div>
+        <button class="opt">철근이 먼저 늘어나며 서서히 파괴(연성)</button>
+        <button class="opt" data-correct="1">콘크리트가 먼저 깨져 예고 없이 급파괴(취성)</button>
+        <button class="opt">전단균열 없이 처짐만 커짐</button>
+        <button class="opt">파괴되지 않고 더 안전해짐</button>
+        <div class="explain"><span class="h">해설</span> 과대철근이면 철근이 항복하기 전에 <strong>콘크리트가 먼저 압축파괴</strong> → <strong>취성파괴</strong>(예고 없는 급격한 파괴)로 위험하다. 그래서 철근이 먼저 항복해 파괴를 예고하는 <strong>연성파괴</strong>를 유도하도록 적정 철근량으로 설계한다.</div>
+      </div>
+
       <h2>핵심 정리 <span class="en">Summary</span></h2>
       <div class="tbl-wrap">
         <table class="tbl">
@@ -339,8 +385,12 @@
             <tr><td>주열대/중간대</td><td>주열대=부모멘트(상부근), 중간대=정모멘트(하부근)</td></tr>
             <tr><td>피복두께</td><td>슬래브 20·보 40mm. 얇으면 부식, 두꺼우면 응력↓</td></tr>
             <tr><td>단면2차모멘트</td><td>I=bh³/12, 보춤 세제곱 비례 → 춤이 효율적</td></tr>
+            <tr><td>슬래브 배근/두께</td><td>등간격(시공 단순·다용) vs 중앙 상부근 생략(경제). 두께 100↑/공동주택 150↑mm</td></tr>
+            <tr><td>철근 종류</td><td>이형철근(부착력↑), SD300~700(항복강도), 생산길이 3.5~12m → 정착·이음 필요</td></tr>
             <tr><td>정착/이음</td><td>지름·f_y 비례, √f_ck 반비례. 이음은 응력 작은 곳, 정착의 1.3배</td></tr>
-            <tr><td>스터럽</td><td>전단(사인장균열) 저항, 단부에 촘촘(순길이 1/4)</td></tr>
+            <tr><td>과대철근</td><td>과다하면 취성파괴 위험 → 적정 철근으로 연성파괴 유도</td></tr>
+            <tr><td>보 개구부</td><td>직경 ≤ 보춤 1/3, 간격 ≥ 직경 3배, D13 보강, 단부 지양</td></tr>
+            <tr><td>스터럽</td><td>전단(사인장균열) 저항, 단부에 촘촘(순길이 1/4), 135° 갈고리, 보춤 작으면 내진 불리</td></tr>
           </tbody>
         </table>
       </div>

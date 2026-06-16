@@ -49,6 +49,7 @@
         <li><strong>고장력볼트(F10T)</strong>의 표기를 해석하고 공칭인장강도를 계산할 수 있다.</li>
         <li>H형강 보의 플랜지·웨브 역할과 보춤 비율(1/15~1/25)을 안다.</li>
         <li><strong>데크플레이트·시어커넥터·스티프너·스캘럽</strong>의 역할을 구분한다.</li>
+        <li>기둥의 <strong>부담면적</strong>으로 하중 크기를 비교하고, 수평하중 시 거동(강축·가새)을 설명할 수 있다.</li>
         <li>가새·주각부·내화피복의 역할과 종류를 설명할 수 있다.</li>
       </ul>
 
@@ -56,6 +57,8 @@
       <p>철근콘크리트가 거푸집에 부어 <strong>일체로 굳히는</strong> 구조라면, 철골은 공장에서 만든 강재를 현장에서 <strong>‘조립’</strong>하는 구조다.
          덕분에 <strong>공기가 짧고, 장스팬·고층에 유리</strong>하며 해체·증축도 상대적으로 쉽다(→15강 리모델링).</p>
       <div class="callout note"><span class="h">강재와 H형강</span> 많이 쓰는 강재는 <strong>SS400</strong>(일반구조용), <strong>SM400</strong>(용접구조용). 단면은 플랜지+웨브로 된 <strong>H형강</strong>이 대표적이다. 같은 폭·춤이라도 단면2차모멘트를 비교해 방향(강축/약축)을 고른다.</p></div>
+      <p>철골도 <strong>평면의 자율성</strong>을 갖는 라멘구조이며, 기초·바닥·내화피복 등 곳곳에 철근콘크리트가 함께 쓰인다. 기본 구성은 <strong>기둥</strong>(수직하중→기초)·<strong>큰보/작은보</strong>·<strong>샛기둥</strong>(비내력벽 지지)·<strong>가새</strong>(횡력)·<strong>데크플레이트</strong>가 한 세트다. 하중은 RC와 똑같이 <strong>슬래브→보→기둥→기초→지반(반력)</strong>으로 흐르며, 기둥 집중하중이 큰 곳은 온통기초 단부를 보강한다.</p>
+      <div class="callout tip"><span class="h">층고 vs 천장고</span> 철골보 춤이 크면 <strong>층고</strong>는 같아도 <strong>천장고</strong>가 줄어든다. 그래서 보춤·작은보 배치는 천장고 확보와 직결된다.</div>
 
       <h2>2. 고장력볼트 <span class="en">High-Tension Bolt (HTB)</span></h2>
       <p>접합의 핵심은 <span class="term">고장력볼트</span>다. 표기 <strong>M20 (F10T)</strong>를 해석하면: <strong>M20</strong>=볼트 직경 20mm,
@@ -104,8 +107,12 @@
       </figure>
       <div class="callout note"><span class="h">접합의 자유</span> 철골은 <strong>모멘트(강)접합과 핀(전단)접합을 설계자가 설정</strong>할 수 있다. 기둥-보는 강접합(모멘트), 큰보-작은보는 핀접합(전단)이 일반적. 보춤은 경간의 <strong>1/15~1/25(보통 1/20)</strong>, 최대경간 <strong>18m</strong>(횡좌굴 주의), 보폭은 보춤의 1/2~2/3.</div>
 
+      <h3>3.1 큰보·작은보·좌굴방지보와 캔틸레버 <span class="en">Girder · Beam · Cantilever</span></h3>
+      <p><span class="term">큰보</span>는 <strong>기둥과 기둥</strong>을, <span class="term">작은보</span>는 <strong>큰보와 큰보</strong>를 잇는다. 길이가 긴 보의 횡좌굴을 막는 <strong>좌굴방지보</strong>도 둔다. 보가 지지점 밖으로 내민 <strong>캔틸레버</strong> 영역은 끝이 처지며 상부가 인장이므로, 그 접합은 반드시 <strong>모멘트(강)접합</strong>이어야 한다(핀접합이면 무너진다).</p>
+
       <h2>4. 데크플레이트 슬래브 <span class="en">Deck Plate</span></h2>
       <p>철골의 바닥은 절곡 강판인 <span class="term">데크플레이트</span>로 만든다. <strong>1방향 슬래브</strong>로 거동하며, 거푸집용(양생 후 탈거)과 합성형(하단 철판이 인장 담당)이 있다.</p>
+      <div class="callout exam"><span class="h">작은보 배치 방향</span> 데크플레이트는 <strong>1방향</strong>이므로, 데크의 골 방향과 <strong>직교</strong>하도록 작은보를 배치해 데크를 받쳐야 한다. “데크 방향 ↔ 작은보 방향”의 직교 관계를 묻는 사고형 문제가 자주 나온다.</div>
       <figure class="diagram">
         <svg viewBox="0 0 600 180" role="img" aria-label="데크플레이트와 시어커넥터">
           <path d="M40,120 L70,120 L80,140 L110,140 L120,120 L150,120 L160,140 L190,140 L200,120 L230,120 L240,140 L270,140 L280,120 L520,120" fill="none" stroke="var(--border-strong)" stroke-width="2"/>
@@ -126,7 +133,20 @@
         <div class="concept"><div class="t">스캘럽 <small>scallop</small></div>용접을 원활히 하고 <strong>용접 열응력 집중을 막기</strong> 위해 부재 모서리를 부채꼴로 따낸 것.</div>
       </div>
 
-      <h2>5. 가새와 주각부 <span class="en">Brace &amp; Column Base</span></h2>
+      <h2>5. 기둥 — 부담면적과 힘의 흐름 <span class="en">Columns &amp; Tributary Area</span></h2>
+      <p>기둥은 위층 하중을 <strong>축력</strong>으로 받아 기초로 내린다. 한 기둥이 받는 하중은 그 기둥이 책임지는 <strong>부담면적(tributary area)</strong>에 비례한다 — 인접 경간의 절반씩을 더한 넓이가 클수록 큰 하중을 받는다.</p>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>기둥 위치</th><th>부담면적</th><th>받는 하중</th></tr></thead>
+        <tbody>
+          <tr><td>모서리(코너) 기둥</td><td>한 경간의 1/4 × 1/4 → 가장 작음</td><td>작음</td></tr>
+          <tr><td>테두리(외곽) 기둥</td><td>코너와 중앙의 중간</td><td>중간</td></tr>
+          <tr><td>중앙(내부) 기둥</td><td>한 경간 전체 분담 → 가장 큼</td><td><strong>가장 큼</strong></td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout exam"><span class="h">시험 포인트</span> “어떤 기둥이 가장 큰 하중을 받는가?” → <strong>부담면적이 가장 큰 중앙(내부) 기둥</strong>. 하중(모멘트)이 큰 기둥일수록 <strong>단면을 크게</strong> 계획하는 것이 휨모멘트 저항에 유리하다 — “기둥 배치도 <strong>힘의 흐름</strong>에 따라!”</div>
+      <div class="callout warn"><span class="h">지진(수평하중) 시 기둥 거동</span> 수직하중만 있을 땐 기둥에 <strong>축력</strong>만 작용하지만, 지진 등 <strong>수평하중</strong>이 오면 기둥이 <strong>캔틸레버 보처럼</strong> 거동해 <strong>휨모멘트·전단력</strong>이 발생한다. 그래서 휨에 강하도록 <strong>강축</strong>을 수평력 방향에 맞춰 배치하고, 부족한 횡강성은 <strong>가새</strong>로 보강한다.</div>
+
+      <h2>6. 가새와 주각부 <span class="en">Brace &amp; Column Base</span></h2>
       <div class="grid cols-2">
         <div class="concept"><div class="t">수직가새</div>수평하중에 저항하는 <strong>전단벽을 대신하는</strong> 사재. 평면상 가급적 대칭 배치.</div>
         <div class="concept"><div class="t">수평가새</div>슬래브가 없는 곳의 <strong>수평 강성 확보</strong>, 철골보의 <strong>횡좌굴 방지</strong>.</div>
@@ -147,14 +167,14 @@
         <figcaption>그림 3. 주각부. 기초에 앵커볼트 매입 → 베이스플레이트로 기둥 얹기 → 무수축모르타르 타설. 규모가 크면 모멘트접합, 작으면 핀접합.</figcaption>
       </figure>
 
-      <h2>6. 계단 · 비내력벽 · 내화피복 <span class="en">Stairs, Panels, Fireproofing</span></h2>
+      <h2>7. 계단 · 비내력벽 · 내화피복 <span class="en">Stairs, Panels, Fireproofing</span></h2>
       <div class="grid cols-2">
         <div class="concept"><div class="t">철골 계단</div>디딤판(Tread)·챌판(Riser)을 <strong>스트링거</strong>(C형강·평철)가 지지. 난간 높이 90cm 이상(평평한 곳 1.2m).</div>
         <div class="concept"><div class="t">샌드위치판넬</div>금속판 사이 단열재(<strong>EPS 일반 / 우레탄폼 준불연 / 그라스울 내화</strong>)를 넣은 복합 외벽·지붕판. 하지구조로 지지.</div>
       </div>
       <div class="callout warn"><span class="h">내화피복</span> 강재는 열에 약해(고온에서 강도 급감) 화재 시 좌굴·붕괴 위험이 크다. 그래서 <strong>내화피복</strong>으로 온도상승을 늦춘다. 도장공법(일정 두께 이상의 <strong>내화페인트</strong> 도포), 뿜칠, 성형판 등이 있다. 조립 순서: 가조립 → 본조립(<strong>고장력볼트 조임</strong>) → 용접 → 내화피복.</div>
 
-      <h2>7. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
+      <h2>8. 빈칸 채우기 <span class="en">Quick Recall</span></h2>
       <div class="callout">
         <ul>
           <li>고장력볼트 F10T에서 F는 <span class="blank" data-a="마찰그립(Friction)"></span>, 10T는 인장강도 <span class="blank" data-a="1000N/mm²"></span> 이다.</li>
@@ -165,7 +185,7 @@
         </ul>
       </div>
 
-      <h2>8. 확인 퀴즈 <span class="en">Quiz</span></h2>
+      <h2>9. 확인 퀴즈 <span class="en">Quiz</span></h2>
       <div class="quiz" data-answer>
         <div class="q"><span class="qn">1</span>M20·F10T 고장력볼트 한 개의 공칭인장강도에 가장 가까운 값은? (단면적 314㎟)</div>
         <button class="opt">약 31kN</button>
@@ -198,6 +218,14 @@
         <button class="opt">볼트를 고정하기 위해</button>
         <div class="explain"><span class="h">해설</span> 강재는 고온에서 강도가 급감해 좌굴·붕괴 위험이 크다. 내화피복(내화페인트·뿜칠 등)으로 온도상승을 늦춰 대피·진화 시간을 번다.</div>
       </div>
+      <div class="quiz" data-answer>
+        <div class="q"><span class="qn">5</span>같은 규격의 기둥이 일정 간격으로 놓인 평면에서, 일반적으로 가장 큰 하중을 받는 기둥은?</div>
+        <button class="opt">모서리(코너) 기둥</button>
+        <button class="opt">외곽(테두리) 기둥</button>
+        <button class="opt" data-correct="1">중앙(내부) 기둥</button>
+        <button class="opt">모두 같다</button>
+        <div class="explain"><span class="h">해설</span> 기둥 하중은 <strong>부담면적</strong>에 비례한다. 중앙 기둥은 네 방향 경간의 절반씩을 모두 분담해 부담면적이 가장 크므로 하중도 가장 크다. 따라서 단면을 더 크게 계획한다. 수평하중(지진) 시엔 기둥이 캔틸레버처럼 거동해 휨·전단이 생기므로 강축 배치·가새로 대응한다.</div>
+      </div>
 
       <h2>핵심 정리 <span class="en">Summary</span></h2>
       <div class="tbl-wrap">
@@ -207,8 +235,10 @@
             <tr><td>RC vs 철골</td><td>일체 타설 vs ‘조립’. 철골=공기↓·장스팬·접합 선택 가능</td></tr>
             <tr><td>고장력볼트</td><td>M20(F10T): 1000×0.75×314=235kN≈23.5톤</td></tr>
             <tr><td>철골보 역학</td><td>압축=상부플랜지, 인장=하부플랜지, 전단=웨브</td></tr>
+            <tr><td>큰보/작은보</td><td>큰보=기둥-기둥, 작은보=큰보-큰보, 좌굴방지보. 캔틸레버는 모멘트접합 필수</td></tr>
             <tr><td>보춤</td><td>경간의 1/15~1/25(보통 1/20), 최대경간 18m</td></tr>
-            <tr><td>데크플레이트</td><td>1방향. 시어커넥터로 콘크리트와 일체화</td></tr>
+            <tr><td>데크플레이트</td><td>1방향. 작은보는 데크와 직교 배치. 시어커넥터로 콘크리트와 일체화</td></tr>
+            <tr><td>기둥(부담면적)</td><td>부담면적 큰 중앙 기둥이 하중 최대 → 단면↑. 수평력 시 캔틸레버 거동(강축·가새)</td></tr>
             <tr><td>보강 부재</td><td>스티프너(웨브 보강)·스캘럽(용접 따냄)·가새</td></tr>
             <tr><td>주각부</td><td>베이스플레이트+앵커볼트+무수축모르타르</td></tr>
             <tr><td>내화피복</td><td>화재 시 강도저하 방지(도장·뿜칠·성형판)</td></tr>
